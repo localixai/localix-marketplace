@@ -153,6 +153,10 @@ it to the Localix Store as a source. See
 [build with the agent](https://localix.ai/docs/extending--build-with-the-agent) and
 [mini apps](https://localix.ai/docs/features--mini-apps).
 
+## Support
+
+Localix is made by a small lab without investors. If what we make saves you time, you can [buy us a coffee](https://buymeacoffee.com/localix).
+
 ## Working here
 
 Bun only (`.bun-version`); `bun install` links the mini app kit. `bun run check` runs what CI runs:
