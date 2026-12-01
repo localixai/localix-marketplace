@@ -1,11 +1,11 @@
 name: Against Localix main
 
-# Every night, and on demand: every mini app checked against the kit of Localix's main branch, so a
+# Every Monday, and on demand (a break from Localix's main is read at a release, not daily): every mini app checked against the kit of Localix's main branch, so a
 # change there that would break them is seen before a release — where Localix's release stops on
 # the same check (`mini-apps-against-kit`).
 on:
   schedule:
-    - cron: '17 3 * * *'
+    - cron: '41 3 * * 1'
   workflow_dispatch:
 
 permissions:
