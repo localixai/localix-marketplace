@@ -1,0 +1,57 @@
+# A bug report as a form: which plugin or mini app, its version, the platform, the steps and the
+# output are asked for up front, so a report can be reproduced without a round of questions.
+name: Bug report
+description: A plugin or a mini app of Localix Marketplace did something wrong, or would not install.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for reporting it. Remove keys, tokens and anything private from what you paste.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What is it
+      options:
+        - Mini app
+        - Plugin
+    validations:
+      required: true
+  - type: input
+    id: entry
+    attributes:
+      label: Name and version
+      description: The name as the Store shows it, and its version.
+      placeholder: kanban 0.4.0
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Where it runs
+      description: Localix Studio or Claude Code, with its version, and the system.
+      placeholder: Localix Studio 0.12, macOS 26 arm64
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The exact clicks or commands, from the start.
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected, and what happened
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output or errors
+      description: Any error the app or Claude Code showed, as text.
+      render: text

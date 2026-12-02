@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-<h1 align="center">Localix marketplace</h1>
+<h1 align="center">Localix Marketplace</h1>
 
 <p align="center">
   <strong>Localix's own mini apps and plugins</strong>
@@ -14,6 +14,12 @@
 <p align="center">
   Boards, games, data and developer tools that the agent works in beside you. Localix ships none of
   them built in: it trusts this repository and installs from it like from any other source.
+</p>
+
+<p align="center">
+  <a href="https://github.com/localixai/localix-marketplace/actions/workflows/ci.yml"><img src="https://github.com/localixai/localix-marketplace/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-black" alt="MIT License"></a>
+  <a href="https://buymeacoffee.com/localix"><img src="https://img.shields.io/badge/Buy%20us%20a%20coffee-black?logo=buymeacoffee&logoColor=white" alt="Buy us a coffee"></a>
 </p>
 
 <p align="center">
@@ -157,13 +163,16 @@ it to the Localix Store as a source. See
 
 Localix is made by a small lab without investors. If what we make saves you time, you can [buy us a coffee](https://buymeacoffee.com/localix).
 
-## Working here
+## Contributing
 
-Bun only (`.bun-version`); `bun install` links the mini app kit. `bun run check` runs what CI runs:
+Start with [AGENTS.md](AGENTS.md). Bun only (`.bun-version`); `bun install` links the mini app kit. `bun run check` runs what CI runs:
 the plugins (types, tests, `claude plugin validate`) and every mini app with `mini-app check`.
 `bun run check <app>` checks one, and the pre-commit hook checks what is staged. `bun run pack`
 builds the mini app marketplace into `dist/marketplace` (`mini-app-marketplace.json` and each app's
 archive and media); each `v*` tag releases it, signed.
 
-[Mini apps](mini-apps/README.md) and [plugins](plugins/README.md) describe how to add one. This
-repository is released under the [MIT License](LICENSE).
+[Mini apps](mini-apps/README.md) and [plugins](plugins/README.md) describe how to add one.
+
+## License
+
+This repository is released under the [MIT License](LICENSE).
