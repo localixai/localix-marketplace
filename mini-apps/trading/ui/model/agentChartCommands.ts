@@ -11,22 +11,18 @@ import { buildChartSnapshot } from './chartSnapshot'
 import { openTradingChartTab, tradingChartTabId, type OpenChartArgs } from './openTab'
 
 /**
- * The trading UI's SINK for `manage_chart` tool commands. The backend tool emits ONE payload as a
- * typed `mini-app.command` stream frame (`session.emitCommand` → `mini-app.command` →
- * `miniAppCommandBus`, keyed `trading`/`chart`); this module opens/focuses the market's chart tab
- * and forwards the payload's parts onto `chartControlBus` for that tab id, where TradingChartTab
- * (timeframe) and ChartCanvas (indicators / chart type / navigation) subscribe. Route B upgrades
- * over the old `ui.data` path: non-coalescing (two back-to-back commands both land), replayable
- * (a reconnecting client catches up; the bus dedups by commandId), and session-aware.
+ * The trading UI's SINK for `manage_chart` tool commands. The backend tool sends ONE payload over
+ * Trading's chart channel to the windows of its project (`backend/chart-channel.ts`); the
+ * project's follower (`ui/chartFollower.tsx`) hands it to `miniAppCommandBus`, keyed
+ * `trading`/`chart`, and this module opens/focuses the market's chart tab and forwards the
+ * payload's parts onto `chartControlBus` for that tab id, where TradingChartTab (timeframe) and
+ * ChartCanvas (indicators / chart type / navigation) subscribe. Non-coalescing: two back-to-back
+ * commands both land; the bus dedups by commandId.
  *
- * Placement policy: the chart opens in the workspace of the session whose agent issued the
- * command (`event.sessionId`). It used to open only for the ACTIVE session, because a chart was
- * then one global tab and opening it for a background agent would have put it in front of the
- * chat the person was reading. A chart is now a session tab, so a background agent's chart lands
- * in ITS chat — hidden until that chat is shown, never in front of another — instead of being
- * dropped with the bus's ~5 s replay buffer. The state changes go to `chartControlBus` under that
- * SAME chat and the market, and a snapshot reads that chat's chart: keyed by market alone, one
- * chat's agent moved — and read — another chat's chart of the same market.
+ * Placement policy: the chart opens in the project whose agent issued the command
+ * (`event.projectId`), and the state changes go to `chartControlBus` under that SAME project and
+ * the market; a snapshot reads that project's chart. Keyed by market alone, one project's agent
+ * moved — and read — another project's chart of the same market.
  */
 
 export interface ChartCommandPlan {
@@ -101,7 +97,7 @@ export function planChartCommand(payload: ChartCommandPayload): ChartCommandPlan
 /**
  * Apply one command event: parse (drop malformed frames silently — this sits on the live
  * stream path and must never throw into it), plan, then open/focus the chart in the issuing
- * session before publishing the state changes. Exported for tests.
+ * project before publishing the state changes. Exported for tests.
  */
 export function handleChartCommandEvent(event: MiniAppCommandEvent): void {
   const payload = parseChartCommandPayload(event.payload)
@@ -109,18 +105,18 @@ export function handleChartCommandEvent(event: MiniAppCommandEvent): void {
   if (payload.action === 'snapshot') {
     // READ-ONLY round-trip: answer from the chart-state store (or remembered prefs
     // when the tab was never opened) and return BEFORE the open/plan path — a
-    // snapshot must never open, focus, or change anything, active session or not.
+    // snapshot must never open, focus, or change anything.
     const tabId = tradingChartTabId(payload.connectionId, payload.symbol)
     event.reply?.({
       ok: true,
-      result: buildChartSnapshot(event.sessionId, tabId, payload.connectionId, payload.symbol),
+      result: buildChartSnapshot(event.projectId, tabId, payload.connectionId, payload.symbol),
     })
     return
   }
   const plan = planChartCommand(payload)
-  openTradingChartTab(event.sessionId, plan.open)
+  openTradingChartTab(event.projectId, plan.open)
   for (const command of plan.commands) {
-    chartControlBus.publish(event.sessionId, plan.tabId, command)
+    chartControlBus.publish(event.projectId, plan.tabId, command)
   }
 }
 

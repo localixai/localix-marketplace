@@ -12,7 +12,7 @@ import { useWorkItemVisible } from '@localixai/mini-app-sdk/ui/visibility'
 import type { RequestInfo, ResolvedPreview } from '../../backend/contracts'
 import { restApi } from '../restApi'
 
-export function useRequest(sessionId: string, name: string) {
+export function useRequest(projectId: string, name: string) {
   const workItemVisible = useWorkItemVisible()
   const [request, setRequest] = useState<RequestInfo | null>(null)
   const [resolved, setResolved] = useState<ResolvedPreview | undefined>(undefined)
@@ -24,7 +24,7 @@ export function useRequest(sessionId: string, name: string) {
     const seq = ++loadSeq.current
     setLoading(true)
     try {
-      const res = await restApi.get(sessionId, name)
+      const res = await restApi.get(projectId, name)
       if (seq !== loadSeq.current) return
       setRequest(res.request)
       setResolved(res.resolved)
@@ -38,7 +38,7 @@ export function useRequest(sessionId: string, name: string) {
     } finally {
       if (seq === loadSeq.current) setLoading(false)
     }
-  }, [sessionId, name])
+  }, [projectId, name])
 
   useEffect(() => {
     if (!workItemVisible) return

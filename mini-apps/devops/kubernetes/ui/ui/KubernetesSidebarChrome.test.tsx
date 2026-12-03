@@ -109,7 +109,7 @@ describe('Kubernetes sidebar chrome', () => {
     expect(html.indexOf('Copy start command')).toBeLessThan(html.indexOf('>Retry<'))
   })
 
-  test('makes a Kubernetes resource row clickable and draggable to the composer', () => {
+  test('makes a Kubernetes resource row clickable', () => {
     const html = renderToStaticMarkup(
       <ServiceRow
         svc={{
@@ -124,8 +124,8 @@ describe('Kubernetes sidebar chrome', () => {
         onOpen={() => {}}
       />,
     )
-    expect(html).toContain('role="listitem" draggable="true"')
-    expect(html).toContain('data-resource-uri="localix://resource/k8s/prod/apps/service/api"')
+    expect(html).toContain('role="listitem"')
+    expect(html).not.toContain('draggable="true"')
     expect(html).toContain('data-resource-column="meta"')
     expect(html).not.toContain('data-resource-column="link"')
     expect(html).toContain('data-resource-column="action"')

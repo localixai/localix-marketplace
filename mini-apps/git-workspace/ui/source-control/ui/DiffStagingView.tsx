@@ -19,21 +19,21 @@ import { changeKeys, useStagingDiff, type StagingOp } from '../model/useStagingD
  *   - `staged`   (index vs HEAD)     → Unstage a block, `u` for the file
  */
 export function DiffStagingView({
-  sessionId,
+  projectId,
   path,
   mode,
   repoRoot,
   title,
 }: {
-  sessionId: string
+  projectId: string
   /** Repo-root-relative path (the git diff pathspec). */
   path: string
   mode: LineStageMode
-  /** Target repo in a multi-root project; omitted → the session's primary repo. */
+  /** Target repo in a multi-root project; omitted → the project's primary repo. */
   repoRoot?: string
   title?: string
 }) {
-  const { data, doc, loading, busy, run } = useStagingDiff({ sessionId, path, mode, repoRoot })
+  const { data, doc, loading, busy, run } = useStagingDiff({ projectId, path, mode, repoRoot })
   const [confirmDiscard, setConfirmDiscard] = useState<{ lines: number[]; label: string } | null>(
     null,
   )

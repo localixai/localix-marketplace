@@ -7,11 +7,10 @@ import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from '@localixai/
 import { MenuEntries } from '@localixai/kit/menu-entries'
 import { IconButton } from '@localixai/kit/icon-button'
 import { StatusDot } from '@localixai/kit/status-dot'
-import { ResourceDragRow } from '../../../../ui/ResourceDragRow'
+import { OpenableRow } from '../../../../ui/OpenableRow'
 import { formatResourceAge } from '../../../../ui/model/resourceAge'
 import { formatUsageShare, type NodeUsageDisplay } from '../../model/usage'
 import { KUBERNETES_RESOURCE_GRID } from '../KubernetesListHeader'
-import { buildK8sNodeUri } from '../../model/resourceLink'
 
 export type NodeAction = 'cordon' | 'uncordon' | 'drain'
 
@@ -76,7 +75,6 @@ function NodeRowView({
 }) {
   const rolesLabel = node.roles.length ? node.roles.join(',') : '<none>'
   const age = formatResourceAge(node.createdAt)
-  const resourceUri = context ? buildK8sNodeUri({ context, name: node.name }) : undefined
   const menu: MenuEntry[] = [
     { id: 'open', label: 'Open node details', icon: Server, onSelect: () => actions.onOpen(node) },
     { separator: true },
@@ -104,9 +102,7 @@ function NodeRowView({
     },
   ]
   const row = (
-    <ResourceDragRow
-      uri={resourceUri}
-      label={node.name}
+    <OpenableRow
       onOpen={() => actions.onOpen(node)}
       className={cn(
         KUBERNETES_RESOURCE_GRID,
@@ -115,7 +111,6 @@ function NodeRowView({
     >
       <button
         type="button"
-        data-resource-drag-surface
         onClick={() => actions.onOpen(node)}
         className="flex min-w-0 items-center gap-2 rounded-sm text-left outline-none focus-ring"
         title={`${node.name}\nOpen node details`}
@@ -186,7 +181,7 @@ function NodeRowView({
           <Droplets className="size-3" />
         </IconButton>
       </span>
-    </ResourceDragRow>
+    </OpenableRow>
   )
   return (
     <ContextMenu>

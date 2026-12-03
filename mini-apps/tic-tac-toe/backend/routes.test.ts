@@ -10,7 +10,7 @@ import type {
 } from '@localixai/mini-app-sdk/backend'
 
 import { gameSchema } from '../shared/game'
-import { gameUri } from '../shared/resource'
+import { GAME_URI } from '../shared/resource'
 import { createGameService } from './game-service'
 import { register } from './index'
 import { createGameRoutes } from './routes'
@@ -19,13 +19,13 @@ const roots: string[] = []
 afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
 })
-/** Session storage over a temp folder, as the host's `sessionStorage.resolveDataDir`. */
+/** Project storage over a temp folder, as the host's `projectStorage.resolveDataDir`. */
 function storage() {
   const root = mkdtempSync(join(tmpdir(), 'tic-tac-toe-routes-'))
   roots.push(root)
   return {
-    resolveDataDir: async (_userId: string, sessionId: string) => {
-      const dir = join(root, sessionId)
+    resolveDataDir: async (_userId: string, projectId: string) => {
+      const dir = join(root, projectId)
       mkdirSync(dir, { recursive: true })
       return dir
     },
@@ -33,7 +33,7 @@ function storage() {
 }
 
 /** The routes over fresh storage, called the way the host calls them: the scope as `c.env`. */
-function routes(sessionId: string | null = 's1') {
+function routes(projectId: string | null = 'p1') {
   const woke: MiniAppWakeRequest[] = []
   const { resolveDataDir } = storage()
   const app = createGameRoutes(
@@ -45,13 +45,8 @@ function routes(sessionId: string | null = 's1') {
       },
     }),
   )
-  // The host puts a session here only once it checked the user owns it.
-  const scope: MiniAppRouteScope = {
-    userId: 'u1',
-    ...(sessionId ? { sessionId } : {}),
-    projectId: '',
-    cwd: '/',
-  }
+  // A request outside any project arrives with `''`.
+  const scope: MiniAppRouteScope = { userId: 'u1', projectId: projectId ?? '', cwd: '/' }
   const post = (path: string, body: unknown, type = 'application/json') =>
     app.request(
       path,
@@ -62,15 +57,15 @@ function routes(sessionId: string | null = 's1') {
 }
 
 describe('the view’s routes', () => {
-  test('a move answers with the new game and wakes the chat the board belongs to', async () => {
+  test('a move answers with the new game and wakes the project the board belongs to', async () => {
     const { post, woke } = routes()
     const response = await post('/game/move', { cell: 4 })
     expect(response.status).toBe(200)
     expect(gameSchema.parse(await response.json()).board[4]).toBe('X')
-    expect(woke.map((request) => request.sessionId)).toEqual(['s1'])
+    expect(woke.map((request) => request.projectId)).toEqual(['p1'])
   })
 
-  test('without a verified chat there is no table: refused before any game is touched', async () => {
+  test('outside a project there is no table: refused before any game is touched', async () => {
     const { post, app, scope } = routes(null)
     expect((await post('/game/move', { cell: 4 })).status).toBe(404)
     expect((await app.request('/game', {}, scope)).status).toBe(404)
@@ -81,15 +76,6 @@ describe('the view’s routes', () => {
     expect((await post('/game/move', { cell: 4 }, 'text/plain')).status).toBe(400)
     const game = gameSchema.parse(await (await app.request('/game', {}, scope)).json())
     expect(game.moves).toEqual([])
-  })
-
-  test('the opponent route switches who plays O, and refuses an opponent it does not know', async () => {
-    const { post, woke } = routes()
-    const response = await post('/game/opponent', { opponent: 'decision' })
-    expect(response.status).toBe(200)
-    expect(gameSchema.parse(await response.json()).opponent).toBe('decision')
-    expect((await post('/game/opponent', { opponent: 'someone' })).status).toBe(400)
-    expect(woke).toEqual([])
   })
 
   test('a refused move answers 409 with the rules’ own sentence', async () => {
@@ -103,36 +89,31 @@ describe('the view’s routes', () => {
 
 describe('the agent’s tools', () => {
   function tools() {
-    const sessionStorage = storage()
+    const projectStorage = storage()
     const ctx = {
       userId: 'u1',
       z,
-      sessionStorage,
+      projectStorage,
       defineTool: (tool: unknown) => tool,
       ui: { offer: (destination: unknown) => ({ offer: destination }) },
     } as unknown as MiniAppContext
     const registered = register(ctx).tools ?? []
     /**
-     * One `action` of the mini app's one tool, called as a run in `session` would: the host names
-     * the session in the context.
+     * One `action` of the mini app's one tool, called as a chat in `project` would: the host names
+     * the project in the context.
      */
-    const act = async (action: string, input: object, session: string | null = 's1') => {
+    const act = async (action: string, input: object, project: string | null = 'p1') => {
       const tool = registered.find((candidate) => candidate.name === 'tic_tac_toe')!
-      const context = session ? { session: { id: session } } : {}
+      const context = project ? { project: { id: project } } : {}
       return tool.execute(
         'call-1',
         (action === 'batch' ? input : { action, ...input }) as never,
         undefined,
         undefined,
         context as never,
-      ) as Promise<{
-        content: string
-        isError?: boolean
-        terminate?: boolean
-        details?: unknown
-      }>
+      ) as Promise<{ content: string; isError?: boolean; details?: unknown }>
     }
-    return { act, registered, sessionStorage }
+    return { act, registered, projectStorage }
   }
 
   test('the mini app gives the agent ONE tool, every action behind it', () => {
@@ -147,17 +128,17 @@ describe('the agent’s tools', () => {
     expect(result.content).toContain('Name the cell')
   })
 
-  test('a move that answers the board’s wake ends the turn — the board shows it', async () => {
-    const { act, sessionStorage } = tools()
+  test('a move that answers the board’s wake asks for no reply — the board shows it', async () => {
+    const { act, projectStorage } = tools()
     await createGameService({
-      resolveDir: sessionStorage.resolveDataDir,
+      resolveDir: projectStorage.resolveDataDir,
       wake: async () => ({ status: 'delivered' }),
-    }).personMove({ userId: 'u1', sessionId: 's1' }, 4)
+    }).personMove({ userId: 'u1', projectId: 'p1' }, 4)
 
     const result = await act('move', { cell: 1 })
 
     expect(result.isError).toBeFalsy()
-    expect(result.terminate).toBe(true)
+    expect(result.content).toContain('no reply is needed')
     expect(result.content).toContain('You played O in the top left (cell 1).')
   })
 
@@ -165,7 +146,7 @@ describe('the agent’s tools', () => {
     const { act } = tools()
     await act('new_game', { first: 'agent' })
     const result = await act('move', { cell: 5 })
-    expect(result.terminate).toBeUndefined()
+    expect(result.content).not.toContain('no reply is needed')
   })
 
   // The skill's own example, with the user to move first: it failed whole and lost the board link.
@@ -206,34 +187,33 @@ describe('the agent’s tools', () => {
     expect((await act('state', {})).content).toContain('You played O in the centre (cell 5).')
   })
 
-  test('a move out of turn is refused with the board as it is now, and never ends the turn', async () => {
+  test('a move out of turn is refused with the board as it is now', async () => {
     const { act } = tools()
     const result = await act('move', { cell: 5 })
     expect(result.isError).toBe(true)
-    expect(result.terminate).toBeUndefined()
     expect(result.content).toContain('It is the user’s turn (X).')
     expect(result.content).toContain(' 1 | 2 | 3')
   })
 
-  test('each chat’s agent plays its own board', async () => {
+  test('each project’s agent plays its own board', async () => {
     const { act } = tools()
-    await act('new_game', { first: 'agent' }, 's1')
-    await act('move', { cell: 5 }, 's1')
-    const other = await act('state', {}, 's2')
+    await act('new_game', { first: 'agent' }, 'p1')
+    await act('move', { cell: 5 }, 'p1')
+    const other = await act('state', {}, 'p2')
     expect(other.content).toContain(' 4 | 5 | 6')
   })
 
-  test('a call outside a chat is refused, not played on some board', async () => {
+  test('a call outside a project is refused, not played on some board', async () => {
     const { act } = tools()
     const result = await act('state', {}, null)
     expect(result.isError).toBe(true)
-    expect(result.content).toContain('played in a chat')
+    expect(result.content).toContain('played in a project')
   })
 
-  test('a new game opens the board of the chat the tool ran in', async () => {
+  test('a new game offers the board', async () => {
     const { act } = tools()
-    const result = await act('new_game', { first: 'agent' }, 's7')
+    const result = await act('new_game', { first: 'agent' }, 'p7')
     expect(result.content).toContain('You move first')
-    expect(result.details).toEqual({ offer: expect.objectContaining({ uri: gameUri('s7') }) })
+    expect(result.details).toEqual({ offer: expect.objectContaining({ uri: GAME_URI }) })
   })
 })

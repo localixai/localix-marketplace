@@ -10,9 +10,7 @@ import { useTradingProblem } from '../problems'
 import { useTradingStream } from '../model/useTradingStream'
 import { buildOrderBook, type OrderBookView } from '../model/orderBookRows'
 import { formatPrice, formatSize } from '../model/formatQuote'
-import { sizeColumn, sizeUnit } from '../../backend/size-unit'
-import { askAgent, buildBookLevelPrefill } from '../model/askAgent'
-import { useWorkItemSessionId } from '@localixai/mini-app-sdk/ui/work-item-session'
+import { sizeColumn } from '../../backend/size-unit'
 
 const VISIBLE_DEPTH = 14
 
@@ -23,10 +21,9 @@ const VISIBLE_DEPTH = 14
  * into a tab. No TITLE of its own (the tab strip names it) — only a column header, which exists to
  * name the unit the size column counts in.
  *
- * A LEVEL is clickable, and the click means what it means on every trading terminal: with an
- * order ticket mounted (`onPriceSelect` — credentialed tabs) it seeds the ticket's limit price;
- * without one it hands the level to the AGENT instead — a composer prefill naming the wall plus
- * the live `orderbook` ref, so the display-only ladder is never a dead end.
+ * With an order ticket mounted (`onPriceSelect` — credentialed tabs) a LEVEL is clickable and
+ * seeds the ticket's limit price, as on every trading terminal; without one the ladder is display
+ * only.
  */
 export function OrderBook({
   connectionId,
@@ -44,8 +41,6 @@ export function OrderBook({
   /** Seed the order ticket's limit price (mounted on credentialed tabs only). */
   onPriceSelect?: (price: number) => void
 }) {
-  // The chat whose composer a clicked level goes to — the tab's own; none, no question.
-  const sessionId = useWorkItemSessionId()
   const [view, setView] = useState<OrderBookView | null>(null)
   const [unreachable, setUnreachable] = useState(false)
   // A non-network failure (rate limit, venue rejecting the depth read) — swallowing it would leave
@@ -102,31 +97,6 @@ export function OrderBook({
     resetKey: `${connectionId}/${symbol}/${String(delivering)}`,
   })
 
-  // What a level click DOES (named once, so the row's tooltip and the handler agree).
-  const levelAction = onPriceSelect ? ('seed' as const) : ('ask' as const)
-  const selectLevel = (price: number, side: 'bid' | 'ask') => {
-    if (onPriceSelect) {
-      onPriceSelect(price)
-      return
-    }
-    // The prefill carries the figures AS RENDERED plus the live orderbook ref — same words on
-    // screen and in chat.
-    if (!sessionId) return
-    const level = (side === 'bid' ? view?.bids : view?.asks)?.find((r) => r.price === price)
-    askAgent(
-      sessionId,
-      buildBookLevelPrefill(
-        { connectionId, symbol },
-        {
-          side,
-          price: formatPrice(price, market, precisionMode),
-          size: level ? formatSize(level.amount, market, precisionMode) : undefined,
-          sizeUnit: sizeUnit(market).label || undefined,
-        },
-      ),
-    )
-  }
-
   // Published above the early returns so the row settles when the venue answers again, rather than
   // when the branch that drew it stops rendering. A book with rows is stale, not dead.
   const hasView = view !== null
@@ -180,8 +150,7 @@ export function OrderBook({
             amount={formatSize(r.amount, market, precisionMode)}
             ratio={r.ratio}
             side="ask"
-            onSelect={() => selectLevel(r.price, 'ask')}
-            action={levelAction}
+            onSelect={onPriceSelect && (() => onPriceSelect(r.price))}
           />
         ))}
       </div>
@@ -220,8 +189,7 @@ export function OrderBook({
             amount={formatSize(r.amount, market, precisionMode)}
             ratio={r.ratio}
             side="bid"
-            onSelect={() => selectLevel(r.price, 'bid')}
-            action={levelAction}
+            onSelect={onPriceSelect && (() => onPriceSelect(r.price))}
           />
         ))}
       </div>
@@ -239,27 +207,16 @@ function DepthRow({
   ratio,
   side,
   onSelect,
-  action,
 }: {
   price: string
   amount: string
   ratio: number
   side: 'bid' | 'ask'
-  onSelect: () => void
-  /** What the click does — seeds the ticket's limit price, or asks the agent about the level. */
-  action: 'seed' | 'ask'
+  /** Seeds the ticket's limit price; without a ticket the level is not a button. */
+  onSelect?: () => void
 }) {
-  return (
-    <button // mini-app: native-control — a price level row is the click target; a kit Button would impose a control height
-      type="button"
-      onClick={onSelect}
-      title={
-        action === 'seed'
-          ? `Set limit price ${price}`
-          : `Ask the agent about the ${side} at ${price}`
-      }
-      className="relative flex w-full items-center justify-between px-2 py-1.5 text-left text-2xs tabular-nums outline-none transition-colors hover:bg-surface-hover/60 focus-ring"
-    >
+  const body = (
+    <>
       <span
         className={cn(
           'absolute inset-y-0 right-0',
@@ -277,6 +234,18 @@ function DepthRow({
         {price}
       </span>
       <span className="relative z-(--z-raised) text-text-soft">{amount}</span>
+    </>
+  )
+  const layout = 'relative flex w-full items-center justify-between px-2 py-1.5 text-2xs tabular-nums'
+  if (!onSelect) return <div className={layout}>{body}</div>
+  return (
+    <button // mini-app: native-control — a price level row is the click target; a kit Button would impose a control height
+      type="button"
+      onClick={onSelect}
+      title={`Set limit price ${price}`}
+      className={cn(layout, 'text-left outline-none transition-colors hover:bg-surface-hover/60 focus-ring')}
+    >
+      {body}
     </button>
   )
 }

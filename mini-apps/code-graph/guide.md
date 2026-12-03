@@ -4,7 +4,7 @@ go in circles. Use before reading many files to orient, and when walking the use
 
 # Explore the code graph
 
-The Code Graph is a map of this chat's project built from its syntax: directories, files and
+The Code Graph is a map of this project's code, built from its syntax: directories, files and
 symbols, joined by `imports`, `calls`, `extends` and `implements`. It answers structural questions
 in one call that would otherwise take a dozen file reads. Every result prints node ids
 (`sym:src/a.ts#Client.send`, `file:src/a.ts`, `dir:src`); pass them back to any tool.
@@ -47,8 +47,9 @@ treating a retained map as current.
 
 ## Walking the user through code
 
-When the user is looking at the Code Graph tab (its published context names the level and the
-selected node), explain from what they see and use the ids listed there. To point at something, call
+You do not see the Code Graph tab by yourself. When the user asks about what they are looking at,
+call `code_graph_view` with `kind: "inspect"`: it names the level, the selection and the visible
+node ids; explain from that and use those ids. To point at something, call
 `code_graph_show` with the nodes in the order you discuss them and a one-line `note`; the first node
 is selected and the rest are highlighted. Do not call it for your own lookups.
 
@@ -57,8 +58,8 @@ ids and queries containing several words, each matched against name and path. Fo
 target, use the returned ids: `code_graph_show` refuses ambiguous or missing references.
 
 `code_graph_show` with `mode: "lens"` opens up to six distinct declarations as source cards, in the
-supplied order. `mode: "map"` shows their level and highlights them. Commands belong to this chat,
-so a second chat in the same project keeps its own view. They never open the tab: when it is closed,
+supplied order. `mode: "map"` shows their level and highlights them. Commands belong to this project's
+map. They never open the tab: when it is closed,
 give the user the result's `App view` link.
 
 `code_graph_view` with `kind: "inspect"` requests a fresh report from the visible tab: level, call

@@ -1,13 +1,13 @@
 /**
  * Database workbench — first-party mini app backend.
  *
- * `register(ctx)` gets (or lazily builds) the process-wide database service and
- * contributes it as a `BackendSubsystem`: the boot-time loader (`loadMiniAppBackends`)
- * mounts the route (`/rpc/database`), registers the resource (`localix://resource/db`) + global-search
- * providers, and calls `onShutdown` on shutdown. The ONE `database_client` agent tool (connections,
- * schema, browse, query and connection management behind an `action`; see `database-tool.ts`)
- * rides the same `register()` return so the orchestrator (an OPEN `openToolset` profile) picks it
- * up as a mini app tool — no core allowlist entry required.
+ * `register(ctx)` gets (or lazily builds) the process-wide database service and contributes it as a
+ * `BackendSubsystem`: the boot-time loader (`loadMiniAppBackends`) mounts the route
+ * (`/rpc/database`), registers the global-search provider, streams the agent's writes to the
+ * workbench (`changes-stream.ts`), and calls `onShutdown` on shutdown. The ONE `database_client`
+ * agent tool (connections, schema, browse, query and connection management behind an `action`; see
+ * `database-tool.ts`) rides the same `register()` return so the orchestrator (an OPEN `openToolset`
+ * profile) picks it up as a mini app tool — no core allowlist entry required.
  *
  * The ONE host coupling — resolving `${secret:KEY}` tokens in a connection URL/password/
  * ssh block against the central vault — arrives through the GENERIC mini app host seam
@@ -28,12 +28,8 @@ import {
   invalidateDatabaseSnapshot,
 } from './singleton'
 import { createDatabaseRoutes } from './routes'
-import { createDatabaseResourceProvider } from './resource-provider'
 import { createDatabaseSearchProvider } from './search-provider'
-import {
-  createDatabaseContextProvider,
-  createDatabaseAutomaticContextProvider,
-} from './context-provider'
+import { createDatabaseChangeFrames } from './changes-stream'
 import { createDatabaseTool } from './database-tool'
 
 /** The generic host capabilities this mini app reads off the register context. Declared
@@ -83,6 +79,7 @@ export async function register(ctx: DatabaseRegisterContext): Promise<MiniAppReg
           const r = await service.tableSchema(u, id, schema, table)
           return r ? r.table : null
         },
+        recentQueries: (u, id) => service.recentQueries(u, id, 6),
       },
       browse: {
         listConnections,
@@ -107,21 +104,13 @@ export async function register(ctx: DatabaseRegisterContext): Promise<MiniAppReg
       {
         id: 'database:backend',
         routeMount: { path: '/rpc/database', app: createDatabaseRoutes(service) },
-        resourceProvider: createDatabaseResourceProvider(service),
         searchProvider: createDatabaseSearchProvider({
           listConnections: async (u) =>
             (await service.list(u)).map((c) => ({ id: c.id, name: c.name, dialect: c.dialect })),
         }),
-        contextProviders: [
-          // Explicit: a linked localix://resource/db resource resolves to schema/entity text (chat + prediction).
-          createDatabaseContextProvider(service),
-          // Automatic: bounded active-schema summary for a SQL editor buffer (prediction
-          // only, default-off — the reference for the explicit-vs-automatic split).
-          createDatabaseAutomaticContextProvider(service),
-        ],
         // Release, not just close: the host unwires on a reload too and registers again, and a
         // closed singleton would refuse every connect after that (see `releaseDatabaseService`).
-        wsFrames: feed.wsFrames,
+        wsFrames: [...feed.wsFrames, ...createDatabaseChangeFrames()],
         onShutdown: async () => {
           feed.onShutdown()
           await releaseDatabaseService()

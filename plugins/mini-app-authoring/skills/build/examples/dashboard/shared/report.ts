@@ -12,8 +12,8 @@ import { CATEGORY_LABEL, TOTAL_BUDGET, type Summary } from './model'
 /**
  * WORDS FOR THE NUMBERS — the sentences and the report built from a `Summary`. They live beside
  * the model, not in the screen, because two readers need the same words: the "What the numbers say"
- * list on screen, and the agent's `example_dashboard_report` tool (and the context the open screen
- * publishes). One function, so what the person reads is what the agent says.
+ * list on screen, and the agent's `example_dashboard_report` tool. One function, so what the person
+ * reads is what the agent says.
  */
 
 export type Tone = 'success' | 'warning' | 'error'

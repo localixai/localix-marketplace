@@ -34,7 +34,7 @@ test('a step of a selected flowchart is renamed where it stands, and the ground 
     selected: true,
     editing: false,
     missing: false,
-    sessionId: 's',
+    projectId: 's',
     stamp: 0,
     commit: (next) => commits.push(next),
     resize: () => undefined,
@@ -107,7 +107,7 @@ test('an item of a selected 2×2 matrix is dragged to where it belongs', async (
           selected
           editing={false}
           missing={false}
-          sessionId="s"
+          projectId="s"
           stamp={0}
           commit={(next) => commits.push(next)}
           resize={() => undefined}

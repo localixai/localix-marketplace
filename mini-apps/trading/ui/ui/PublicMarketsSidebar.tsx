@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { CandlestickChart, Star } from 'lucide-react'
 import type { ExchangeCatalogEntry, Market } from '../../backend/contracts'
 import { DEFAULT_PUBLIC_EXCHANGE_ID, publicConnectionId } from '../../backend/public-connection'
@@ -23,7 +23,6 @@ import { openTradingChartTab } from '../model/openTab'
 import { ProblemState } from '@localixai/mini-app-sdk/ui/components'
 import { useTradingProblem } from '../problems'
 import { useMarkets } from '../model/useMarkets'
-import { marketResourceUri, setMarketMessageBindingDrag } from '../model/marketDrag'
 import { FAVOURITES_TAB, filterMarketRows } from '../model/marketPicker'
 import { useMarketTabs } from '../model/useMarketTabs'
 import { MarketTabStrip } from './MarketTabStrip'
@@ -48,12 +47,12 @@ const DEFAULT_EXCHANGE: ExchangeCatalogEntry = {
  * surfaces browse the venue the same way and never disagree about the slice. The list is revealed
  * progressively on scroll; server search hits the whole roster within the active tab. */
 export function PublicMarketsSidebar({
-  sessionId,
+  projectId,
   embedded = false,
   active = true,
 }: {
-  /** The chat whose workspace a chosen market's chart opens in — the Trading tab's own. */
-  sessionId: string
+  /** The project whose workspace a chosen market's chart opens in — the Trading tab's own. */
+  projectId: string
   embedded?: boolean
   active?: boolean
 }) {
@@ -136,7 +135,7 @@ export function PublicMarketsSidebar({
   const openMarket = useCallback(
     (market: Market) => {
       const name = exchanges.find((exchange) => exchange.id === exchangeId)?.name ?? exchangeId
-      openTradingChartTab(sessionId, {
+      openTradingChartTab(projectId, {
         connectionId: sourceId,
         exchangeId,
         symbol: market.symbol,
@@ -144,7 +143,7 @@ export function PublicMarketsSidebar({
         connectionName: name,
       })
     },
-    [exchangeId, exchanges, sessionId, sourceId],
+    [exchangeId, exchanges, projectId, sourceId],
   )
   const toggleFav = useCallback(
     (symbol: string) => {
@@ -258,7 +257,6 @@ export function PublicMarketsSidebar({
             {shown.map((market) => (
               <PublicMarketRow
                 key={market.symbol}
-                connectionId={sourceId}
                 market={market}
                 favourite={favourites.has(market.symbol)}
                 onOpen={openMarket}
@@ -284,50 +282,26 @@ export function PublicMarketsSidebar({
 }
 
 export const PublicMarketRow = memo(function PublicMarketRow({
-  connectionId,
   market,
   favourite,
   onOpen,
   onToggleFavourite,
   embedded,
 }: {
-  connectionId: string
   market: Market
   favourite: boolean
   onOpen: (market: Market) => void
   onToggleFavourite: (symbol: string) => void
   embedded: boolean
 }) {
-  const pointerStartedOnActionRef = useRef(false)
-  const resourceUri = marketResourceUri(connectionId, market.symbol)
   const menu = marketRowMenu(market, favourite, onOpen, onToggleFavourite)
 
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>
         <div
-          draggable
-          data-market-resource-uri={resourceUri}
-          title={`${market.symbol} — drag to the agent input`}
-          onPointerDownCapture={(event) => {
-            pointerStartedOnActionRef.current = Boolean(
-              (event.target as HTMLElement).closest('[data-market-row-action]'),
-            )
-          }}
-          onPointerUpCapture={() => {
-            pointerStartedOnActionRef.current = false
-          }}
-          onDragStart={(event) => {
-            if (pointerStartedOnActionRef.current) {
-              event.preventDefault()
-              return
-            }
-            setMarketMessageBindingDrag(event.dataTransfer, connectionId, market.symbol)
-          }}
-          onDragEnd={() => {
-            pointerStartedOnActionRef.current = false
-          }}
-          className="group/row flex cursor-grab select-none items-center gap-2 py-1.5 pl-3 pr-2 hover:bg-surface-hover active:cursor-grabbing"
+          title={market.symbol}
+          className="group/row flex select-none items-center gap-2 py-1.5 pl-3 pr-2 hover:bg-surface-hover"
         >
           <button // mini-app: native-control — the whole row is the click target; a kit Button would impose a control height and padding
             type="button"

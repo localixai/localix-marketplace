@@ -21,7 +21,7 @@ import type { BoardTasks } from '../model/useBoard'
  * a cancelled card should still move the others, not fail the whole gesture on the one it could
  * never move.
  */
-export function useBoardWrites(sessionId: string, board: BoardTasks) {
+export function useBoardWrites(projectId: string, board: BoardTasks) {
   const { tasks, setTasks, reconcile } = board
 
   const refused = useCallback(
@@ -51,10 +51,10 @@ export function useBoardWrites(sessionId: string, board: BoardTasks) {
         }),
       )
       try {
-        const written = await boardApi.move(sessionId, moves)
+        const written = await boardApi.move(projectId, moves)
         setTasks((prev) =>
           written.reduce(
-            (next, task) => applyBoardEvent(next, { type: 'task.updated', sessionId, task }),
+            (next, task) => applyBoardEvent(next, { type: 'task.updated', projectId, task }),
             prev,
           ),
         )
@@ -65,7 +65,7 @@ export function useBoardWrites(sessionId: string, board: BoardTasks) {
         )
       }
     },
-    [sessionId, setTasks, refused],
+    [projectId, setTasks, refused],
   )
 
   const movable = useCallback(
@@ -119,7 +119,7 @@ export function useBoardWrites(sessionId: string, board: BoardTasks) {
       try {
         for (const id of ids) {
           // oxlint-disable-next-line react-doctor/async-await-in-loop -- each delete prunes the references the next one reads
-          await boardApi.remove(sessionId, id)
+          await boardApi.remove(projectId, id)
           deleted += 1
         }
       } catch (error) {
@@ -131,7 +131,7 @@ export function useBoardWrites(sessionId: string, board: BoardTasks) {
         )
       }
     },
-    [sessionId, setTasks, refused],
+    [projectId, setTasks, refused],
   )
 
   return { applyMoves, quickMove, batchMove, batchDelete }

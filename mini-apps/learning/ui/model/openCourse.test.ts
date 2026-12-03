@@ -4,7 +4,7 @@ import '@localixai/kit/testing/host-runtime'
 import { registerInspectorHandler, type InspectorRequest } from '@localixai/kit/testing'
 import { learningCourseTabId, openLearningCourse, openLearningLibrary } from './openCourse'
 
-test('opens the course library in the current session scope', () => {
+test('opens the course library in the current project scope', () => {
   const opened: InspectorRequest[] = []
   const unregister = registerInspectorHandler((request) => opened.push(request))
   try {
@@ -24,7 +24,7 @@ test('opens the course library in the current session scope', () => {
   ])
 })
 
-test('opens independent stable tabs for different courses, each in the chat that owns it', () => {
+test('opens independent stable tabs for different courses, each in the project that owns it', () => {
   const opened: InspectorRequest[] = []
   const unregister = registerInspectorHandler((request) => opened.push(request))
   try {

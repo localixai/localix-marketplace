@@ -7,13 +7,13 @@ import { useStableHandler } from '../model/useStableHandler'
 import { RepoChangesGroup, type RepoGroupHandlers } from './RepoChangesGroup'
 
 /**
- * ONE handler object for every repo group, stable for the session.
+ * ONE handler object for every repo group, stable for the project.
  *
  * Opening a file or the full diff also focuses its repo, so the header, commit box and log follow
  * what the person is looking at.
  */
 export function useRepoGroupHandlers(
-  sessionId: string | null,
+  projectId: string | null,
   deps: {
     toggle: (repo: RepoWithStatus) => void
     openDiff: (file: RepoFileChange, staged: boolean, repoRoot: string) => unknown
@@ -26,16 +26,16 @@ export function useRepoGroupHandlers(
   return useMemo(() => {
     const store = useSourceControlStore.getState()
     const focus = (root: string) => {
-      if (sessionId) void store.setActiveRepo(sessionId, root)
+      if (projectId) void store.setActiveRepo(projectId, root)
     }
     return {
       onToggle: toggle,
       onFocus: focus,
       onStageAll: (paths, root) =>
-        sessionId && void guardGit('Could not stage', () => store.stage(sessionId, paths, root)),
+        projectId && void guardGit('Could not stage', () => store.stage(projectId, paths, root)),
       onUnstageAll: (paths, root) =>
-        sessionId &&
-        void guardGit('Could not unstage', () => store.unstage(sessionId, paths, root)),
+        projectId &&
+        void guardGit('Could not unstage', () => store.unstage(projectId, paths, root)),
       onOpen: (file, staged, root) => {
         focus(root)
         void openDiff(file, staged, root)
@@ -45,7 +45,7 @@ export function useRepoGroupHandlers(
         void openWorkingDiff(root)
       },
     }
-  }, [sessionId, toggle, openDiff, openWorkingDiff])
+  }, [projectId, toggle, openDiff, openWorkingDiff])
 }
 
 /** The multi-root Changes layout: one focusable group per repository, its own trees inside. */

@@ -12,23 +12,17 @@ type Expenses = Collection<Expense, (typeof expensesSpec)['input']['shape']>
  * agent quotes exactly the numbers the person is looking at.
  *
  * Rules every tool here keeps:
- * - A write is `executionMode: 'sequential'`, `mutates: true`, effect `host` (the app's own data).
+ * - A write is `mutates: true`, effect `host` (the app's own data); a read is `mutates: false`.
  * - `isError: true` only for a call that did nothing because the input was wrong.
  */
 export function createTools(ctx: MiniAppContext, expenses: Expenses) {
-  const write = {
-    executionMode: 'sequential',
-    mutates: true,
-    classify: () => ({ effect: 'host' as const }),
-    permissionPaths: () => [],
-  } as const
-  const read = { executionMode: 'parallel', mutates: false, permissionPaths: () => [] } as const
+  const write = { mutates: true, classify: () => ({ effect: 'host' as const }) } as const
+  const read = { mutates: false } as const
   return [
     ctx.defineTool({
       ...write,
       name: 'example_dashboard_add_expense',
       label: 'Record an expense',
-      activeVerb: 'Recording',
       description:
         'Record one expense: what it was, its category, the amount in USD and optionally the day (today when left out). Answers with the month so far.',
       // The shared schema with descriptions added: the agent is shown the limits the app keeps.
@@ -49,7 +43,6 @@ export function createTools(ctx: MiniAppContext, expenses: Expenses) {
       ...read,
       name: 'example_dashboard_report',
       label: 'Report the spending',
-      activeVerb: 'Reading the numbers',
       description:
         'The month so far: the total, the last six months, each budget and a few sentences on what the numbers mean. The same figures the dashboard shows.',
       inputSchema: ctx.z.object({}),

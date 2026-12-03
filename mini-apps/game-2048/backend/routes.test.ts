@@ -10,7 +10,7 @@ import type {
 } from '@localixai/mini-app-sdk/backend'
 
 import { gameSchema, newGame, type Game } from '../shared/game'
-import { gameUri } from '../shared/resource'
+import { GAME_URI } from '../shared/resource'
 import { createGameService } from './game-service'
 import { register } from './index'
 import { createGameRoutes } from './routes'
@@ -20,22 +20,22 @@ const roots: string[] = []
 afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
 })
-/** Session storage over a temp folder, as the host's `sessionStorage.resolveDataDir`. */
+/** Project storage over a temp folder, as the host's `projectStorage.resolveDataDir`. */
 function storage() {
   const root = mkdtempSync(join(tmpdir(), 'game-2048-routes-'))
   roots.push(root)
-  const dirOf = (sessionId: string) => join(root, sessionId)
+  const dirOf = (projectId: string) => join(root, projectId)
   return {
     dirOf,
-    resolveDataDir: async (_userId: string, sessionId: string) => {
-      mkdirSync(dirOf(sessionId), { recursive: true })
-      return dirOf(sessionId)
+    resolveDataDir: async (_userId: string, projectId: string) => {
+      mkdirSync(dirOf(projectId), { recursive: true })
+      return dirOf(projectId)
     },
   }
 }
 
 describe('the view’s routes', () => {
-  function routes(sessionId: string | null = 's1') {
+  function routes(projectId: string | null = 'p1') {
     const woke: MiniAppWakeRequest[] = []
     const app = createGameRoutes(
       createGameService({
@@ -47,13 +47,8 @@ describe('the view’s routes', () => {
         },
       }),
     )
-    // The host puts a session here only once it checked the user owns it.
-    const scope: MiniAppRouteScope = {
-      userId: 'u1',
-      ...(sessionId ? { sessionId } : {}),
-      projectId: '',
-      cwd: '/',
-    }
+    // A request outside any project arrives with `''`.
+    const scope: MiniAppRouteScope = { userId: 'u1', projectId: projectId ?? '', cwd: '/' }
     const post = (path: string, body: unknown, type = 'application/json') =>
       app.request(
         path,
@@ -77,7 +72,7 @@ describe('the view’s routes', () => {
     const { post, woke } = routes()
     const game = gameSchema.parse(await (await post('/game/mode', { mode: 'agent' })).json())
     expect(game.waiting?.status).toBe('thinking')
-    expect(woke.map((request) => request.sessionId)).toEqual(['s1'])
+    expect(woke.map((request) => request.projectId)).toEqual(['p1'])
   })
 
   test('without a verified chat there is no board: refused before any game is touched', async () => {
@@ -104,32 +99,32 @@ describe('the view’s routes', () => {
 describe('the agent’s tool', () => {
   type Answer = { content: string; isError?: boolean; details?: unknown }
   function tool() {
-    const sessionStorage = storage()
+    const projectStorage = storage()
     const ctx = {
       userId: 'u1',
       z,
-      sessionStorage,
+      projectStorage,
       defineTool: (definition: unknown) => definition,
       ui: { offer: (destination: unknown) => ({ offer: destination }) },
     } as unknown as MiniAppContext
-    const games = createGameService({ resolveDir: sessionStorage.resolveDataDir, random: () => 0 })
+    const games = createGameService({ resolveDir: projectStorage.resolveDataDir, random: () => 0 })
     const [game2048] = createGameTools(ctx, games)
-    const act = (input: object, session: string | null = 's1') =>
+    const act = (input: object, project: string | null = 'p1') =>
       game2048!.execute(
         'call-1',
         input as never,
         undefined,
         undefined,
-        (session ? { session: { id: session } } : {}) as never,
+        (project ? { project: { id: project } } : {}) as never,
       ) as Promise<Answer>
     /** Put `board` on the chat's table, as a game the agent controls. */
-    const seed = (board: number[], session = 's1') => {
-      mkdirSync(sessionStorage.dirOf(session), { recursive: true })
+    const seed = (board: number[], project = 'p1') => {
+      mkdirSync(projectStorage.dirOf(project), { recursive: true })
       const game: Game = {
         ...newGame({ id: 'g1', mode: 'agent', now: 'then', random: () => 0 }),
         board,
       }
-      writeFileSync(join(sessionStorage.dirOf(session), 'game.json'), JSON.stringify(game))
+      writeFileSync(join(projectStorage.dirOf(project), 'game.json'), JSON.stringify(game))
     }
     return { act, seed, ctx, games }
   }
@@ -203,7 +198,7 @@ describe('the agent’s tool', () => {
   test('once the user takes the board back, a move is refused with the board as it is', async () => {
     const { act, games } = tool()
     await act({ action: 'new_game', mode: 'agent' })
-    await games.mode({ userId: 'u1', sessionId: 's1' }, 'user')
+    await games.mode({ userId: 'u1', projectId: 'p1' }, 'user')
     const result = await act({ action: 'move', moves: ['right'] })
     expect(result.isError).toBe(true)
     expect(result.content).toContain('The user controls this board')
@@ -214,7 +209,7 @@ describe('the agent’s tool', () => {
     const result = await act({ action: 'new_game', mode: 'agent', moves: ['right', 'down'] })
     expect(result.isError).toBeFalsy()
     expect(result.content).toContain('Played 2 of 2 moves')
-    expect(result.details).toEqual({ offer: expect.objectContaining({ uri: gameUri('s1') }) })
+    expect(result.details).toEqual({ offer: expect.objectContaining({ uri: GAME_URI }) })
   })
 
   test('moves for a game the user plays are refused, not dropped', async () => {
@@ -234,10 +229,10 @@ describe('the agent’s tool', () => {
 
   test('each chat’s agent plays its own board, and a call outside a chat is refused', async () => {
     const { act } = tool()
-    await act({ action: 'new_game', mode: 'agent', moves: ['right'] }, 's1')
-    expect((await act({ action: 'state' }, 's2')).content).toContain('0 moves')
+    await act({ action: 'new_game', mode: 'agent', moves: ['right'] }, 'p1')
+    expect((await act({ action: 'state' }, 'p2')).content).toContain('0 moves')
     const outside = await act({ action: 'state' }, null)
     expect(outside.isError).toBe(true)
-    expect(outside.content).toContain('played in a chat')
+    expect(outside.content).toContain('played in a project')
   })
 })

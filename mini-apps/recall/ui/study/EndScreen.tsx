@@ -7,16 +7,7 @@ import { useRead } from '../data'
 import { clock, momentOf } from '../format'
 import type { Session } from './useStudy'
 
-/** The prompt that puts this session's misses in the chat to be explained. */
-export function missesPrompt(misses: Session['misses']): string {
-  const lines = misses.slice(0, 15).map((miss) => `- "${miss.front.slice(0, 120)}" (note id ${miss.noteId})`)
-  return [
-    `I just missed ${countOf(misses.length, 'card')} in Recall. Please explain each one briefly from its back and extra (read it with recall_get_card), and tell me one way to remember it:`,
-    ...lines,
-  ].join('\n')
-}
-
-/** What the session came to: how many, how well, when the next card is, and the misses to explain. */
+/** What the session came to: how many, how well, when the next card is, and the misses. */
 export function EndScreen({
   session,
   seconds,
@@ -24,7 +15,6 @@ export function EndScreen({
   onDone,
   onResume,
   onMore,
-  onAsk,
 }: {
   session: Session
   seconds: number
@@ -34,7 +24,6 @@ export function EndScreen({
   onResume: (() => void) | null
   /** Start a new run for what is still waiting today. */
   onMore: () => void
-  onAsk: (text: string) => void
 }) {
   const { answered, remembered, misses } = session
   // What still waits today (a new run would find it) and when the next learning card is due.
@@ -105,11 +94,6 @@ export function EndScreen({
           {keepGoing && (
             <Button variant="field" onClick={keepGoing}>
               Keep studying
-            </Button>
-          )}
-          {misses.length > 0 && (
-            <Button variant="field" onClick={() => onAsk(missesPrompt(misses))}>
-              Explain my misses in the chat
             </Button>
           )}
         </div>

@@ -13,15 +13,13 @@ import { Button } from '@localixai/kit/button'
 import { GameProblem, GameStatus } from '@localixai/kit/game-status'
 import { IconButton } from '@localixai/kit/icon-button'
 import { cn } from '@localixai/mini-app-sdk/ui/classes'
-import { OTHER_OPPONENT } from '@localixai/mini-app-sdk/opponent'
 
-import { agentPlays, stopped, type Game, type Opponent } from '../../shared/game'
+import { agentPlays, stopped, type Game } from '../../shared/game'
 import {
   announcement,
   elapsed,
   headline,
   mayRemind,
-  playerName,
   resultLine,
   shortScoreLine,
   spokenHeadline,
@@ -48,10 +46,8 @@ export const PATIENCE_MS = 45_000
  * Nothing here counts: the time since the agent's last move is `now` against the moment it moved.
  */
 export function TurnStatus({ game, now }: { game: Game; now: number }) {
-  // The chat agent may take a while per call; the decision model moves every second or so, so a
-  // running clock beside it would only flicker.
-  const playing =
-    agentPlays(game) && game.opponent !== 'decision' && game.waiting?.status === 'thinking'
+  // The chat agent may take a while per call: the clock says how long since it last moved.
+  const playing = agentPlays(game) && game.waiting?.status === 'thinking'
   return (
     <>
       <GameStatus
@@ -117,14 +113,12 @@ export function TurnProblem({
   sending,
   onRetry,
   onContinue,
-  onOpponent,
 }: {
   game: Game
   error: string | null
   sending: boolean
   onRetry: () => void
   onContinue: () => void
-  onOpponent: (opponent: Opponent) => void
 }) {
   if (error)
     return (
@@ -140,26 +134,15 @@ export function TurnProblem({
     )
   const waiting = game.waiting
   if (!agentPlays(game) || waiting?.status !== 'unreachable' || stopped(game)) return null
-  const other = OTHER_OPPONENT[game.opponent ?? 'agent']
   return (
     <GameProblem
-      title={`${playerName(game)} stopped`}
+      title="The agent stopped"
       description={waiting.reason}
       actions={
-        <>
-          <Button size="sm" variant="secondary" onClick={onContinue} disabled={sending}>
-            <Play data-icon="inline-start" />
-            Try again
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => onOpponent(other.opponent)}
-            disabled={sending}
-          >
-            {other.label}
-          </Button>
-        </>
+        <Button size="sm" variant="secondary" onClick={onContinue} disabled={sending}>
+          <Play data-icon="inline-start" />
+          Try again
+        </Button>
       }
     />
   )

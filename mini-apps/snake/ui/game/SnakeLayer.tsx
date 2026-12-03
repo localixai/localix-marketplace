@@ -22,7 +22,7 @@ export function SnakeLayer({
   glideMs,
 }: {
   game: Pick<Game, 'snake' | 'food' | 'status'>
-  /** How long one step glides: a tick for the person's snake, the model's pace for its steps. */
+  /** How long one step glides: one tick of the person's snake. */
   glideMs: number
 }) {
   const points = useGlide(game.snake, SIZE, glideMs)

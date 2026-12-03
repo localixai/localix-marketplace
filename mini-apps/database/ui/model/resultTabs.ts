@@ -13,7 +13,6 @@ import { maskSqlNonCode, REDACTION_SQL_GRAMMAR, scanSqlRegions } from '../../sha
 
 export {
   formatDurationMs,
-  formatOutputLogText,
   formatSqlTimestamp,
   outputEntryResultLine,
   outputResultText,

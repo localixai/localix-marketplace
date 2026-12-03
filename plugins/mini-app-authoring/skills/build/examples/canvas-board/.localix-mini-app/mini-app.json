@@ -7,7 +7,7 @@
     "name": "Localix"
   },
   "license": "MIT",
-  "apiVersion": 2,
+  "apiVersion": 3,
   "category": "content",
   "tags": ["canvas", "example", "whiteboard", "notes"],
   "icon": "./icon.svg",

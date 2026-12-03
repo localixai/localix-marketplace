@@ -22,20 +22,20 @@ is for working on the mini app.
 | `ui/board/`         | The editable board on `@localixai/kit/canvas`: nodes, selection and groups, live drags and snapping, keys, the selection bar, the layers panel.                              |
 | `ui/board/` reading | Over the drawing: connections and traces (`useReading.ts`), depth by zoom, find, the shortcuts sheet (`shortcuts.ts`), the right-click menu, copy as image, the live region. |
 | `ui/camera/`        | Where the camera goes and how: one framing policy, flights, history, following the focus and the agent's changes, the agent's `space_view`.                                  |
-| `ui/content/`       | Drops and pastes as operations; copy and paste of elements; conversion of app links into file, code, or host-rendered app-link cards.                                        |
+| `ui/content/`       | Drops and pastes as operations; copy and paste of elements; conversion of pasted links into file, folder or app-link cards.                                                  |
 
 Nested controls keep their double-clicks and keys (`ui/board/interaction.ts`); camera focus is
 captured before a control can stop its click from bubbling. The transparent multi-selection
 rectangle passes pointer events through to the cards, which still drag a selection together. The
 shared Canvas uses matching five-pixel drag and click tolerances to absorb small pointer movements
-without losing the click. `ui/content/links.ts` converts app links into file, code, or app-link
-cards.
+without losing the click. `ui/content/links.ts` converts pasted links into file, folder or
+app-link cards.
 
-Chat fragment actions and the board share `ui/spaceUpdates.ts`: saved answers publish immediately,
-writes are ordered, and stale reads cannot overwrite them. One socket subscription per watched chat
-follows changes to its project after HTTP advertises `liveUpdates`, and the host's workspace watcher
+The "Add to Project Space" action and the board share `ui/spaceUpdates.ts`: saved answers publish
+immediately, writes are ordered, and stale reads cannot overwrite them. One socket subscription per
+watched project follows changes to its board after HTTP advertises `liveUpdates`, and the host's workspace watcher
 carries hand edits of the board file (`ui/spaceStream.ts`). Ten-second reconciliation runs only
-while either signal is not live — an older backend, a dropped socket, an unwatched chat
+while either signal is not live — an older backend, a dropped socket, an unwatched project
 (`ui/spaceUpdates.dom.test.ts`).
 
 The optional `ActionContribution.subscribe` seam lets the mini app update action visibility without
@@ -86,10 +86,11 @@ registry.
 - **The camera is the person's, not the file's.** Moving it — the person's hand, a focus, the
   agent's `space_view` — writes nothing and has no undo; it has its own history (⌥← / ⌥→).
 - **One framing policy.** Every deliberate move frames by `ui/camera/framing.ts`, whoever asked.
-- **A link is the app's link.** Anything the chat can link lands as that link
-  (`shared/types/app-links.ts`), read by the host's grammar (`@localixai/kit/context-links`) and
-  drawn by the host (`ContextBindingPreview`); the board never re-implements a session or a tool
-  call card.
+- **A link is the app's link.** A pasted `@file:`, `@folder:` or `localix://` link is read by the
+  host's grammar (`@localixai/kit/context-links`): a file or folder becomes its card, any other
+  link an app-link card that keeps its address (`shared/types/app-links.ts`).
+- **The agent reads the selection, not the screen.** The tab tells the backend what is selected
+  (`backend/selection.ts`), and `space_read` with `selected` reads it.
 - **Reading never writes.** A trace, the depth by zoom and a search change what is shown, never the
   file; they follow drawn connectors only, by the arrowheads the person sees
   (`shared/graph/links.ts`), the same arrows the agent's roster prints.

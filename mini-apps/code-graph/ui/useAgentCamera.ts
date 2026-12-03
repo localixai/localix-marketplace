@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { useCanvasCamera, type Node } from '@localixai/kit/canvas'
-import { useWorkItemSessionId } from '@localixai/mini-app-sdk/ui/work-item-session'
+import { useWorkItemProjectId } from '@localixai/mini-app-sdk/ui/work-item-project'
 import { useVisiblePolling, useWorkItemVisible } from '@localixai/mini-app-sdk/ui/visibility'
 import { miniAppApiFetch } from '@localixai/mini-app-sdk/ui/transport'
 import type { AgentView } from '../shared/view'
@@ -36,7 +36,7 @@ export function useAgentCamera({
   trail: readonly string[]
   selected: string | null
 }) {
-  const sessionId = useWorkItemSessionId()
+  const projectId = useWorkItemProjectId()
   const camera = useCanvasCamera()
   const workItemVisible = useWorkItemVisible()
   const applied = useRef(0)
@@ -52,7 +52,7 @@ export function useAgentCamera({
   )
 
   const report = useCallback(async () => {
-    if (!sessionId || !camera.size()) return
+    if (!projectId || !camera.size()) return
     const { nodes, scope, trail, selected } = view.current
     const viewport = camera.get()
     const size = camera.size()!
@@ -77,7 +77,7 @@ export function useAgentCamera({
       })
       .slice(0, 200)
       .map((node) => node.id)
-    await miniAppApiFetch(`${ROUTE_PATH}/camera/report?${new URLSearchParams({ sessionId })}`, {
+    await miniAppApiFetch(`${ROUTE_PATH}/camera/report?${new URLSearchParams({ projectId })}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       signal: AbortSignal.timeout(5000),
@@ -92,7 +92,7 @@ export function useAgentCamera({
         missing: missing.current,
       }),
     }).catch(() => undefined)
-  }, [sessionId, camera])
+  }, [projectId, camera])
 
   // A request arrived, or the layout it was waiting for did: apply it once, then confirm it with
   // a report the tool is waiting for (by revision). Navigation lands one snapshot before its new
@@ -101,7 +101,7 @@ export function useAgentCamera({
   useEffect(() => {
     // `shown`, not `showing()`: a hidden window stops animation frames, so a move applied there
     // reports once the window is back, which is when the person can see it.
-    if (!sessionId || !agent || agent.revision <= applied.current || !shown) return
+    if (!projectId || !agent || agent.revision <= applied.current || !shown) return
     const fresh = Date.now() - (agent.requestedAt ?? 0) < MOVE_TTL_MS
     if (fresh && agent.scope && agent.scope !== scope) return
     if (fresh && agent.trail && agent.trail.join('\0') !== trailKey) return
@@ -151,17 +151,17 @@ export function useAgentCamera({
       }
       await report()
     })()
-  }, [sessionId, agent, scope, trailKey, nodes, camera, shown, report])
+  }, [projectId, agent, scope, trailKey, nodes, camera, shown, report])
 
   // A tool asked what the tab shows right now.
-  const streamLive = useGraphStream(sessionId, active, {
+  const streamLive = useGraphStream(projectId, active, {
     report: () => {
       if (showing()) void report()
     },
   })
 
   useVisiblePolling({
-    enabled: active && Boolean(sessionId),
+    enabled: active && Boolean(projectId),
     intervalMs: cameraBackstopMs(streamLive),
     immediate: true,
     onTick: report,

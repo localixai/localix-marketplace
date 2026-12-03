@@ -56,7 +56,7 @@ test('a file card shows the text the route answers with', async () => {
           selected={false}
           editing={false}
           missing={false}
-          sessionId="s1"
+          projectId="s1"
           stamp={1}
           commit={() => undefined}
           resize={() => undefined}
@@ -66,7 +66,7 @@ test('a file card shows the text the route answers with', async () => {
     )
   })
   await act(async () => turns())
-  expect(requested[0]).toContain('/rpc/project-space/text?sessionId=s1&path=src%2Fa.ts')
+  expect(requested[0]).toContain('/rpc/project-space/text?projectId=s1&path=src%2Fa.ts')
   expect(host.textContent).toContain('const b = 2')
   await act(async () => root.unmount())
   unbind()

@@ -18,28 +18,28 @@ test('authorized project changes notify every subscribed chat after saving, and 
   const {
     wsFrames: [stream],
   } = createSpaceWsFrames({
-    resolveSessionRoot: async (userId, sessionId) => {
-      resolutions.push(`${userId}:${sessionId}`)
+    resolveProjectRoot: async (userId, projectId) => {
+      resolutions.push(`${userId}:${projectId}`)
       return userId === 'owner' ? root : null
     },
   })
-  const messages: Array<{ sessionId: string; revision: string }> = []
+  const messages: Array<{ projectId: string; revision: string }> = []
   const send = (json: string) => messages.push(JSON.parse(json))
-  const a = stream!.start({ sessionId: 'a', userId: 'spoofed' }, send, { userId: 'owner' })
-  const b = stream!.start({ sessionId: 'b' }, send, { userId: 'owner' })
-  const foreign = stream!.start({ sessionId: 'a', userId: 'owner' }, send, { userId: 'foreign' })
+  const a = stream!.start({ projectId: 'a', userId: 'spoofed' }, send, { userId: 'owner' })
+  const b = stream!.start({ projectId: 'b' }, send, { userId: 'owner' })
+  const foreign = stream!.start({ projectId: 'a', userId: 'owner' }, send, { userId: 'foreign' })
   await Promise.resolve()
   expect(resolutions).toEqual(['owner:a', 'owner:b', 'foreign:a'])
   const created = await spaceStore.apply(root, [{ op: 'create', type: 'note', id: 'n' }], 'agent')
   expect(messages).toEqual([
-    { sessionId: 'a', revision: created.snapshot.revision },
-    { sessionId: 'b', revision: created.snapshot.revision },
+    { projectId: 'a', revision: created.snapshot.revision },
+    { projectId: 'b', revision: created.snapshot.revision },
   ])
   await spaceStore.apply(root, [{ op: 'create', type: 'note', id: 'n' }], 'user')
   expect(messages).toHaveLength(2) // A refusal saves nothing and announces nothing.
   stream!.stop(a)
   await spaceStore.apply(root, [{ op: 'delete', id: 'n' }], 'user')
-  expect(messages.at(-1)?.sessionId).toBe('b')
+  expect(messages.at(-1)?.projectId).toBe('b')
   expect(messages).toHaveLength(3)
   stream!.stop(b)
   stream!.stop(foreign)
@@ -54,13 +54,13 @@ test('stopping before ownership resolution cannot leak a subscription', async ()
   const {
     wsFrames: [stream],
   } = createSpaceWsFrames({
-    resolveSessionRoot: () =>
+    resolveProjectRoot: () =>
       new Promise((done) => {
         resolve = done
       }),
   })
   const messages: string[] = []
-  const handle = stream!.start({ sessionId: 'a' }, (json) => messages.push(json), {
+  const handle = stream!.start({ projectId: 'a' }, (json) => messages.push(json), {
     userId: 'owner',
   })
   stream!.stop(handle)
@@ -75,8 +75,8 @@ test('backend shutdown releases active streams and pending ownership resolutions
   roots.push(root)
   let resolve!: (root: string) => void
   const backend = createSpaceWsFrames({
-    resolveSessionRoot: (_userId, sessionId) =>
-      sessionId === 'pending'
+    resolveProjectRoot: (_userId, projectId) =>
+      projectId === 'pending'
         ? new Promise((done) => {
             resolve = done
           })
@@ -85,8 +85,8 @@ test('backend shutdown releases active streams and pending ownership resolutions
   const [stream] = backend.wsFrames
   const messages: string[] = []
   const send = (json: string) => messages.push(json)
-  const active = stream!.start({ sessionId: 'active' }, send, { userId: 'owner' })
-  const pending = stream!.start({ sessionId: 'pending' }, send, { userId: 'owner' })
+  const active = stream!.start({ projectId: 'active' }, send, { userId: 'owner' })
+  const pending = stream!.start({ projectId: 'pending' }, send, { userId: 'owner' })
   await Promise.resolve()
   backend.onShutdown()
   resolve(root)
@@ -101,25 +101,25 @@ test('the camera stream pushes the authorized chat its moves, a fresh one on sta
   const {
     wsFrames: [, camera],
   } = createSpaceWsFrames({
-    resolveSessionRoot: async (userId) => (userId === 'owner' ? '/project' : null),
+    resolveProjectRoot: async (userId) => (userId === 'owner' ? '/project' : null),
   })
   const sent = cameraHub.send('cam-a', { kind: 'zoom', zoom: 2 })
   const frames: unknown[] = []
   const foreign: unknown[] = []
-  const handle = camera!.start({ sessionId: 'cam-a' }, (json) => frames.push(JSON.parse(json)), {
+  const handle = camera!.start({ projectId: 'cam-a' }, (json) => frames.push(JSON.parse(json)), {
     userId: 'owner',
   })
-  const spoof = camera!.start({ sessionId: 'cam-a' }, (json) => foreign.push(json), {
+  const spoof = camera!.start({ projectId: 'cam-a' }, (json) => foreign.push(json), {
     userId: 'foreign',
   })
   await Promise.resolve()
   expect(frames).toEqual([
-    { sessionId: 'cam-a', camera: { seq: sent, move: { kind: 'zoom', zoom: 2 } } },
+    { projectId: 'cam-a', camera: { seq: sent, move: { kind: 'zoom', zoom: 2 } } },
   ])
   expect(cameraHub.listening('cam-a')).toBe(true)
   const next = cameraHub.send('cam-a', { kind: 'pan', x: 0.5, y: 0 })
   expect(frames.at(-1)).toEqual({
-    sessionId: 'cam-a',
+    projectId: 'cam-a',
     camera: { seq: next, move: { kind: 'pan', x: 0.5, y: 0 } },
   })
   camera!.stop(handle)

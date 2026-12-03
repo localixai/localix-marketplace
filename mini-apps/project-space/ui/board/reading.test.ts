@@ -67,7 +67,7 @@ describe('the right-click menu', () => {
   const context = (reading = traced('api')): MenuContext => ({
     space,
     entered: null,
-    sessionId: 's',
+    projectId: 's',
     reading,
     commit: () => undefined,
     edit: () => undefined,

@@ -33,7 +33,7 @@ function basename(path: string): string {
 }
 
 /**
- * The documents this session has open in a dedicated viewer.
+ * The documents this project has open in a dedicated viewer.
  *
  * WHY this and not the count of formats the mini app can read, or a "Documents" launcher: the mini
  * app has no workspace of its own to launch. It is a set of VIEWERS, so the only live fact it owns
@@ -45,14 +45,14 @@ function basename(path: string): string {
  * It costs NOTHING. Open tabs are the workspace snapshot every contributed item already subscribes
  * to: no request, no cache, no poll, and no import of the viewer chunks it names.
  *
- * Nothing open in a viewer, no control. A session that is not reading a document hears nothing
+ * Nothing open in a viewer, no control. A project that is not reading a document hears nothing
  * from this mini app — the same silence rule every other item follows.
  *
- * A row re-opens its file in the session the item is drawn for (`sessionId`), never "the active
- * one": the item is mounted per surface, and a guessed chat opened the file in whichever chat was
- * in front. No session, no item — there is no chat to open the file into.
+ * A row re-opens its file in the project the item is drawn for (`projectId`), never "the active
+ * one": the item is mounted per surface, and a guessed project opened the file in whichever one was
+ * in front. No project, no item — there is no workspace to open the file into.
  */
-export function useDocumentsStatusItem(sessionId: string | null): StatusItemState | null {
+export function useDocumentsStatusItem(projectId: string | null): StatusItemState | null {
   const workspace = useMiniAppWorkspace()
 
   const documents = Object.entries(workspace.items)
@@ -64,7 +64,7 @@ export function useDocumentsStatusItem(sessionId: string | null): StatusItemStat
     }))
     .filter((entry) => entry.path !== '' && VIEWER_MARKS[fileExtension(entry.path)] !== undefined)
 
-  if (sessionId === null || documents.length === 0) return null
+  if (projectId === null || documents.length === 0) return null
 
   const focusedId = workspace.focusedId
   const featured = documents.find((document) => document.id === focusedId) ?? documents[0]!
@@ -72,7 +72,7 @@ export function useDocumentsStatusItem(sessionId: string | null): StatusItemStat
 
   // Re-opening an already-open file is how the host reveals it — the same gesture the file tree
   // uses, so a row here lands the person on the tab rather than making a second one.
-  const reveal = (path: string) => () => miniAppWorkspace.openFile({ sessionId, path })
+  const reveal = (path: string) => () => miniAppWorkspace.openFile({ projectId, path })
 
   return {
     label:

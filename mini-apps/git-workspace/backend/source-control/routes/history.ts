@@ -18,18 +18,18 @@ import {
   interactiveRebaseSchema,
   rebaseOntoSchema,
   rewordSchema,
-  sessionQuerySchema,
+  projectQuerySchema,
 } from '../requests'
 import { validated } from './validated'
 
 export function createHistoryRoutes(service: SourceControlService) {
   return new Hono<AppContext>()
     .post('/rebase', validated('json', interactiveRebaseSchema), async (c) => {
-      const { sessionId, fromHash, entries, repoRoot } = c.req.valid('json')
+      const { projectId, fromHash, entries, repoRoot } = c.req.valid('json')
       return c.json(
         await service.interactiveRebase(
           c.env.userId,
-          sessionId ?? null,
+          projectId ?? null,
           fromHash,
           entries,
           repoRoot,
@@ -37,43 +37,43 @@ export function createHistoryRoutes(service: SourceControlService) {
       )
     })
     .post('/reword', validated('json', rewordSchema), async (c) => {
-      const { sessionId, hash, message, repoRoot } = c.req.valid('json')
+      const { projectId, hash, message, repoRoot } = c.req.valid('json')
       return c.json(
-        await service.rewordCommit(c.env.userId, sessionId ?? null, hash, message, repoRoot),
+        await service.rewordCommit(c.env.userId, projectId ?? null, hash, message, repoRoot),
       )
     })
     .post('/fixup-into', validated('json', fixupIntoSchema), async (c) => {
-      const { sessionId, hash, repoRoot } = c.req.valid('json')
-      return c.json(await service.fixupInto(c.env.userId, sessionId ?? null, hash, repoRoot))
+      const { projectId, hash, repoRoot } = c.req.valid('json')
+      return c.json(await service.fixupInto(c.env.userId, projectId ?? null, hash, repoRoot))
     })
     .post('/rebase-onto', validated('json', rebaseOntoSchema), async (c) => {
-      const { sessionId, base, repoRoot } = c.req.valid('json')
-      return c.json(await service.rebaseOnto(c.env.userId, sessionId ?? null, base, repoRoot))
+      const { projectId, base, repoRoot } = c.req.valid('json')
+      return c.json(await service.rebaseOnto(c.env.userId, projectId ?? null, base, repoRoot))
     })
-    .post('/rebase-continue', validated('json', sessionQuerySchema), async (c) => {
-      const { sessionId, repoRoot } = c.req.valid('json')
-      return c.json(await service.rebaseContinue(c.env.userId, sessionId ?? null, repoRoot))
+    .post('/rebase-continue', validated('json', projectQuerySchema), async (c) => {
+      const { projectId, repoRoot } = c.req.valid('json')
+      return c.json(await service.rebaseContinue(c.env.userId, projectId ?? null, repoRoot))
     })
-    .post('/rebase-abort', validated('json', sessionQuerySchema), async (c) => {
-      const { sessionId, repoRoot } = c.req.valid('json')
-      return c.json(await service.rebaseAbort(c.env.userId, sessionId ?? null, repoRoot))
+    .post('/rebase-abort', validated('json', projectQuerySchema), async (c) => {
+      const { projectId, repoRoot } = c.req.valid('json')
+      return c.json(await service.rebaseAbort(c.env.userId, projectId ?? null, repoRoot))
     })
-    .post('/rebase-skip', validated('json', sessionQuerySchema), async (c) => {
-      const { sessionId, repoRoot } = c.req.valid('json')
-      return c.json(await service.rebaseSkip(c.env.userId, sessionId ?? null, repoRoot))
+    .post('/rebase-skip', validated('json', projectQuerySchema), async (c) => {
+      const { projectId, repoRoot } = c.req.valid('json')
+      return c.json(await service.rebaseSkip(c.env.userId, projectId ?? null, repoRoot))
     })
     .post('/bisect/start', validated('json', bisectStartSchema), async (c) => {
-      const { sessionId, hash, good, repoRoot } = c.req.valid('json')
+      const { projectId, hash, good, repoRoot } = c.req.valid('json')
       return c.json(
-        await service.bisectStart(c.env.userId, sessionId ?? null, hash, good, repoRoot),
+        await service.bisectStart(c.env.userId, projectId ?? null, hash, good, repoRoot),
       )
     })
     .post('/bisect/mark', validated('json', bisectMarkSchema), async (c) => {
-      const { sessionId, term, repoRoot } = c.req.valid('json')
-      return c.json(await service.bisectMark(c.env.userId, sessionId ?? null, term, repoRoot))
+      const { projectId, term, repoRoot } = c.req.valid('json')
+      return c.json(await service.bisectMark(c.env.userId, projectId ?? null, term, repoRoot))
     })
-    .post('/bisect/reset', validated('json', sessionQuerySchema), async (c) => {
-      const { sessionId, repoRoot } = c.req.valid('json')
-      return c.json(await service.bisectReset(c.env.userId, sessionId ?? null, repoRoot))
+    .post('/bisect/reset', validated('json', projectQuerySchema), async (c) => {
+      const { projectId, repoRoot } = c.req.valid('json')
+      return c.json(await service.bisectReset(c.env.userId, projectId ?? null, repoRoot))
     })
 }

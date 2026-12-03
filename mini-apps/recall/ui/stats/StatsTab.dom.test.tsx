@@ -27,7 +27,6 @@ test('Stats says how much was remembered against the target, and how long was st
     expect(text).toContain('Due in the next 30 days')
     expect(text).toContain('Reviews per day, last 90 days')
     expect(text).toContain('Hard cards')
-    expect(JSON.stringify(screen.contexts.at(-1))).toContain('Remembered 91% of 240 reviews')
   } finally {
     await screen.unmount()
   }

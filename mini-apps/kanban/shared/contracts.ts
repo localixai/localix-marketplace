@@ -3,8 +3,8 @@ import { z } from 'zod'
 /**
  * The board's wire and storage contract, read by the backend, the tool and the view alike.
  *
- * A board belongs to ONE chat session and lives in that session's mini app folder, so the host
- * deletes it with the chat. The board is passive: it records workflow state and reusable task
+ * A board belongs to ONE project and lives in that project's mini app folder, so the host
+ * deletes it with the project. The board is passive: it records workflow state and reusable task
  * context and never starts a model, an agent or a session.
  *
  * Every type here is DERIVED FROM ITS SCHEMA. `subtasks`, `labels` and `artifacts` are replaced
@@ -107,7 +107,7 @@ export const kanbanTaskSchema = z.object({
 })
 export type KanbanTask = z.infer<typeof kanbanTaskSchema>
 
-/** One session's board, as stored. `nextSeq` never goes back, so a deleted id is never reused. */
+/** One project's board, as stored. `nextSeq` never goes back, so a deleted id is never reused. */
 export const kanbanBoardSchema = z.object({
   version: z.literal(1),
   nextSeq: z.number().int().positive(),
@@ -126,7 +126,7 @@ export const createKanbanTaskSchema = z.object({
   status: kanbanStatusSchema.optional(),
   kind: kanbanKindSchema.optional(),
   parentTaskId: z.string().nullable().optional(),
-  /** Agent id or name; resolved against the agent registry. */
+  /** The owner: `agent` (the project's agent) or `user` (the person); `resolveOwner`. */
   agent: z.string().trim().min(1).nullable().optional(),
   dependsOn: dependsOn.optional(),
   attachedPaths: attachedPaths.optional(),
@@ -174,6 +174,6 @@ export const kanbanMovesSchema = z.object({ moves: z.array(kanbanMoveSchema).min
 
 /** What changed on a board, pushed to every view of it. */
 export type BoardEvent =
-  | { type: 'task.created'; sessionId: string; task: KanbanTask }
-  | { type: 'task.updated'; sessionId: string; task: KanbanTask }
-  | { type: 'task.deleted'; sessionId: string; taskId: string }
+  | { type: 'task.created'; projectId: string; task: KanbanTask }
+  | { type: 'task.updated'; projectId: string; task: KanbanTask }
+  | { type: 'task.deleted'; projectId: string; taskId: string }

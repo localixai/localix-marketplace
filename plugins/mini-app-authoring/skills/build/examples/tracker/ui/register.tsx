@@ -8,8 +8,9 @@ import { APP } from '../shared/model'
 const App = lazy(() => import('./App').then((module) => ({ default: module.App })))
 
 /**
- * The screen's registration: its tab, its launcher in the rail's overflow, and what the agent is
- * told while it is open. `scope: 'chat'` would give every chat its own tab (for a chat collection).
+ * The screen's registration: its tab, its launcher in the rail's overflow, and which tools the
+ * agent keeps the search with. `scope: 'project'` would give every project its own tab (for a
+ * project collection).
  */
 export const registerUi = screenUi({
   app: APP,
@@ -30,8 +31,8 @@ export const registerUi = screenUi({
       'example_tracker_report',
     ],
     nextSteps: [
-      'When the person says they applied, heard back or were turned down, call the matching tool with the id from the published list.',
-      'Answer questions about the search from the published context; call example_tracker_report for a fresh read.',
+      'Read the search with example_tracker_report before you answer about it; it gives every id.',
+      'When the person says they applied, heard back or were turned down, call the matching tool with that id.',
     ],
   },
 })

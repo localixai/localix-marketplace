@@ -9,7 +9,7 @@ the tracker does not hold._
   with the company by name (it is created when it is new), the `role`, and `status: "applied"`. Give
   `salary` and `appliedOn` only when the person said them.
 - "They invited me to an interview", "I got an offer", "they rejected me": find the application's id
-  in the list on screen or with `example_tracker_report`, then call
+  with `example_tracker_report`, then call
   `example_tracker_update_application` with only the `status`. The timeline gains an entry by
   itself.
 - A company the person wants gone: `example_tracker_remove_company` removes it AND every application
@@ -20,8 +20,7 @@ list.
 
 # Answer about the search
 
-While the Job search tab is open, the person's message carries what it shows. Answer from it; call
-`example_tracker_report` when nothing is attached (it also names applications waiting more than 14
-days for an answer, worth a follow-up). Use `example_tracker_find` to find an application by meaning
-("the remote design ones"); while the embedding model is not ready it answers so, and the report is
-the fallback.
+Read the search with `example_tracker_report` before you answer about it: you do not see the
+screen. It also names applications waiting more than 14 days for an answer, worth a follow-up. Use
+`example_tracker_find` to find an application by meaning ("the remote design ones"); while the
+embedding model is not ready it answers so, and the report is the fallback.

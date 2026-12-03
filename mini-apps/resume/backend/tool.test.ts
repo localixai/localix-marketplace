@@ -13,7 +13,6 @@ interface Definition {
     call: string,
     input: z.infer<typeof toolInputSchema>,
   ) => Promise<{ content: string; isError?: boolean }>
-  permissionPaths: (input: unknown) => string[]
 }
 test('one agent tool initializes every template into a real workspace file and returns its editable path', async () => {
   const root = await mkdtemp(join(tmpdir(), 'resume-tool-'))
@@ -28,7 +27,6 @@ test('one agent tool initializes every template into a real workspace file and r
   try {
     for (const template of templateIds) {
       const input = toolInputSchema.parse({ action: 'init', title: `CV ${template}`, template })
-      expect(tool.permissionPaths(input)).toEqual([join(root, '.localix/resumes')])
       const result = await tool.execute('call', input)
       expect(result.isError).toBeUndefined()
       const resume = JSON.parse(result.content)
@@ -51,7 +49,6 @@ test('one agent tool initializes every template into a real workspace file and r
         JSON.parse(history.content).some((record: { actor: string }) => record.actor === 'agent'),
       ).toBe(true)
     }
-    expect(tool.permissionPaths({ action: 'list' })).toEqual([])
   } finally {
     await rm(root, { recursive: true, force: true })
   }

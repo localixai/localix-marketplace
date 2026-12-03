@@ -61,7 +61,7 @@ board, table or game.
     </td>
     <td width="33%" valign="top">
       <strong>Kanban board</strong><br>
-      A task board per chat: epics, tasks, dependencies and blockers the agent keeps current.<br>
+      A task board per project: epics, tasks, dependencies and blockers the agent keeps current.<br>
       <a href="mini-apps/kanban/docs/task-board.md">Kanban →</a>
     </td>
     <td width="33%" valign="top">
@@ -124,8 +124,8 @@ board, table or game.
   <tr>
     <td colspan="3" valign="top">
       <strong>Games against the agent</strong><br>
-      Chess, Checkers, Battleship, Tic-Tac-Toe and Rock Paper Scissors against the agent or a
-      decision model, plus 2048 and Snake to play yourself or watch a model play.<br>
+      Chess, Checkers, Battleship, Tic-Tac-Toe and Rock Paper Scissors against the agent in the
+      chat, plus 2048 to play yourself or watch the agent play, and Snake to play yourself.<br>
       <a href="docs/games.md">Games →</a>
     </td>
   </tr>

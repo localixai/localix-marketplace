@@ -25,6 +25,17 @@ import {
 } from './contracts'
 import { TradingError, mapTradingError, toErrorInfo } from './errors'
 import type { TradingService } from './service'
+import { answerChartCommand, chartReplySchema } from './chart-channel'
+import { z } from 'zod'
+
+/** Wake the agent of a project's chat with a message (the SDK's `askAgent`, bound at boot). */
+export type AskProjectAgent = (
+  userId: string,
+  projectId: string,
+  message: string,
+) => Promise<{ status: 'delivered' } | { status: 'failed' | 'missed' | 'refused'; reason: string }>
+
+const askSchema = z.object({ message: z.string().min(1).max(20_000) })
 function errorBody(err: unknown): TradingErrorResponse {
   const info = toErrorInfo(err instanceof TradingError ? err : mapTradingError(err))
   return { error: info.message, code: info.code, detail: info.detail }
@@ -81,7 +92,7 @@ const validated = routeValidator({
   code: 'invalid_request' satisfies TradingErrorResponse['code'],
 })
 
-export function createTradingRoutes(service: TradingService) {
+export function createTradingRoutes(service: TradingService, ask?: AskProjectAgent) {
   const app = new Hono<MiniAppRouteContext>()
   const uid = (c: Context<MiniAppRouteContext>) => c.env.userId
 
@@ -152,6 +163,21 @@ export function createTradingRoutes(service: TradingService) {
       return jsonOr<TradingResponses['openInterest']>(c, async () => ({
         openInterest: await service.openInterest(uid(c), c.req.param('id'), symbol),
       }))
+    })
+    // ── The chart channel ────────────────────────────────────────────────────
+    // A window's answer to a `manage_chart` snapshot (`chart-channel.ts`); late answers are dropped.
+    .post('/chart/reply', validated('json', chartReplySchema), (c) => {
+      const { commandId, ...reply } = c.req.valid('json')
+      return c.json({ settled: answerChartCommand(commandId, reply) })
+    })
+    // The Analyze menu's "Ask agent": the chart's project's chat is woken with the task text.
+    .post('/ask', validated('json', askSchema), async (c) => {
+      const projectId = c.env.projectId
+      if (!projectId) {
+        return c.json({ outcome: { status: 'missed', reason: 'This chart belongs to no project.' } })
+      }
+      if (!ask) return c.json({ outcome: { status: 'failed', reason: 'Localix cannot reach an agent here.' } })
+      return c.json({ outcome: await ask(uid(c), projectId, c.req.valid('json').message) })
     })
 
   return routes

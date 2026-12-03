@@ -11,7 +11,6 @@ import { countOf } from '../../shared/format'
 import type { DeckSummary } from '../../shared/payloads'
 import { call, useAction } from '../data'
 import { isFiltering } from '../nav'
-import { useReportContext } from '../screen-context'
 import { BulkBar, type BulkAsk } from './BulkBar'
 import { BulkDialogs, type BulkBody } from './BulkDialogs'
 import { bulkRequest, type BulkTarget } from './bulkRequest'
@@ -98,19 +97,6 @@ export function CardsTab({
     }
   }, [all, JSON.stringify(matchQuery), library.total])
   const filtering = isFiltering(filters)
-
-  useReportContext(
-    [
-      'Cards tab.',
-      filters.q.trim() ? `Search "${filters.q.trim()}" by ${library.by ?? filters.mode}.` : '',
-      filtering
-        ? `Filters: deck ${decks.find((d) => d.id === filters.deck)?.name ?? filters.deck}, state ${filters.state}, type ${filters.kind}${filters.tag ? `, tag ${filters.tag}` : ''}.`
-        : 'No filters.',
-      all ? `${countOf(library.total, 'card')} match. All ${countOf(library.total, 'matching card')} selected.` : `${countOf(library.total, 'card')} match; ${selected.length} selected.`,
-    ]
-      .filter(Boolean)
-      .join(' '),
-  )
 
   const toggle = useCallback(
     (id: string) =>

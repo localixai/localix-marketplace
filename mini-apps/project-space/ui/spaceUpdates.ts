@@ -23,7 +23,7 @@ interface Entry {
 export const SPACE_POLL_MS = 10_000
 
 const entries = new Map<string, Entry>()
-function releaseIdle(sessionId: string, entry: Entry) {
+function releaseIdle(projectId: string, entry: Entry) {
   if (entry.listeners.size || entry.pending || entry.reading || entry.idleTimer) return
   // The add response can precede the destination mounting. Keep that short handoff warm, then
   // release an abandoned destination's full document instead of retaining it for the app's life.
@@ -33,9 +33,9 @@ function releaseIdle(sessionId: string, entry: Entry) {
       !entry.listeners.size &&
       !entry.pending &&
       !entry.reading &&
-      entries.get(sessionId) === entry
+      entries.get(projectId) === entry
     )
-      entries.delete(sessionId)
+      entries.delete(projectId)
   }, 30_000)
 }
 function publish(entry: Entry, view: SpaceView, origin: 'read' | 'write') {
@@ -50,8 +50,8 @@ function publish(entry: Entry, view: SpaceView, origin: 'read' | 'write') {
     }
   }
 }
-function entryFor(sessionId: string): Entry {
-  let entry = entries.get(sessionId)
+function entryFor(projectId: string): Entry {
+  let entry = entries.get(projectId)
   if (!entry) {
     // Retain recent destinations for an add that opens a tab; mounted boards keep their entry.
     for (const [id, cached] of entries) {
@@ -76,7 +76,7 @@ function entryFor(sessionId: string): Entry {
       wantedRevision: null,
       idleTimer: null,
     }
-    entries.set(sessionId, entry)
+    entries.set(projectId, entry)
   }
   if (entry.idleTimer) {
     clearTimeout(entry.idleTimer)
@@ -85,34 +85,34 @@ function entryFor(sessionId: string): Entry {
   return entry
 }
 
-export const savedSpaceView = (sessionId: string) => entries.get(sessionId)?.view ?? null
-const spaceReadIsCurrent = (sessionId: string, version: number) => {
-  const entry = entryFor(sessionId)
+export const savedSpaceView = (projectId: string) => entries.get(projectId)?.view ?? null
+const spaceReadIsCurrent = (projectId: string, version: number) => {
+  const entry = entryFor(projectId)
   return entry.pending === 0 && entry.version === version
 }
 
 export function subscribeSpaceUpdates(
-  sessionId: string,
+  projectId: string,
   listener: (view: SpaceView, origin: 'read' | 'write') => void,
 ) {
-  const entry = entryFor(sessionId)
+  const entry = entryFor(projectId)
   entry.listeners.add(listener)
   return () => {
     entry.listeners.delete(listener)
-    releaseIdle(sessionId, entry)
+    releaseIdle(projectId, entry)
   }
 }
 
 /** Share one read across every fragment and board; never regress a save with an older read. */
-export function readSpace(sessionId: string, read: () => Promise<SpaceView>): Promise<SpaceView> {
-  const entry = entryFor(sessionId)
+export function readSpace(projectId: string, read: () => Promise<SpaceView>): Promise<SpaceView> {
+  const entry = entryFor(projectId)
   // A read invalidated by a write cannot also serve the subsequent read-back of that write.
   if (entry.reading && entry.readingVersion === entry.version) return entry.reading
   const version = entry.version
   entry.readingVersion = version
   const pending = read()
     .then((answer) => {
-      if (!spaceReadIsCurrent(sessionId, version)) return entry.view ?? answer
+      if (!spaceReadIsCurrent(projectId, version)) return entry.view ?? answer
       const next = settle(entry.view, answer)
       entry.readAt = Date.now()
       if (next !== entry.view) {
@@ -125,23 +125,23 @@ export function readSpace(sessionId: string, read: () => Promise<SpaceView>): Pr
       if (entry.reading === pending) entry.reading = null
       if (entry.wantedRevision && entry.view?.revision !== entry.wantedRevision && !entry.pending) {
         entry.wantedRevision = null
-        void spaceApi.space(sessionId).catch(() => {})
+        void spaceApi.space(projectId).catch(() => {})
       }
-      releaseIdle(sessionId, entry)
+      releaseIdle(projectId, entry)
     })
   entry.reading = pending
   return pending
 }
 
 /** Only active readers watch. Hundreds of fragment predicates share this one lifecycle. */
-export function watchSpaceUpdates(sessionId: string, onChange: () => void) {
-  const entry = entryFor(sessionId)
+export function watchSpaceUpdates(projectId: string, onChange: () => void) {
+  const entry = entryFor(projectId)
   const listener = () => onChange()
   entry.listeners.add(listener)
   entry.watchers++
   if (!entry.release && typeof document !== 'undefined') {
     const refresh = () => {
-      if (document.visibilityState !== 'hidden') void spaceApi.space(sessionId).catch(() => {})
+      if (document.visibilityState !== 'hidden') void spaceApi.space(projectId).catch(() => {})
     }
     const visible = () => {
       if (document.visibilityState !== 'hidden') refresh()
@@ -150,7 +150,7 @@ export function watchSpaceUpdates(sessionId: string, onChange: () => void) {
     // whole document every 10 s to learn what the stream had already said. Two signals together
     // leave it nothing: the stream for every write through the backend (a reconnect re-reads and
     // resubscribes), the workspace watcher for an edit to the board file itself. While either is
-    // not live — before the backend advertised the stream, the socket down, a remote chat — it
+    // not live — before the backend advertised the stream, the socket down, a remote project — it
     // polls.
     let timer: ReturnType<typeof setInterval> | null = null
     const live = { stream: false, file: false }
@@ -162,7 +162,7 @@ export function watchSpaceUpdates(sessionId: string, onChange: () => void) {
         timer = null
       }
     }
-    const offFile = watchBoardFile(sessionId, refresh, (next) => {
+    const offFile = watchBoardFile(projectId, refresh, (next) => {
       live.file = next
       poll()
     })
@@ -176,7 +176,7 @@ export function watchSpaceUpdates(sessionId: string, onChange: () => void) {
         live.stream = false
         poll()
       } else if (!offStream) {
-        offStream = spaceFeed.follow(sessionId, {
+        offStream = spaceFeed.follow(projectId, {
           frame: ({ revision }) => {
             if (entry.view?.revision === revision) return
             entry.wantedRevision = revision
@@ -212,7 +212,7 @@ export function watchSpaceUpdates(sessionId: string, onChange: () => void) {
       entry.release?.()
       entry.release = null
     }
-    releaseIdle(sessionId, entry)
+    releaseIdle(projectId, entry)
   }
 }
 
@@ -221,8 +221,8 @@ export function watchSpaceUpdates(sessionId: string, onChange: () => void) {
  * starts, serialize writes (including undo), and share the saved answer before opening its tab.
  * This follows the board mirror's write-through pattern in the kanban mini app.
  */
-export function writeSpace<T extends SpaceView>(sessionId: string, write: () => Promise<T>) {
-  const entry = entryFor(sessionId)
+export function writeSpace<T extends SpaceView>(projectId: string, write: () => Promise<T>) {
+  const entry = entryFor(projectId)
   entry.version++
   entry.pending++
   const next = entry.queue.then(async () => {
@@ -243,9 +243,9 @@ export function writeSpace<T extends SpaceView>(sessionId: string, write: () => 
       if (!entry.pending && entry.wantedRevision) {
         const revision = entry.wantedRevision
         entry.wantedRevision = null
-        if (entry.view?.revision !== revision) void spaceApi.space(sessionId).catch(() => {})
+        if (entry.view?.revision !== revision) void spaceApi.space(projectId).catch(() => {})
       }
-      releaseIdle(sessionId, entry)
+      releaseIdle(projectId, entry)
     }
   })
   entry.queue = next.catch(() => undefined)

@@ -21,9 +21,9 @@ export const cardsSpec = defineCollection({
     stage: input.stage ?? 'backlog',
     createdAt: now.toISOString(),
   }),
-  // The board belongs to ONE CHAT: every chat has its own cards, and the host deletes them with the
-  // chat. Reads and writes must name the chat: the routes take `?sessionId=`, a tool passes
-  // `context.session.id`. `screenUi` and `useCollection` say `scope: 'chat'` too.
-  scope: 'chat',
+  // The board belongs to ONE PROJECT: every project has its own cards. Reads and writes must name
+  // the project: the routes take `?projectId=`, a tool passes `context.project.id`. `screenUi` and
+  // `useCollection` say `scope: 'project'` too.
+  scope: 'project',
   limit: 500,
 })

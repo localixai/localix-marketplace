@@ -21,7 +21,7 @@ const elementProps: ElementViewProps = {
   selected: false,
   editing: false,
   missing: false,
-  sessionId: 'board-chat',
+  projectId: 'board-chat',
   stamp: 0,
   commit: () => {},
   resize: () => {},

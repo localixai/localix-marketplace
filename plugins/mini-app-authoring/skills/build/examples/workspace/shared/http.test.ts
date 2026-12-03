@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { curlCommand, formatRequest, parseHttpFile, shellQuote } from './http'
+import { curlCommand, parseHttpFile, shellQuote } from './http'
 
 const FILE = `# Notes before the first request are skipped.
 
@@ -44,11 +44,6 @@ describe('the .http format', () => {
 
   test('text that is not a request gives none', () => {
     expect(parseHttpFile('just some notes\n\n### nothing here')).toEqual([])
-  })
-
-  test('formatting a request and reading it back keeps it', () => {
-    const [request] = parseHttpFile(FILE).slice(1)
-    expect(parseHttpFile(formatRequest(request!))).toEqual([{ ...request!, line: 2 }])
   })
 
   test('the curl command quotes every part the person or the agent typed', () => {

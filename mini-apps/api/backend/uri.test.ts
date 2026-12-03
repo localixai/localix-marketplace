@@ -5,15 +5,6 @@
 
 import { describe, expect, test } from 'bun:test'
 import { buildCollectionUri, buildRequestUri, parseRestUri } from './uri'
-import { PROVIDER } from './resource-provider-id'
-
-describe('the provider comes from the shared vocabulary', () => {
-  test('it is `api`', () => {
-    // `uri.ts` writes the segment inline: it must stay off the backend barrel for the browser
-    // (see its header and uri.provider.test.ts). The backend-only owner derives it.
-    expect(PROVIDER).toBe('api')
-  })
-})
 
 describe('the collection level', () => {
   test('the bare provider URI is the collection, not a malformed request', () => {

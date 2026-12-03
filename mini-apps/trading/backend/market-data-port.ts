@@ -129,6 +129,17 @@ export interface MarketDataPort {
   /** Optional: a venue with no derivatives (or no funding read) simply omits the section. */
   fundingRate?(connectionId: string, symbol: string): Promise<MarketDataFunding | null>
   openInterest?(connectionId: string, symbol: string): Promise<MarketDataOpenInterest | null>
+  /** Optional: the recent public trade tape (size in the venue's unit). */
+  trades?(connectionId: string, symbol: string, limit: number): Promise<MarketDataTrade[]>
+}
+
+/** One print of the public trade tape. */
+export interface MarketDataTrade {
+  /** Unix ms; ABSENT when the venue did not stamp it. */
+  timestamp?: number
+  price: number
+  amount: number
+  side: 'buy' | 'sell'
 }
 
 /** The cost of HOLDING a perpetual, as the venue states it. */

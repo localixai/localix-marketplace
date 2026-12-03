@@ -3,7 +3,7 @@ import { z } from 'zod'
 /**
  * THE MODEL — what the board keeps, shared by the backend, the agent's tools and the screen.
  *
- * Three chat-scoped collections, one per kind of thing a board holds:
+ * Three project-scoped collections, one per kind of thing a board holds:
  *  - notes: the cards, each with a position the person drags;
  *  - links: arrows between two notes, by note id;
  *  - looks: the agent's "look at this" requests, which the open board turns into a camera move.
@@ -91,8 +91,8 @@ const short = (text: string) => (text.length > 40 ? `${text.slice(0, 39)}…` : 
 
 /**
  * What the agent is told: every note with its id, tone and position, then every link by the notes'
- * words and ids. The screen publishes this same text as message context, so "what is on my board"
- * is answered from what the person sees.
+ * words and ids. `canvas_board_list` answers with it, so "what is on my board" is answered from
+ * what the person sees.
  */
 export function describeBoard(notes: readonly Note[], links: readonly Link[]): string {
   if (!notes.length) return 'The board is empty.'

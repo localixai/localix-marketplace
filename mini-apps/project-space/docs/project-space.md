@@ -21,7 +21,7 @@ feature fits together, sketch a flow, or collect what a task touches.
 
 | Operation            | How                                                                                                            | Boundary                                                                                                                          |
 | -------------------- | -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Open the board       | **Project Space** in the rail, or ask the agent to show it                                                     | Opened from a chat; the board is that chat's project's.                                                                           |
+| Open the board       | **Project Space** in the rail, or ask the agent to show it                                                     | One board per project: the tab shows the board of the project it is open in.                                                      |
 | Place an element     | Pick a tool on the left rail or in the searchable **+** catalog, then click the board                          | Back to Select after one; Q keeps the tool armed. Shortcuts: N note, T text, S shape, F frame, D sequence, C code.                |
 | Add a note           | Double-click the empty ground                                                                                  | A new note opens for typing; choose Text size above the selection. Long text scrolls.                                             |
 | Draw a flow          | Shapes (11 kinds: step, decision, database, document, cloud, …) and connectors                                 | The "+" on each side of a selected shape adds a connected twin; ⌘/Ctrl+arrow too.                                                 |
@@ -35,7 +35,7 @@ feature fits together, sketch a flow, or collect what a task touches.
 | Insert into a line   | **Insert a shape** on the connector's bar or right-click menu                                                  | The connector becomes two through a new step; both keep its look.                                                                 |
 | Place files          | Drag from the file tree, an editor tab or the desktop, or **Add files** on the rail                            | Folders become folder cards; images, PDFs and Office files theirs.                                                                |
 | Paste                | ⌘/Ctrl+V: a screenshot, a URL, a fenced code block, Mermaid, or text                                           | A screenshot is saved in `.localix/project-space/files/`.                                                                         |
-| Link anything        | Drag anything the chat can link: a session, a message, a tool call, a sent or composer link, a tab, a resource | See [App links](#app-links).                                                                                                      |
+| Link a resource      | Paste a `localix://…` address, or `@file:` / `@folder:` links                                                  | See [App links](#app-links).                                                                                                      |
 | Edit in place        | Double-click, or Enter on the selected element                                                                 | Double-clicking a file or folder opens it in the editor instead.                                                                  |
 | Select and move      | Drag the ground to select; drag an element; Space + drag or H to pan                                           | A drag snaps to other elements' edges and centres; hold ⌘/Ctrl to place freely.                                                   |
 | Nudge                | Arrow keys move the selection 1 px, Shift + arrow 10 px                                                        | Locked elements stay.                                                                                                             |
@@ -54,7 +54,7 @@ feature fits together, sketch a flow, or collect what a task touches.
 | Use a picture        | Drop or paste it: it takes its own proportions; **Fill and crop** on the bar lets it fill any box              | For a background: fill and crop, send to the back, lock.                                                                          |
 | Copy, duplicate      | ⌘/Ctrl+C then ⌘/Ctrl+V; ⌘/Ctrl+D duplicates                                                                    | Connectors come along when both ends are copied.                                                                                  |
 | Undo and redo        | ⌘/Ctrl+Z and ⇧⌘/Ctrl+Shift+Z                                                                                   | Your own changes; the agent's are its own.                                                                                        |
-| Share with the agent | Select elements; the selection is linked to the chat                                                           | The agent reads the rest with `space_read`.                                                                                       |
+| Share with the agent | Select elements, then ask about "these"                                                                         | The agent reads what you selected with `space_read`.                                                                              |
 | Be shown something   | Ask the agent to show a part of the board                                                                      | It moves your camera there with `space_view`; the board itself is unchanged.                                                      |
 
 Paste a website URL to create a link card, or choose **Link** in the **+** catalog, enter its
@@ -94,7 +94,7 @@ preserves its reading position. A saved addition reaches an open board immediate
 arrive through the shared connection. Visible readers share one board read and subscription; an edit
 made directly to the board file arrives through the workspace file watcher. The client starts that
 subscription only after the backend advertises support. A ten-second reconciliation runs only while
-one of the two is not live: an older backend, a dropped connection, or a chat whose files are not
+one of the two is not live: an older backend, a dropped connection, or a project whose files are not
 watched.
 
 Mermaid uses a native `mermaid` element with `source` and `title`: all supported Mermaid grammar is
@@ -227,25 +227,17 @@ the system provides, so a board reads the same on another machine.
 
 ## App links
 
-Anything you can link into the chat can go on the board, and it lands as what it is:
+Paste links and they land as what they are:
 
-| You drop                                                   | It becomes                                               |
-| ---------------------------------------------------------- | -------------------------------------------------------- |
-| A file or folder link, a path in a tool card               | The file or folder card, which reads the file            |
-| A snippet                                                  | A code card holding its text                             |
-| A session row or `@session:…`                              | The session: its title, state, model and last message    |
-| A message (drag its Link button) or `@message:…`           | The message, rendered as in the chat                     |
-| A tool call's header or `@call:…`                          | The tool call's own card from the transcript             |
-| A terminal, a project, a resource (`localix://resource/…`) | A card with its name, its kind or provider, and **Open** |
-| An image or file attached to a message                     | A card with its preview                                  |
+| You paste                                   | It becomes                                          |
+| ------------------------------------------- | --------------------------------------------------- |
+| `@file:src/a.ts`, `@folder:src`             | The file or folder card, which reads the file       |
+| A resource address (`localix://resource/…`) | A card with its label, its provider and its address |
 
-Sent links under a message and the links in the composer's **Context** list drag out the same way.
-Pasting text that is nothing but links (`@session:LOCALIX-42 @call:…`, a `localix://…` URI) works
-like dropping them. Text with words around its links becomes a note.
-
-The card is a live link, not a copy. It shows the session or call as it is now, and **Open** takes
-you there. Its grip drags the link back into the composer. On a machine that does not have the
-session, the card keeps its name and says the target is not there.
+Pasting text that is nothing but links works like dropping them; text with words around its links
+becomes a note. A link card keeps the address, not a copy of the thing, and does not open it.
+Boards made by earlier versions may hold links to chat sessions, messages or tool calls; they show
+their name and token.
 
 ## Read the board
 
@@ -306,7 +298,7 @@ the layers panel asked. Shift+2 is the exception on purpose: it shows the select
 
 - Tables have at most 20 columns and 200 rows; mind maps have at most 200 nodes; a pen stroke
   records at most 4,096 points.
-- One board per project. A chat in a git worktree uses the worktree's board.
+- One board per project. A project in a git worktree uses the worktree's board.
 - A file that cannot be read at all (not JSON, another format) is shown as a problem and is not
   written until it is repaired; parts of a readable file that cannot be drawn are kept as written.
 - Renaming a file does not update the board; the card reports the old path as missing.
@@ -314,9 +306,6 @@ the layers panel asked. Shift+2 is the exception on purpose: it shows the select
 - A PDF previews on the board; other document formats show their name and open in the app viewer.
 - A copied image leaves out a picture served from another origin without permission to read it.
 - The right-click menu does not reach a locked element; select and unlock it in the layers panel.
-- Links inside a message's text (a Markdown file link, an `@path` chip) do not drag yet; use the
-  message's own links or its tool cards.
-- **Open** on a capability resource does nothing on the board yet; open it from the chat.
 
 ## Related guides
 

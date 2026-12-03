@@ -16,7 +16,6 @@ export * from './market-data-port'
 export function createMarketDataTool(options: MarketDataToolOptions) {
   return defineAgentTool({
     name: 'market_data',
-    activeVerb: 'Reading market data',
     description:
       'Read LIVE market data from the exchanges the user connected in the Trading workbench (READ-ONLY — it cannot ' +
       'place or cancel orders). Call with no arguments to list the connections. Pass connection_id to see that ' +
@@ -30,11 +29,11 @@ export function createMarketDataTool(options: MarketDataToolOptions) {
       'visible depth reports a lower bound, not the real cost. The order-constraints block states what ONE unit ' +
       'of size is worth: size a budget by dividing it by that figure, NEVER by the price (on a contract market the ' +
       'two differ by the contract size). Pass ' +
-      'symbols (a list) instead of symbol to quote several markets at once in one cheap read. Data is ' +
+      'symbols (a list) instead of symbol to quote several markets at once in one cheap read. With symbol, ' +
+      'technicals=true adds the rating the Technicals tab shows and trades=true the last public trades. Data is ' +
       'fetched live from the venue at call time. Reports a clear message when a connection is missing or the exchange ' +
       'is unreachable.',
     inputSchema: marketDataInputSchema,
-    executionMode: 'parallel',
     // A live quote is a read; silence would classify it as `external` (an undeclared tool).
     mutates: false,
     async execute(_toolCallId, input) {

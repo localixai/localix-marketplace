@@ -1,8 +1,7 @@
 # Containers
 
 Containers is the Docker-backed area of the [DevOps Workspace](devops.md). Use it to inspect
-host containers and related resources, run lifecycle actions, and attach runtime details to a
-session.
+host containers and related resources and run lifecycle actions.
 
 **Availability:** The DevOps Workspace is enabled by default but can be disabled. A reachable
 Docker-compatible daemon is required.
@@ -19,15 +18,13 @@ Docker-compatible daemon is required.
 | Browse Docker resources | List images, volumes, and networks; open details; remove or prune the selected resource kind.  | The UI protects the built-in `bridge`, `host`, and `none` networks from removal.                   |
 | Operate Compose groups  | Group containers by Compose project labels, then run **Up**, **Restart all**, or **Stop all**. | **Up** needs Compose v2 and may recreate or pull services; restart and stop address known members. |
 | Run manifest actions    | Open a Dockerfile or Compose file and run its generated command in a workspace terminal.       | Dockerfile builds and Compose **Up**, **Down**, **Ps**, **Logs**, and **Build** require the CLI.   |
-| Attach runtime context  | Add `localix://resource/docker` references for containers, images, volumes, or networks.       | Expansion is read-only and returns the selected resource or container detail.                      |
 
 ### Agent access
 
 The workbench contributes no Docker agent tool. An agent can run Docker commands through `Bash` when
 the CLI is installed and its permission rules allow the command.
 
-Docker still reaches the agent as context rather than as a tool — `localix://resource/docker`
-references expand into read-only snapshots you can attach to a message.
+The agent does not see the workbench; it reads containers, logs and stats with the CLI itself.
 
 ## How it works
 
@@ -41,10 +38,6 @@ Localix selects the Docker CLI backend. After 30 seconds on that fallback, the n
 the Engine API again; this is not a background timer. A successful API selection is retained for the
 process lifetime. Compose remains a CLI operation on either path. Interactive container shells and
 Dockerfile or Compose run bars also open visible CLI commands in a workspace terminal.
-
-Docker resource references resolve through the same read methods as the workbench. A container can
-expand to a summary, log tail, stats snapshot, or process table; image, volume, and network
-references expand to identity and metadata.
 
 ## Configuration
 

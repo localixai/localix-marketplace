@@ -10,13 +10,13 @@ import { stateDotClass } from '../model/groupContainers'
 import type { DockerContainerTabModel } from '../model/useDockerContainerTab'
 
 export function DockerContainerHeader({
-  sessionId,
+  projectId,
   model,
   containerId,
   fallbackName,
 }: {
-  /** The chat this container tab belongs to — where Exec opens its shell. */
-  sessionId: string
+  /** The project this container tab belongs to — where Exec opens its shell. */
+  projectId: string
   model: DockerContainerTabModel
   containerId: string
   fallbackName: string
@@ -39,7 +39,7 @@ export function DockerContainerHeader({
               size="sm"
               aria-label="Exec into container"
               title="Exec into container"
-              onClick={() => void execIntoContainer(sessionId, containerId, displayName)}
+              onClick={() => void execIntoContainer(projectId, containerId, displayName)}
             >
               <TerminalSquare className="size-3" />
               <span className="@max-sm:sr-only">Exec</span>

@@ -9,14 +9,14 @@ import type { RequestInfo } from '../../backend/contracts'
 import { restApi } from '../restApi'
 
 export function useRequestActions({
-  sessionId,
+  projectId,
   requests,
   activeName,
   onSelect,
   refresh,
   onFolderCreated,
 }: {
-  sessionId: string
+  projectId: string
   requests: RequestInfo[]
   activeName?: string
   onSelect: (name?: string) => void
@@ -43,7 +43,7 @@ export function useRequestActions({
     let name = `${prefix}new-request`
     for (let n = 2; taken.has(name); n++) name = `${prefix}new-request-${n}`
     void restApi
-      .create(sessionId, { name, method: 'GET', url: '' })
+      .create(projectId, { name, method: 'GET', url: '' })
       .then((res) => {
         onSelect(res.request.name)
         return refresh()
@@ -65,7 +65,7 @@ export function useRequestActions({
     setCreating(true)
     setActionError(null)
     void restApi
-      .createFolder(sessionId, name)
+      .createFolder(projectId, name)
       .then(async () => {
         onFolderCreated()
         await refresh()
@@ -82,7 +82,7 @@ export function useRequestActions({
   const removeFolder = (name: string) => {
     setActionError(null)
     void restApi
-      .removeFolder(sessionId, name)
+      .removeFolder(projectId, name)
       .then(() => refresh())
       .catch((err: unknown) => {
         acknowledgeInline(err)
@@ -94,7 +94,7 @@ export function useRequestActions({
     setPending((p) => ({ ...p, [name]: true }))
     setActionError(null)
     try {
-      await restApi.remove(sessionId, name)
+      await restApi.remove(projectId, name)
       if (name === activeName) onSelect(undefined)
       await refresh()
     } catch (err) {

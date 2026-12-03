@@ -8,16 +8,16 @@ import type { DockerImage, DockerNetwork, DockerVolume } from '../../backend/con
  * container focuses the existing tab. Routed through the generic
  * `miniAppWorkspace.openWorkItem` seam — core names no subsystem.
  *
- * A session kind, opened IN the chat it was asked from: its Exec spawns a shell in that chat's
- * terminal, and a container tab that belonged to no chat opened that shell in whichever chat was
- * on screen.
+ * A project kind, opened IN the project it was asked from: its Exec spawns a shell in that
+ * project's terminal, and a container tab that belonged to no project opened that shell in
+ * whichever one was on screen.
  */
-export function openDockerContainerTab(sessionId: string, containerId: string, name: string): void {
+export function openDockerContainerTab(projectId: string, containerId: string, name: string): void {
   miniAppWorkspace.openWorkItem({
     workKind: 'devops:docker-container',
     id: `devops:docker-container:${containerId}`,
     title: name,
-    scope: sessionId,
+    scope: projectId,
     payload: { containerId, name },
   })
 }
@@ -27,7 +27,6 @@ export type DockerResourceTabInput =
   | { kind: 'volume'; resource: DockerVolume }
   | { kind: 'network'; resource: DockerNetwork }
 
-export const dockerContainerUri = (id: string): string => localixResourceUri('docker', [id])
 export const dockerEntityUri = (kind: DockerResourceTabInput['kind'], id: string): string =>
   localixResourceUri('docker', [kind, id])
 
@@ -48,7 +47,7 @@ export function dockerResourceLabel(input: DockerResourceTabInput): string {
 
 /**
  * Open or focus a Docker image, volume, or network detail tab. App-level (`scope: null`): the
- * daemon's objects belong to the machine, and the tab acts for no chat — no terminal, no composer.
+ * daemon's objects belong to the machine, and the tab acts for no project — no terminal.
  */
 export function openDockerResourceTab(input: DockerResourceTabInput): void {
   const uri = dockerResourceUri(input)

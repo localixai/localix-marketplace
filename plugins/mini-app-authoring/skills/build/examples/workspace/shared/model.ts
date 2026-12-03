@@ -2,8 +2,8 @@ import { z } from 'zod'
 import { methodSchema, type HttpRequest } from './http'
 
 /**
- * THE MODEL — what the app keeps in a chat: the requests saved to it, from the agent's tool or from
- * a code block in the transcript. Shared by the backend, the tools and the screens, so the person
+ * THE MODEL — what the app keeps in a project: the requests saved to it, from the agent's tool or
+ * from a code block the host shows. Shared by the backend, the tools and the screens, so the person
  * and the agent are always told the same thing.
  */
 
@@ -11,9 +11,7 @@ import { methodSchema, type HttpRequest } from './http'
 export const APP = 'example-workspace'
 /** The collection: its routes are `/rpc/<APP>/<REQUESTS>`. */
 export const REQUESTS = 'requests'
-/** The one @-mention provider: `localix://resource/request/<id>`. */
-export const RESOURCE_PROVIDER = 'request'
-/** The tool whose card the transcript draws (ui/register.tsx). */
+/** The tool the agent saves a request with. */
 export const SAVE_TOOL = 'example_workspace_save_request'
 
 /**
@@ -60,9 +58,9 @@ export const newestFirst = (requests: readonly SavedRequest[]): SavedRequest[] =
 
 /** What the agent is told: the count and every request with its id, so it can act on one. */
 export function describeForAgent(requests: readonly SavedRequest[]): string {
-  if (!requests.length) return 'No requests are saved in this chat.'
+  if (!requests.length) return 'No requests are saved in this project.'
   const lines = newestFirst(requests).map(
     (request) => `- ${request.name}: ${request.method} ${request.url} (id ${request.id})`,
   )
-  return [`${countOf(requests.length)} saved in this chat.`, ...lines].join('\n')
+  return [`${countOf(requests.length)} saved in this project.`, ...lines].join('\n')
 }

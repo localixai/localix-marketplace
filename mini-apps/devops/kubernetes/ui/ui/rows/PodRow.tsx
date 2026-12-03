@@ -7,12 +7,11 @@ import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from '@localixai/
 import { MenuEntries } from '@localixai/kit/menu-entries'
 import { IconButton } from '@localixai/kit/icon-button'
 import { StatusDot } from '@localixai/kit/status-dot'
-import { ResourceDragRow } from '../../../../ui/ResourceDragRow'
+import { OpenableRow } from '../../../../ui/OpenableRow'
 import { podDotClass, podStatusLabel } from '../../model/groupPods'
 import { formatResourceAge } from '../../../../ui/model/resourceAge'
 import { formatCpu, formatMemory } from '../../model/usage'
 import { KUBERNETES_RESOURCE_GRID } from '../KubernetesListHeader'
-import { buildK8sPodUri } from '../../model/resourceLink'
 
 /** What a pod row can ask for. Each handler takes the pod, so a list needs ONE
  *  stable handler per action instead of one closure per row — which is what makes the
@@ -24,7 +23,7 @@ export interface PodRowActions {
   onDeleteRequest: (pod: KubePod) => void
 }
 
-/** One pod: status dot, ready/restarts/age columns, a draggable row surface, and
+/** One pod: status dot, ready/restarts/age columns, an openable row surface, and
  * hover Logs/Forward/Delete actions — reachable by right-click too, because the hover buttons
  * do not exist on a touch or keyboard pass. */
 function PodRowView({
@@ -50,10 +49,6 @@ function PodRowView({
   // never ready/restarts/age.
   const cpu = usage ? formatCpu(usage.cpuNanos) : ''
   const memory = usage ? formatMemory(usage.memoryBytes) : ''
-  // Context drag/staging is available once the ref URI has a resolved context.
-  const dragUri = context
-    ? buildK8sPodUri({ context, namespace: pod.namespace, name: pod.name })
-    : undefined
   // Right-click reaches everything the hover cluster does. The buttons only exist on hover, and a
   // touch or keyboard pass never has one — the same argument the Docker rows already settled.
   const menu: MenuEntry[] = [
@@ -84,15 +79,12 @@ function PodRowView({
     },
   ]
   const row = (
-    <ResourceDragRow
-      uri={dragUri}
-      label={pod.name}
+    <OpenableRow
       onOpen={() => actions.onOpen(pod)}
       className={cn(KUBERNETES_RESOURCE_GRID, 'group/row px-3 py-0.5 hover:bg-surface-hover')}
     >
       <button
         type="button"
-        data-resource-drag-surface
         onClick={() => actions.onOpen(pod)}
         className="flex min-w-0 items-center gap-2 rounded-sm text-left outline-none focus-ring"
         aria-label={`${pod.name}, ${podStatusLabel(pod)}${showNamespace ? `, namespace ${pod.namespace}` : ''}`}
@@ -159,7 +151,7 @@ function PodRowView({
           <Trash2 className="size-3" />
         </IconButton>
       </span>
-    </ResourceDragRow>
+    </OpenableRow>
   )
   return (
     <ContextMenu>

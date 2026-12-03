@@ -24,7 +24,7 @@ export const openBodySchema = z.object({
 /** Open a spreadsheet file (csv/xlsx) as a persisted table (server extracts + saves). */
 export const ingestBodySchema = z
   .object({
-    sessionId: z.string().min(1),
+    projectId: z.string().min(1),
     /** Absolute path to the source file on the API host. */
     path: z.string().min(1).optional(),
     /** Content id of a stored (e.g. dropped/uploaded) file — the web open-as-table path. */

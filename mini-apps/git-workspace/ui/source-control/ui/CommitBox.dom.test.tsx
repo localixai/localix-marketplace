@@ -1,35 +1,14 @@
 import { afterAll, beforeAll, describe, expect, mock, test } from 'bun:test'
 import { registerDom } from '@localixai/kit/testing'
-import { bindMiniAppUiRuntime, type MiniAppUiRuntime } from '@localixai/mini-app-sdk/ui/runtime'
 
 let teardown: () => Promise<void>
-let unbindRuntime: () => void
 beforeAll(() => {
-  unbindRuntime = bindMiniAppUiRuntime({
-    editor: {
-      subscribe: () => () => {},
-      predictionEnabled: () => false,
-    },
-    // The route is off in this suite: the host hook would offer nothing and consume no key.
-    completion: {
-      useTextInput: () => ({
-        suggestion: '',
-        accept: () => false,
-        dismiss: () => false,
-        request: () => false,
-        handleKeyDown: () => false,
-        handleCompositionStart: () => {},
-        handleCompositionEnd: () => {},
-      }),
-    },
-  } as unknown as MiniAppUiRuntime)
   teardown = registerDom()
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 })
 afterAll(async () => {
   await new Promise((resolve) => setTimeout(resolve, 0))
   await teardown()
-  unbindRuntime()
 })
 
 /**
@@ -60,9 +39,6 @@ describe('CommitBox submission ownership', () => {
       act(async () => {
         root.render(
           <CommitBox
-            sessionId="s1"
-            repoRoot="/workspace/a"
-            contextKey="v1"
             stagedCount={1}
             headMessage={null}
             recentMessages={[]}

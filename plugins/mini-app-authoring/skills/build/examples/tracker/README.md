@@ -25,7 +25,7 @@ the first (a cascade on delete). For a board with columns use `board/`; for numb
 ## Read the files in this order
 
 1. `shared/model.ts`: the schemas without defaults, and the rules both sides call (`patchFor`).
-2. `shared/report.ts`: what the agent is told, and what the screen publishes as context.
+2. `shared/report.ts`: what the agent's tools answer, and the counts the screen's header shows.
 3. `backend/companies.ts`, `backend/applications.ts`: the two collections and how a record is made.
 4. `backend/cascade.ts`: the rule that removes a company with its applications.
 5. `backend/index.ts`: `register`, and the route that carries the cascade.

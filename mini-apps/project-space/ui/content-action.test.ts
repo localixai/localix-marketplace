@@ -29,7 +29,7 @@ const picture: ActionContext = {
     width: 1600,
     height: 400,
   },
-  sessionId: 'origin-chat',
+  projectId: 'origin-project',
 }
 
 test('the contributed action keeps editable Mermaid source on the originating project, with undo', async () => {
@@ -41,11 +41,10 @@ test('the contributed action keeps editable Mermaid source on the originating pr
     url: (path) => path,
     request: async (path, init) => {
       requests.push(path)
-      expect(new URL(path, 'http://test').searchParams.get('sessionId')).toBe('origin-chat')
+      expect(new URL(path, 'http://test').searchParams.get('projectId')).toBe('origin-project')
       return routes.request(path.slice(ROUTE_PATH.length), init, {
         userId: 'u',
-        projectId: 'p',
-        sessionId: 'origin-chat',
+        projectId: 'origin-project',
         cwd: root,
       })
     },
@@ -61,7 +60,7 @@ test('the contributed action keeps editable Mermaid source on the originating pr
       await routes.request(
         '/space',
         {},
-        { userId: 'u', projectId: 'p', sessionId: 'origin-chat', cwd: root },
+        { userId: 'u', projectId: 'origin-project', cwd: root },
       )
     ).json()
     const image = Object.values(view.space.elements)[0] as {
@@ -82,7 +81,7 @@ test('the contributed action keeps editable Mermaid source on the originating pr
       workKind: SPACE_KIND,
       id: SPACE_KIND,
       title: 'Project Space',
-      scope: 'origin-chat',
+      scope: 'origin-project',
     })
     // One request: the board's focus on what was added is asked in the UI, not the server.
     expect(requests).toHaveLength(1)
@@ -91,7 +90,7 @@ test('the contributed action keeps editable Mermaid source on the originating pr
       await routes.request(
         '/undo',
         { method: 'POST' },
-        { userId: 'u', projectId: 'p', sessionId: 'origin-chat', cwd: root },
+        { userId: 'u', projectId: 'origin-project', cwd: root },
       )
     ).json()
     expect(undone.space.elements).toEqual({})
@@ -129,14 +128,13 @@ test('add, delete and re-add the same fragment; live mini app eligibility follow
   const root = mkdtempSync(join(tmpdir(), 'space-repeat-'))
   roots.push(root)
   const routes = createSpaceRoutes()
-  const context: ActionContext = { ...picture, sessionId: 'repeat-fragment' }
+  const context: ActionContext = { ...picture, projectId: 'repeat-fragment' }
   const unbind = bindMiniAppUiTransport({
     url: (path) => path,
     request: async (path, init) =>
       routes.request(path.slice(ROUTE_PATH.length), init, {
         userId: 'u',
-        projectId: 'p',
-        sessionId: context.sessionId,
+        projectId: context.projectId,
         cwd: root,
       }),
   })
@@ -146,18 +144,18 @@ test('add, delete and re-add the same fragment; live mini app eligibility follow
     registerUi(host)
     const action = registrations.actions[0] as ActionContribution
     const id = await prepareFragmentId(context.target)
-    await spaceApi.space(context.sessionId)
+    await spaceApi.space(context.projectId)
     expect(action.when(context)).toBe(true)
     await action.run(context)
     expect(action.when(context)).toBe(false)
-    await spaceApi.apply(context.sessionId, [{ op: 'delete', id }])
+    await spaceApi.apply(context.projectId, [{ op: 'delete', id }])
     expect(action.when(context)).toBe(true)
     await Promise.all([action.run(context), action.run(context)])
     expect(action.when(context)).toBe(false)
-    expect(Object.keys((await spaceApi.space(context.sessionId)).space.elements)).toEqual([id])
-    await spaceApi.undo(context.sessionId)
+    expect(Object.keys((await spaceApi.space(context.projectId)).space.elements)).toEqual([id])
+    await spaceApi.undo(context.projectId)
     expect(action.when(context)).toBe(true)
-    await spaceApi.redo(context.sessionId)
+    await spaceApi.redo(context.projectId)
     expect(action.when(context)).toBe(false)
   } finally {
     open.mockRestore()
@@ -175,8 +173,7 @@ test('a lost save response is reconciled by its fragment id without repeating th
     request: async (path, init) => {
       const response = await routes.request(path.slice(ROUTE_PATH.length), init, {
         userId: 'u',
-        projectId: 'p',
-        sessionId: 'lost-answer',
+        projectId: 'lost-answer',
         cwd: root,
       })
       if (path.includes('/ops?')) {
@@ -191,7 +188,7 @@ test('a lost save response is reconciled by its fragment id without repeating th
     const { host, registrations } = recordingMiniAppUiHost()
     registerUi(host)
     const action = registrations.actions[0] as ActionContribution
-    const context = { ...picture, sessionId: 'lost-answer' }
+    const context = { ...picture, projectId: 'lost-answer' }
     expect(await action.run(context)).toEqual({ message: 'Added to Project Space' })
     expect(writes).toBe(1)
     expect(action.when(context)).toBe(false)

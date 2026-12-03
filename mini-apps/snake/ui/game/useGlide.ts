@@ -11,9 +11,8 @@ import { useEffect, useRef, useState } from 'react'
  * stores its timestamp and progress is derived from it, so a dropped frame lands where it should
  * rather than late.
  *
- * The person's snake glides over one whole tick, so its motion is continuous. The model's steps
- * arrive irregularly from the backend, so each one glides over a short fixed duration instead of
- * the gap before it. A person who asked for reduced motion sees each step snap into place.
+ * The person's snake glides over one whole tick, so its motion is continuous. A person who asked
+ * for reduced motion sees each step snap into place.
  */
 
 const reducedMotion = () =>

@@ -1,22 +1,12 @@
 /**
- * "Ask agent" — route a question about something ON the market surface through the NORMAL chat,
- * the shared workbench pattern: prefill the composer with the surface's
- * `@resource:localix://resource/trade/…` token (so the agent re-reads the LIVE leaf via ref expansion, not a
- * stale screenshot of it) plus one human line naming the thing that was clicked, ending in
- * "— " for the user's own question. The user reviews, types, and sends.
+ * "Ask agent" from the chart's Analyze menu: the task text of an AI technical analysis, and the
+ * request that hands it to the agent of the chart's project. The backend wakes that project's chat
+ * with it (`POST /rpc/trading/ask`, `askAgent` of the SDK), so the run stays reviewable in the
+ * thread; the agent reads the market itself through `market_data` and `manage_chart`.
  *
- * Why a resource ref and not the numbers on screen: the token is minted by `buildTradeUri`,
- * the one owner of this mini app's URI grammar, so what the click links can never drift from
- * what the backend's resource provider resolves — the same invariant the side-panel tab drag
- * relies on. The human line DOES carry the clicked figures (formatted exactly as the screen
- * showed them), because "the wall at 63,900" is the question's subject; the ref is how the
- * agent checks whether it is still there.
- *
- * Pure text-building is kept separate from the bus side effect so it unit-tests directly,
- * exactly like `askAgentAboutResponse.ts`'s split.
+ * Pure text-building is kept apart from the request so it unit-tests directly.
  */
-import { miniAppComposer } from '@localixai/mini-app-sdk/ui/runtime'
-import { buildTradeUri, type MarketLeaf } from '../../backend/uri'
+import { tradingApi, type AskOutcome } from '../api/tradingApi'
 
 export interface MarketSurfaceRef {
   connectionId: string
@@ -24,87 +14,8 @@ export interface MarketSurfaceRef {
 }
 
 export interface AskAgentPrefill {
-  /** The composer text: `@resource:` token, blank line, the human line ending in "— ". */
+  /** The message the agent is woken with. */
   text: string
-}
-
-/** The shared shape: token line, blank line, subject line inviting the question. */
-function prefill(ref: MarketSurfaceRef, leaf: MarketLeaf, subject: string): AskAgentPrefill {
-  const token = buildTradeUri({
-    kind: 'marketLeaf',
-    connectionId: ref.connectionId,
-    symbol: ref.symbol,
-    leaf,
-  })
-  return { text: `@resource:${token}\n\n${subject} — ` }
-}
-
-/**
- * A clicked order-book level: `BTC/USDC:USDC bid wall at 63,900 (12.4 BTC resting) — `.
- * Price/size arrive FORMATTED (the exact strings the ladder rendered) so the prefill and the
- * screen can never disagree about a number; the size clause is dropped when the caller has
- * none to show. Links the `orderbook` leaf — the wall's own address.
- */
-export function buildBookLevelPrefill(
-  ref: MarketSurfaceRef,
-  level: { side: 'bid' | 'ask'; price: string; size?: string; sizeUnit?: string },
-): AskAgentPrefill {
-  const resting = level.size
-    ? ` (${level.size}${level.sizeUnit ? ` ${level.sizeUnit}` : ''} resting)`
-    : ''
-  return prefill(ref, 'orderbook', `${ref.symbol} ${level.side} wall at ${level.price}${resting}`)
-}
-
-/**
- * A clicked tape print: `BTC/USDC:USDC sell print 0.52 BTC @ 63,901 (12:03:11) — `.
- * `trades` is the venue-wide tape leaf, never the account's own `fills`.
- */
-export function buildTapePrintPrefill(
-  ref: MarketSurfaceRef,
-  print: {
-    side: 'buy' | 'sell'
-    price: string
-    size: string
-    sizeUnit?: string
-    time?: string
-    /** Aggressor imbalance over the loaded prints — the flow context the trader is looking at. */
-    flow?: { buyPct: number; prints: number }
-  },
-): AskAgentPrefill {
-  const unit = print.sizeUnit ? ` ${print.sizeUnit}` : ''
-  const when = print.time ? ` (${print.time})` : ''
-  const flow = print.flow
-    ? ` — recent flow ${print.flow.buyPct}% buy / ${100 - print.flow.buyPct}% sell over the last ${print.flow.prints} prints`
-    : ''
-  return prefill(
-    ref,
-    'trades',
-    `${ref.symbol} ${print.side} print ${print.size}${unit} @ ${print.price}${when}${flow}`,
-  )
-}
-
-/**
- * A clicked funding / open-interest stat: `BTC/USDC:USDC funding 0.0100% / 8h — `. Both stats
- * link the `funding` leaf — the instrument's public carry (rate + open interest live together
- * there, so either question hands the agent both figures).
- */
-export function buildCarryStatPrefill(
-  ref: MarketSurfaceRef,
-  stat: { label: 'funding' | 'open interest'; value: string },
-): AskAgentPrefill {
-  return prefill(ref, 'funding', `${ref.symbol} ${stat.label} ${stat.value}`)
-}
-
-/**
- * Put a prefill in the composer of the chat the clicked surface belongs to. Appends (never
- * replaces) so a half-typed draft is not clobbered — the same stance every composerBus caller
- * holds.
- *
- * The chat is named, not assumed: the insert used to go to whichever composer had focus, so a
- * chart kept open for chat A put its question into chat B's draft once the person switched.
- */
-export function askAgent(sessionId: string, p: AskAgentPrefill): void {
-  miniAppComposer.insert({ sessionId, text: p.text })
 }
 
 /* ------------------------------- AI technical analysis ------------------------------- */
@@ -201,12 +112,6 @@ export function buildTechnicalAnalysisPrefill(
   ref: MarketSurfaceRef,
   req: AnalysisRequest,
 ): AskAgentPrefill {
-  const token = buildTradeUri({
-    kind: 'marketLeaf',
-    connectionId: ref.connectionId,
-    symbol: ref.symbol,
-    leaf: 'candles',
-  })
   const tf = req.timeframe ? ` on the ${req.timeframe} timeframe` : ''
   const risk = RISK_RULES[req.risk]
   const bias =
@@ -219,7 +124,7 @@ export function buildTechnicalAnalysisPrefill(
       : 'The chart has no indicators yet — enable the set that fits this playbook via the chart tools first.'
   return {
     text: [
-      `@resource:${token}`,
+      `Market: ${ref.symbol} on connection ${ref.connectionId} (read it with market_data; the chart is manage_chart's).`,
       '',
       `Run a full technical analysis of ${ref.symbol}${tf} for a ${STYLE_LINES[req.style]} trade.`,
       `Playbook: ${STRATEGY_LINES[req.strategy]}.`,
@@ -249,15 +154,12 @@ export function buildTechnicalAnalysisPrefill(
   }
 }
 
-/** Send an analysis request as a chat message immediately (the wizard's "Analyze" action).
- *  `internal`: the machine-composed task text is HIDDEN in the transcript (the model still sees
- *  it) — the user picked their intent in the wizard's controls, not by typing this wall of text.
- *  Submitted in `sessionId`, the chart's own chat — see {@link askAgent}. */
-export function runAnalysis(sessionId: string, ref: MarketSurfaceRef, req: AnalysisRequest): void {
-  miniAppComposer.insert({
-    sessionId,
-    text: buildTechnicalAnalysisPrefill(ref, req).text,
-    submit: true,
-    internal: true,
-  })
+/** Hand an analysis request to the agent of `projectId` (the wizard's "Analyze" action): the
+ *  backend wakes that project's chat with the task text, which the person sees in the thread. */
+export function runAnalysis(
+  projectId: string,
+  ref: MarketSurfaceRef,
+  req: AnalysisRequest,
+): Promise<AskOutcome> {
+  return tradingApi.ask(projectId, buildTechnicalAnalysisPrefill(ref, req).text)
 }

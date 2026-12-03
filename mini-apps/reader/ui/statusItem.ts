@@ -7,31 +7,30 @@ const BOOK_KIND = 'reader:book'
 const WORKSPACE_KIND = 'reader:workspace'
 
 /**
- * Which book is open — which is to say, what the agent is reading over your shoulder.
+ * Which book is open in this project — the one a question about "this book" is about.
  *
- * Reader's premise is that an open book is CONTEXT: `reader_research` answers out of the sources
- * this session has open, and a `@`-reference to one is a durable citation. So the honest thing to
- * put in permanent chrome is not the shelf and not a reading percentage, but the identity of the
- * source the next question will be answered from — which is invisible the moment you leave the
- * book to go and ask.
+ * `reader_research` answers out of the library, and the person names the book they mean. So the
+ * honest thing to put in permanent chrome is not the shelf and not a reading percentage, but the
+ * identity of the book in front of them — which is invisible the moment they leave it to go and
+ * ask.
  *
  * It costs nothing. Open books are work items, and the workspace snapshot is already a
  * subscription every contributed item holds: no request, no cache, no poll.
  *
- * Nothing open, no control — a session that is not reading hears nothing from this mini app.
+ * Nothing open, no control — a project that is not reading hears nothing from this mini app.
  *
- * Both tab kinds are session kinds, so every row opens in the session the item is drawn for
- * (`sessionId`). Opened without one, the host had to guess a chat, and a book revealed from one
- * chat's titlebar landed in whichever chat was in front. No session, no item.
+ * Both tab kinds are project kinds, so every row opens in the project the item is drawn for
+ * (`projectId`). Opened without one, the host had to guess a project, and a book revealed from one
+ * project's titlebar landed in whichever project was in front. No project, no item.
  */
-export function useReaderStatusItem(sessionId: string | null): StatusItemState | null {
+export function useReaderStatusItem(projectId: string | null): StatusItemState | null {
   const workspace = useMiniAppWorkspace()
 
   const books = Object.entries(workspace.items)
     .filter(([, item]) => item?.kind === BOOK_KIND)
     .map(([id, item]) => ({ id, title: item?.title ?? id }))
 
-  if (sessionId === null || books.length === 0) return null
+  if (projectId === null || books.length === 0) return null
 
   const focusedId = workspace.focusedId
   const featured = books.find((book) => book.id === focusedId) ?? books[0]!
@@ -42,7 +41,7 @@ export function useReaderStatusItem(sessionId: string | null): StatusItemState |
       workKind: BOOK_KIND,
       id: book.id,
       title: book.title,
-      scope: sessionId,
+      scope: projectId,
     })
 
   const openLibrary = () =>
@@ -50,7 +49,7 @@ export function useReaderStatusItem(sessionId: string | null): StatusItemState |
       workKind: WORKSPACE_KIND,
       id: WORKSPACE_KIND,
       title: 'Reader',
-      scope: sessionId,
+      scope: projectId,
     })
 
   return {

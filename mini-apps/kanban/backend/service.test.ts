@@ -5,18 +5,11 @@ import { join } from 'node:path'
 
 import type { BoardEvent } from '../shared/contracts'
 import { BoardRefusal } from '../shared/errors'
-import { createBoardService, type BoardChat } from './service'
+import { createBoardService, type BoardProject } from './service'
 
 let root: string
-const chat: BoardChat = { userId: 'u1', sessionId: 's1' }
-const dirOf = (userId: string, sessionId: string) => join(root, userId, sessionId)
-
-const agents = {
-  list: async () => [
-    { id: 'builtin:frontend', name: 'frontend' },
-    { id: 'builtin:qa', name: 'qa' },
-  ],
-}
+const project: BoardProject = { userId: 'u1', projectId: 'p1' }
+const dirOf = (userId: string, projectId: string) => join(root, userId, projectId)
 
 beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), 'kanban-service-'))
@@ -25,7 +18,7 @@ afterEach(async () => {
   await rm(root, { recursive: true, force: true })
 })
 
-const service = () => createBoardService({ resolveDir: async (u, s) => dirOf(u, s), agents })
+const service = () => createBoardService({ resolveDir: async (u, p) => dirOf(u, p) })
 
 describe('board service', () => {
   test('concurrent writes from separate loads all land, in order', async () => {
@@ -33,83 +26,87 @@ describe('board service', () => {
     // the board's file, and must still not lose a write.
     const [a, b] = [service(), service()]
     const created = await Promise.all([
-      a.create(chat, { title: 'one' }, 'user'),
-      b.create(chat, { title: 'two' }, 'agent'),
-      a.create(chat, { title: 'three' }, 'user'),
+      a.create(project, { title: 'one' }, 'user'),
+      b.create(project, { title: 'two' }, 'agent'),
+      a.create(project, { title: 'three' }, 'user'),
     ])
     expect(created.map((task) => task.id).sort()).toEqual(['LX-1', 'LX-2', 'LX-3'])
-    expect((await b.read(chat)).tasks).toHaveLength(3)
+    expect((await b.read(project)).tasks).toHaveLength(3)
   })
 
   test('announces a change to every subscriber of that board only, after it is written', async () => {
     const boards = service()
     const seen: BoardEvent[] = []
     const other: BoardEvent[] = []
-    const stop = await boards.subscribe(chat, (event) => seen.push(event))
-    await boards.subscribe({ userId: 'u1', sessionId: 's2' }, (event) => other.push(event))
-    const task = await boards.create(chat, { title: 'watched' }, 'user')
-    const onDisk = JSON.parse(await readFile(join(dirOf('u1', 's1'), 'board.json'), 'utf8'))
+    const stop = await boards.subscribe(project, (event) => seen.push(event))
+    await boards.subscribe({ userId: 'u1', projectId: 'p2' }, (event) => other.push(event))
+    const task = await boards.create(project, { title: 'watched' }, 'user')
+    const onDisk = JSON.parse(await readFile(join(dirOf('u1', 'p1'), 'board.json'), 'utf8'))
     expect(onDisk.tasks[0].id).toBe(task.id)
-    expect(seen).toEqual([{ type: 'task.created', sessionId: 's1', task }])
+    expect(seen).toEqual([{ type: 'task.created', projectId: 'p1', task }])
     expect(other).toEqual([])
     stop()
-    await boards.remove(chat, task.id)
+    await boards.remove(project, task.id)
     expect(seen).toHaveLength(1)
   })
 
   test('a failed write changes nothing and announces nothing', async () => {
     const boards = service()
     const seen: BoardEvent[] = []
-    await boards.subscribe(chat, (event) => seen.push(event))
-    await expect(boards.create(chat, { title: 'x', dependsOn: ['LX-7'] }, 'user')).rejects.toThrow(
-      BoardRefusal,
-    )
-    expect((await boards.read(chat)).tasks).toEqual([])
+    await boards.subscribe(project, (event) => seen.push(event))
+    await expect(
+      boards.create(project, { title: 'x', dependsOn: ['LX-7'] }, 'user'),
+    ).rejects.toThrow(BoardRefusal)
+    expect((await boards.read(project)).tasks).toEqual([])
     expect(seen).toEqual([])
   })
 
   test('an unreadable file reads as an empty board instead of throwing at every read', async () => {
     const boards = service()
-    await boards.create(chat, { title: 'x' }, 'user')
-    await writeFile(join(dirOf('u1', 's1'), 'board.json'), '{ not json')
-    expect((await boards.read(chat)).tasks).toEqual([])
+    await boards.create(project, { title: 'x' }, 'user')
+    await writeFile(join(dirOf('u1', 'p1'), 'board.json'), '{ not json')
+    expect((await boards.read(project)).tasks).toEqual([])
   })
 
   test('an invalid input is a refusal that names the field', async () => {
     const refusal = await service()
-      .create(chat, { title: 'x'.repeat(201) }, 'user')
+      .create(project, { title: 'x'.repeat(201) }, 'user')
       .catch((error: unknown) => error)
     expect(refusal).toBeInstanceOf(BoardRefusal)
     expect((refusal as BoardRefusal).message).toStartWith('title:')
   })
 
   describe('assignment', () => {
-    test('resolves an id and a name to the stored id', async () => {
+    test('the project’s agent and the person are the owners a card can name', async () => {
       const boards = service()
-      for (const reference of ['builtin:qa', 'qa']) {
-        const task = await boards.create(chat, { title: reference, agent: reference }, 'agent')
-        expect({ agentId: task.agentId, assignee: task.assignee }).toEqual({
-          agentId: 'builtin:qa',
-          assignee: 'qa',
-        })
+      const owners: { agentId: string | null; assignee: string | null }[] = []
+      for (const reference of ['agent', 'user', ' Agent ']) {
+        const task = await boards.create(project, { title: reference, agent: reference }, 'agent')
+        owners.push({ agentId: task.agentId, assignee: task.assignee })
       }
+      expect(owners).toEqual([
+        { agentId: 'agent', assignee: 'agent' },
+        { agentId: 'user', assignee: 'you' },
+        { agentId: 'agent', assignee: 'agent' },
+      ])
     })
 
-    test('an unknown agent is refused with the agents that exist', async () => {
+    test('any other owner is refused, naming the two there are', async () => {
       const refusal = await service()
-        .create(chat, { title: 'x', agent: 'designer' }, 'agent')
+        .create(project, { title: 'x', agent: 'designer' }, 'agent')
         .then(
           () => null,
           (error: unknown) => error as BoardRefusal,
         )
-      expect(refusal?.code).toBe('agent_unavailable')
-      expect(refusal?.message).toContain('frontend (builtin:frontend)')
+      expect(refusal?.code).toBe('owner_unknown')
+      expect(refusal?.message).toContain('"agent"')
+      expect(refusal?.message).toContain('"user"')
     })
 
     test('null unassigns', async () => {
       const boards = service()
-      const task = await boards.create(chat, { title: 'x', agent: 'qa' }, 'agent')
-      const cleared = await boards.update(chat, task.id, { agent: null }, 'user')
+      const task = await boards.create(project, { title: 'x', agent: 'agent' }, 'agent')
+      const cleared = await boards.update(project, task.id, { agent: null }, 'user')
       expect({ agentId: cleared.agentId, assignee: cleared.assignee }).toEqual({
         agentId: null,
         assignee: null,

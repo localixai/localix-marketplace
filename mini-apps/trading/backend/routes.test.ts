@@ -117,3 +117,32 @@ describe('error status map', () => {
     expect(((await res.json()) as Record<string, unknown>).code).toBe('network_error')
   })
 })
+
+describe('the agent and the chart channel', () => {
+  const post = (body: unknown) => ({
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+
+  test("Ask agent wakes the chart's project chat, and says when there is no project", async () => {
+    const asked: Array<[string, string, string]> = []
+    const app = createTradingRoutes(stubService(), async (user, projectId, message) => {
+      asked.push([user, projectId, message])
+      return { status: 'delivered' }
+    })
+    const none = await call(app, '/ask', post({ message: 'Analyze BTC' }))
+    expect(((await none.json()) as { outcome: { status: string } }).outcome.status).toBe('missed')
+    expect(asked).toHaveLength(0)
+
+    const res = await app.request('/ask', post({ message: 'Analyze BTC' }), { ...scope, projectId: 'p1' })
+    expect(await res.json()).toEqual({ outcome: { status: 'delivered' } })
+    expect(asked).toEqual([['test-user', 'p1', 'Analyze BTC']])
+  })
+
+  test('a chart reply nothing waits for is acknowledged and dropped', async () => {
+    const app = createTradingRoutes(stubService())
+    const res = await call(app, '/chart/reply', post({ commandId: 'gone', ok: true }))
+    expect(await res.json()).toEqual({ settled: false })
+  })
+})

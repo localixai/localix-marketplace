@@ -6,8 +6,8 @@ not hold._
 
 - Something to add: call `template_add_item` once per item, with a short `title` the person would
   recognise and a `note` only when there is more worth keeping.
-- A change ("the second one is done", "rename it"): find the item's id in the list on screen or with
-  `template_list_items`, then call `template_update_item` with only the fields that change.
+- A change ("the second one is done", "rename it"): find the item's id with `template_list_items`
+  (you do not see the screen), then call `template_update_item` with only the fields that change.
 - A removal: the same, with `template_remove_item`. Never remove an item the person did not name.
 
 Each tool answers with the whole list. Tell the person what changed in one line, not the whole list.

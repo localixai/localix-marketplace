@@ -2,7 +2,7 @@
 name: check
 description:
   Check a Localix mini app the way Localix judges it — template leftovers, house style, routes,
-  store media, message bindings, private keys, manifest, backend and UI builds, types and its tests
+  store media, private keys, manifest, backend and UI builds, types and its tests
   — and fix what fails. Use after changing a mini app, or when the person asks whether one is ready.
 argument-hint: '[mini app folder]'
 allowed-tools: Bash(mini-app:*)

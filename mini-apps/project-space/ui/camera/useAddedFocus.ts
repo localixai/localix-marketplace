@@ -25,8 +25,8 @@ const pending = new Map<string, { ids: string[]; at: number }>()
 const claimed = new Map<string, number>()
 const listeners = new Set<() => void>()
 
-/** Ask the chat's board to focus these elements once they are on it. */
-export function requestAddedFocus(sessionId: string, ids: readonly string[]) {
+/** Ask the project's board to focus these elements once they are on it. */
+export function requestAddedFocus(projectId: string, ids: readonly string[]) {
   const now = Date.now()
   for (const [id, request] of pending) {
     if (now - request.at > PENDING_MS) pending.delete(id)
@@ -34,8 +34,8 @@ export function requestAddedFocus(sessionId: string, ids: readonly string[]) {
   for (const [id, at] of claimed) {
     if (now - at > FRESH_MS) claimed.delete(id)
   }
-  const previous = pending.get(sessionId)
-  pending.set(sessionId, { ids: [...new Set([...(previous?.ids ?? []), ...ids])], at: now })
+  const previous = pending.get(projectId)
+  pending.set(projectId, { ids: [...new Set([...(previous?.ids ?? []), ...ids])], at: now })
   for (const listener of listeners) listener()
 }
 
@@ -50,7 +50,7 @@ export function isAddedFocus(id: string): boolean {
 }
 
 export function useAddedFocus(
-  sessionId: string,
+  projectId: string,
   space: SpaceDocument,
   director: CameraDirector,
   select: (ids: Iterable<string>) => void,
@@ -63,10 +63,10 @@ export function useAddedFocus(
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined
     const take = () => {
-      const request = pending.get(sessionId)
+      const request = pending.get(projectId)
       if (!request) return
       if (Date.now() - request.at > PENDING_MS) {
-        pending.delete(sessionId)
+        pending.delete(projectId)
         return
       }
       const { space: now, director: guide, select: pick } = latest()
@@ -80,8 +80,8 @@ export function useAddedFocus(
         return
       }
       const remaining = request.ids.filter((id) => !now.elements[id])
-      if (remaining.length) pending.set(sessionId, { ...request, ids: remaining })
-      else pending.delete(sessionId)
+      if (remaining.length) pending.set(projectId, { ...request, ids: remaining })
+      else pending.delete(projectId)
       for (const id of ids) claimed.set(id, Date.now())
       pick(ids)
       const rect = boundsOfBoxes(ids.map((id) => now.elements[id] as SpaceElement))
@@ -98,5 +98,5 @@ export function useAddedFocus(
       clearTimeout(timer)
     }
     // `space` re-runs it: the element arriving in the document is what it waits for.
-  }, [sessionId, space, root, mounted])
+  }, [projectId, space, root, mounted])
 }

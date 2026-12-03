@@ -1,5 +1,4 @@
 import { agentWaitSchema, type AgentWait } from '@localixai/mini-app-sdk/agent-wait'
-import { OPPONENTS, opponentSchema, type Opponent } from '@localixai/mini-app-sdk/opponent'
 import { z } from 'zod'
 
 /**
@@ -18,13 +17,6 @@ export type Cell = Mark | null
 
 export const PLAYERS = ['you', 'agent'] as const
 export type Player = (typeof PLAYERS)[number]
-
-/**
- * Who plays O at this table (`@localixai/mini-app-sdk/opponent`): the agent in the chat, or the
- * host's decision model. The side is the same either way — a move by O is the `agent` player's —
- * only who fills it differs.
- */
-export { OPPONENTS, type Opponent }
 
 const cellIndex = z.number().int().min(0).max(8)
 
@@ -66,8 +58,6 @@ export const gameSchema = z.object({
   moves: z.array(moveSchema).max(9),
   waiting: agentWaitSchema.nullable(),
   record: recordSchema,
-  /** Who plays O; carried from one game to the next; null until the table settles it. */
-  opponent: opponentSchema,
   startedAt: z.string(),
 })
 export type Game = z.infer<typeof gameSchema>
@@ -118,7 +108,6 @@ export function newGame(input: {
   first: Mark
   now: string
   record?: GameRecord
-  opponent?: Opponent | null
 }): Game {
   return {
     id: input.id,
@@ -130,7 +119,6 @@ export function newGame(input: {
     moves: [],
     waiting: null,
     record: input.record ?? EMPTY_RECORD,
-    opponent: input.opponent ?? null,
     startedAt: input.now,
   }
 }

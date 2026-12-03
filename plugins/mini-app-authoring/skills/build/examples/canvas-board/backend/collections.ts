@@ -12,8 +12,8 @@ import {
 } from '../shared/model'
 
 /**
- * The board's three collections. `scope: 'chat'` keeps one set per chat: the board is the chat's,
- * lives under the chat's own folder and goes when the chat does. Each becomes routes under
+ * The board's three collections. `scope: 'project'` keeps one set per project: the board is the
+ * project's and lives under the project's own folder. Each becomes routes under
  * `/rpc/canvas-board/<name>`, and a write to any of them — from the screen or from a tool — nudges
  * the open board, so the agent's edit appears while the person watches.
  *
@@ -32,7 +32,7 @@ export const notesSpec = defineCollection({
     y: input.y ?? 0,
     tone: input.tone ?? 'neutral',
   }),
-  scope: 'chat',
+  scope: 'project',
   limit: 200,
 })
 
@@ -47,7 +47,7 @@ export const linksSpec = defineCollection({
     label: input.label ?? '',
     tone: input.tone ?? 'neutral',
   }),
-  scope: 'chat',
+  scope: 'project',
   limit: 600,
 })
 
@@ -57,6 +57,6 @@ export const looksSpec = defineCollection({
   item: lookSchema,
   input: lookInputSchema,
   create: (input, { id, now }) => ({ id, noteIds: input.noteIds, at: now.toISOString() }),
-  scope: 'chat',
+  scope: 'project',
   limit: 10,
 })

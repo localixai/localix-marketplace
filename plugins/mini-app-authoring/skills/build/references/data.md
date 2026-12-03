@@ -10,7 +10,7 @@ Read this when you decide what the app stores: collections, schemas, relations, 
 - Stored data outlives the code
 - Own routes
 - State that is not a list: `openJsonStore`
-- Per-chat data
+- Per-project data
 - Live updates
 - Watching files
 
@@ -62,11 +62,11 @@ export function register(ctx: MiniAppContext) {
 | `item` | The stored item (`id` plus the app's fields) |
 | `input` | A `z.object` of what a person or the agent sends to add one; a change sends any part of it |
 | `create(input, { id, now })` | Makes the item: the business rule of adding, and the one place defaults are filled |
-| `scope` | `'app'` (default) or `'chat'`; see below |
+| `scope` | `'app'` (default) or `'project'`; see below |
 | `limit` | Keeps only the newest N items; default 1000 |
 | `search(item)` | The text the embedding model indexes so items are found by meaning. `app` scope only; empty until the model is on this computer |
 
-What `app.registration` mounts: `GET` and `POST /rpc/<app>/<collection>`, `PATCH` and `DELETE /rpc/<app>/<collection>/:id`, each answering `{ items }` (the whole list). It also adds the feed that updates an open screen the moment a tool writes. `routes` (a `new Hono<MiniAppRouteContext>()`) adds routes beside them; `backend` adds subsystem fields (`resourceProvider`, `searchProvider`, `contextProviders`, `wsFrames`, `onShutdown`).
+What `app.registration` mounts: `GET` and `POST /rpc/<app>/<collection>`, `PATCH` and `DELETE /rpc/<app>/<collection>/:id`, each answering `{ items }` (the whole list). It also adds the feed that updates an open screen the moment a tool writes. `routes` (a `new Hono<MiniAppRouteContext>()`) adds routes beside them; `backend` adds subsystem fields (`searchProvider`, `uiActions`, `wsFrames`, `capabilities`, `onShutdown`).
 
 In code, a collection offers:
 
@@ -79,7 +79,7 @@ In code, a collection offers:
 | `await c.remove(id, where?)` | `false` when the id is unknown |
 | `await c.search(text, { limit })` | items nearest in meaning |
 
-`where` is `{ sessionId }` for a `'chat'` collection: a tool passes `context.session.id`, a route `c.env.sessionId`.
+`where` is `{ projectId }` for a `'project'` collection: a tool passes `context.project.id`, a route `c.env.projectId`.
 
 Rules for the values:
 
@@ -165,7 +165,7 @@ export const routes = new Hono<MiniAppRouteContext>()
 | `flat` | `{ error, code, detail }` | clients that branch on `code` |
 | `text` | `{ error }`, one sentence naming every field | clients that read `error` as the message |
 
-`jsonBody(schema)` is the shorthand for a body on the nested envelope. Handlers read the scope from `c.env`: `userId`, `projectId`, `cwd` and the optional `sessionId`. Host context variables such as `c.get('userId')` are not forwarded. A route that belongs to a chat refuses when `sessionId` is absent.
+`jsonBody(schema)` is the shorthand for a body on the nested envelope. Handlers read the scope from `c.env`: `userId`, `projectId` (`''` outside a project) and `cwd`, the project's folder. Host context variables such as `c.get('userId')` are not forwarded. A route that belongs to a project refuses when `projectId` is empty.
 
 From the screen:
 
@@ -179,7 +179,7 @@ const answer = unwrapMiniAppResponse<{ added: number }>(
 
 Send a batch in one request, never one per row. For a read, use `usePolledSnapshot` (see `screens.md`). A refusal shows in a line with `text-status-error` and `role="alert"` beside the action; keep the state as it was.
 
-A file the person has (a CSV, a statement) goes to the chat: the agent reads it and calls an import tool whose input is the rows as structured items (an array with a bounded length). The app validates each, stores the batch and answers how many were added and which were refused, by row.
+A file the person has (a CSV, a statement) goes to the chat (the chat takes files): the agent reads it and calls an import tool whose input is the rows as structured items (an array with a bounded length). The app validates each, stores the batch and answers how many were added and which were refused, by row.
 
 ## State that is not a list: `openJsonStore`
 
@@ -200,16 +200,16 @@ await store.update((current) => ({ ...current, title: 'Plan' }))
 
 Settings the **person** changes are `config` in the manifest (see `manifest.md`), not a store.
 
-## Per-chat data
+## Per-project data
 
-`scope: 'chat'` on the collection keeps one list per chat under that chat's folder; the host deletes it with the chat. Outside a collection:
+`scope: 'project'` on the collection keeps one list per project under the app's folder for that project. Outside a collection:
 
 ```ts
-const dir = await ctx.sessionStorage!.resolveDataDir(userId, sessionId) // route: c.env.sessionId; tool: context.session.id
+const dir = await ctx.projectStorage!.resolveDataDir(userId, projectId) // route: c.env.projectId; tool: context.project.id
 const store = openJsonStore({ dir, file: 'board.json', schema, initial })
 ```
 
-`resolveDataDir` checks that the user owns the session and rejects one that is gone. `ctx.sessionStorage.listDataDirs?.()` lists every chat folder the app has, for cleanup that spans chats.
+`resolveDataDir` rejects a project the host refuses. `ctx.projectStorage.listDataDirs?.()` lists every project folder the app has, for cleanup that spans projects.
 
 ## Live updates
 
@@ -225,8 +225,8 @@ Backend, for a JSON store you opened yourself:
 ```ts
 const feed = createJsonStoreFeed({
   miniApp: ctx.miniAppName,
-  resolveDir: (userId, sessionId) =>
-    sessionId ? ctx.sessionStorage!.resolveDataDir(userId, sessionId) : Promise.resolve(ctx.dataDir),
+  resolveDir: (userId, projectId) =>
+    projectId ? ctx.projectStorage!.resolveDataDir(userId, projectId) : Promise.resolve(ctx.dataDir),
   watchPath: ctx.watchPath,
 })
 return app.registration({ tools, backend: { wsFrames: feed.wsFrames, onShutdown: feed.onShutdown } })
@@ -237,8 +237,8 @@ Screen:
 ```ts
 const board = useStoreSnapshot({
   miniApp: APP,
-  sessionId,
-  path: `/rpc/${APP}/board?sessionId=${sessionId}`,
+  projectId,                            // useWorkItemProjectId()
+  path: `/rpc/${APP}/board?projectId=${projectId}`,
   schema: boardSchema,
   intervalMs: null,
   failureMessage: 'Could not read the board.',
@@ -246,7 +246,7 @@ const board = useStoreSnapshot({
 })
 ```
 
-`intervalMs` is the fallback cadence while the feed is not live; `null` disables it. `backstopMs` is the cadence with live coverage, default `null`. The nudge names the app and chat, never the state, so the screen re-reads through its route. After a reconnect it reads once.
+`intervalMs` is the fallback cadence while the feed is not live; `null` disables it. `backstopMs` is the cadence with live coverage, default `null`. The nudge names the app and project, never the state, so the screen re-reads through its route. After a reconnect it reads once.
 
 A stream of your own (frames that carry data, such as the agent's camera moves or ticks):
 
@@ -256,9 +256,9 @@ const frames: WsFrameContribution[] = [{
   subscribeCommand: 'board:board.subscribe',
   unsubscribeCommand: 'board:board.unsubscribe',
   frameTag: 'b',                       // one letter; 's', 'r', 'n' are the core's
-  key: (params) => String(params.sessionId),
+  key: (params) => String(params.projectId),
   start(params, send, { userId }) {    // userId is the socket's, never from params
-    return subscribeToBoard(userId, String(params.sessionId), (event) => send(JSON.stringify(event)))
+    return subscribeToBoard(userId, String(params.projectId), (event) => send(JSON.stringify(event)))
   },
   stop(release) { (release as () => void)() },
 }]
@@ -266,13 +266,13 @@ const frames: WsFrameContribution[] = [{
 // ui: created once, at module level
 export const boardFeed = createRealtimeFeed<string, BoardEvent>({
   tag: 'b',
-  subscribe: (sessionId) => ({ t: 'board:board.subscribe', sessionId }),
-  unsubscribe: (sessionId) => ({ t: 'board:board.unsubscribe', sessionId }),
+  subscribe: (projectId) => ({ t: 'board:board.subscribe', projectId }),
+  unsubscribe: (projectId) => ({ t: 'board:board.unsubscribe', projectId }),
   decode: (json) => JSON.parse(json) as BoardEvent,
-  route: (event) => event.sessionId,
+  route: (event) => event.projectId,
 })
 // in a component
-const live = useRealtimeFeed(boardFeed, sessionId, { frame: (event) => apply(event) })
+const live = useRealtimeFeed(boardFeed, projectId, { frame: (event) => apply(event) })
 ```
 
 The feed shares one subscription per key, resubscribes after a reconnect (frames in the gap are lost, so re-read in `reconnect`) and reports `live`. Keep a fallback poll while it is not live. Keep a timer while it is live only for a source the stream cannot cover (metrics with no push API). Never accept a path or a user id from the command payload.
@@ -285,7 +285,7 @@ Two feeds, two jobs:
 | Covers | committed writes and external file edits | notices the app records; the core's deletions (`followCoreDeletions`) |
 | Missed while away | nothing kept; the screen re-reads on reconnect | kept; a consumer catches up at its cursor |
 
-`host.changes.record({ entity, op: 'upserted' | 'deleted' | 'resync', ref })` and `host.changes.subscribe(consumer, handler)` exist on the boot-time load only. Store the agent's stable `agentId`, never its name, and clean up with `followCoreDeletions`.
+`host.changes.record({ entity, op: 'upserted' | 'deleted' | 'resync', ref })` and `host.changes.subscribe(consumer, handler)` exist on the boot-time load only; clean up after the core's deletions with `followCoreDeletions`.
 
 ## Watching files
 
@@ -300,11 +300,11 @@ It exists on the boot-time load only. Keep the release for `onShutdown`, and kee
 A screen that mirrors the disk subscribes instead of polling:
 
 ```ts
-useMiniAppWorkspaceChanges(sessionId, (change) => reload(change.paths), { windowMs: 500 })
+useMiniAppWorkspaceChanges(projectId, (change) => reload(change.paths), { windowMs: 500 })
 // paths: absolute changed entries; null = too many to list, re-read everything you show
 const sync = useFileResourceSync({
-  sessionId, prefix: '.localix/my-app', enabled: visible,
-  read: (signal) => api.list(sessionId, signal),
+  projectId, prefix: '.localix/my-app', enabled: visible,
+  read: (signal) => api.list(projectId, signal),
   apply: setSaved,
   onError: setReadError,
 })

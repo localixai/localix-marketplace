@@ -1,24 +1,19 @@
 /**
  * The send/response state of one saved request's tab: the response being read (latest send or a
  * picked history entry), the server's history ring, the user's own send with cancel, and the
- * agent's sends of the same request in the same chat.
+ * agent's sends of the same request in the same project.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { acknowledgeInline, type PublishMessageContext } from '@localixai/mini-app-sdk/ui'
+import { acknowledgeInline } from '@localixai/mini-app-sdk/ui'
 import { useWorkItemVisible } from '@localixai/mini-app-sdk/ui/visibility'
 import type { HistoryEntryInfo, HistorySource, SendResponse } from '../../backend/contracts'
 import { RestApiError, restApi } from '../restApi'
 import { subscribeApiWorkspaceCommands } from './collectionEvents'
-import { buildRequestMessageContext } from './requestMessageContext'
 
 export type SendError = { message: string; detail?: string }
 
-export function useRequestSend(
-  sessionId: string,
-  name: string,
-  publishMessageContext?: PublishMessageContext,
-) {
+export function useRequestSend(projectId: string, name: string) {
   const workItemVisible = useWorkItemVisible()
   // The response being READ: the latest send, or a history entry the dropdown picked.
   const [response, setResponse] = useState<SendResponse | null>(null)
@@ -30,17 +25,10 @@ export function useRequestSend(
   const [sendError, setSendError] = useState<SendError | null>(null)
   const sendController = useRef<AbortController | null>(null)
 
-  useEffect(() => {
-    if (!publishMessageContext) return
-    // The active request is useful context BEFORE the first send. The inspected response becomes
-    // a second facet. Both are native bindings captured with this work item's session scope.
-    publishMessageContext(buildRequestMessageContext(name, response))
-  }, [name, publishMessageContext, response])
-
   const loadHistory = useCallback(
     (isCurrent: () => boolean = () => true, selectLatest = false) => {
       void restApi
-        .history(sessionId, name)
+        .history(projectId, name)
         .then((entries) => {
           if (!isCurrent()) return
           setHistory(entries)
@@ -62,7 +50,7 @@ export function useRequestSend(
           // History is a convenience; a failed fetch leaves the pane usable.
         })
     },
-    [sessionId, name],
+    [projectId, name],
   )
   useEffect(() => {
     if (!workItemVisible) return
@@ -75,10 +63,10 @@ export function useRequestSend(
 
   useEffect(
     () =>
-      subscribeApiWorkspaceCommands((command, commandSession) => {
-        // Another chat's agent sending a request of the same name is not this tab's send.
+      subscribeApiWorkspaceCommands((command, commandProject) => {
+        // Another project's agent sending a request of the same name is not this tab's send.
         if (command.type !== 'request_send' || command.name !== name) return
-        if (commandSession !== sessionId) return
+        if (commandProject !== projectId) return
         if (command.phase === 'started') {
           setAgentSending(true)
           setSendError(null)
@@ -95,7 +83,7 @@ export function useRequestSend(
         // `completed` is emitted only after the redacted response entered the shared history ring.
         loadHistory(() => true, true)
       }),
-    [loadHistory, name, sessionId],
+    [loadHistory, name, projectId],
   )
 
   // `void`-returning: click callbacks — a promise handed to one is a floating rejection nobody
@@ -107,7 +95,7 @@ export function useRequestSend(
     setSending(true)
     setSendError(null)
     void restApi
-      .send(sessionId, name, controller.signal)
+      .send(projectId, name, controller.signal)
       .then((res) => {
         setResponse(res)
         setResponseSource('user')
@@ -148,7 +136,7 @@ export function useRequestSend(
   // history, not the view you are reading.
   const clearHistory = () => {
     void restApi
-      .clearHistory(sessionId, name)
+      .clearHistory(projectId, name)
       .then(() => {
         setHistory([])
         setHistoryId(null)

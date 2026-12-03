@@ -1,16 +1,16 @@
 import { lazy } from 'react'
 import { CircleDot } from 'lucide-react'
-import { sessionGameUi } from '@localixai/mini-app-sdk/ui/session-game'
+import { projectGameUi } from '@localixai/mini-app-sdk/ui/project-game'
 import { LoadingHint } from '@localixai/kit/empty-hint'
 
-import { GAME_KIND, sessionOfGameUri } from '../shared/resource'
+import { GAME_KIND, isGameUri } from '../shared/resource'
 
 const Workspace = lazy(() =>
   import('./Workspace').then((module) => ({ default: module.Workspace })),
 )
 
-/** One board per chat, its launcher and the anchor its tool opens (`sessionGameUi`). */
-export const registerUi = sessionGameUi({
+/** One board per project, its launcher and the anchor its tool opens (`projectGameUi`). */
+export const registerUi = projectGameUi({
   miniApp: 'checkers',
   kind: GAME_KIND,
   title: 'Checkers',
@@ -21,7 +21,7 @@ export const registerUi = sessionGameUi({
   loading: <LoadingHint>Opening Checkers…</LoadingHint>,
   agentContext: {
     description:
-      'This chat’s Checkers (Russian draughts) board. The user plays one colour and you the other. When you owe a move, the board wakes this chat with the position and the legal moves.',
+      'This project’s Checkers (Russian draughts) board. The user plays one colour and you the other. When you owe a move, the board wakes the chat open in this project with the position and the legal moves.',
     tools: ['checkers'],
     nextSteps: [
       'On your turn, play one of the legal moves with checkers action "move" — the user sees the board.',
@@ -29,5 +29,5 @@ export const registerUi = sessionGameUi({
       'When the user asks to play or to start over, call checkers action "new_game".',
     ],
   },
-  sessionOf: sessionOfGameUri,
+  isBoardUri: isGameUri,
 })

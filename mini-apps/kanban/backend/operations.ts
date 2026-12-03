@@ -19,7 +19,7 @@ import { canTransition, takeEligibility, type KanbanActor } from '../shared/rule
  * same as "is legal now": there is no window between the check and the write.
  */
 
-/** Who a card is assigned to, already resolved against the agent registry. */
+/** Who a card is assigned to, already resolved to one of the board's owners (`resolveOwner`). */
 export interface Assignment {
   agentId: string | null
   assignee: string | null

@@ -13,24 +13,24 @@ import { API_ENVIRONMENTS } from './model/topics'
 const WORKSPACE_KIND = 'api:workspace'
 
 /**
- * The saved environments, keyed by the chat they are read for. They live beside the collection in
- * that chat's project, so one shared answer would show the titlebar of chat B the environment
- * chosen in chat A's project.
+ * The saved environments, keyed by the project they are read for. They live beside the collection
+ * in that project, so one shared answer would show the titlebar of project B the environment
+ * chosen in project A.
  */
 const environments = createSharedResource<EnvironmentInfo[]>(
-  (sessionId) => restApi.environments(sessionId),
+  (projectId) => restApi.environments(projectId),
   { topic: API_ENVIRONMENTS },
 )
 
 /**
  * Re-read when the set actually moves — from EITHER of the two places it can.
  *
- * The agent switching an environment mid-turn arrives on the command bus. A person switching it in
- * the sidebar does not: that is a local call, and it used to update the picker's own state and
- * nothing else, so the titlebar went on naming the environment you had just left. The two paths
- * are folded into one signal here — the command bus feeds the local announcement, and `restApi`
- * raises the same one after every write — so the titlebar cannot disagree with the panel whichever
- * of them caused the change. One subscription for the life of the app, and still no poll.
+ * The agent switching an environment mid-turn arrives on the workspace stream. A person switching
+ * it in the sidebar does not: that is a local call, and it used to update the picker's own state
+ * and nothing else, so the titlebar went on naming the environment you had just left. The two
+ * paths are folded into one signal here — the workspace stream feeds the local announcement, and
+ * `restApi` raises the same one after every write — so the titlebar cannot disagree with the panel
+ * whichever of them caused the change. One subscription for the life of the app, and still no poll.
  */
 subscribeApiWorkspaceCommands((command) => {
   if (command.type === 'collection_changed' && command.target === 'environment') {
@@ -47,17 +47,17 @@ subscribeApiWorkspaceCommands((command) => {
  * send, and by then the panel has usually told you what you already assumed.
  *
  * No environments means no answer to give, so no control at all — the same rule that keeps the git
- * item out of the chrome outside a repository. No chat (`sessionId` null) means no project to read
+ * item out of the chrome outside a repository. No project (`projectId` null) means none to read
  * them from, so no item either.
  */
-export function useApiEnvironmentStatusItem(sessionId: string | null): StatusItemState | null {
+export function useApiEnvironmentStatusItem(projectId: string | null): StatusItemState | null {
   const workspace = useMiniAppWorkspace()
-  const list = environments.use(sessionId)
+  const list = environments.use(projectId)
 
   const focusedId = workspace.focusedId
   const active = focusedId ? workspace.items[focusedId]?.kind === WORKSPACE_KIND : false
 
-  if (!sessionId || !list || list.length === 0) return null
+  if (!projectId || !list || list.length === 0) return null
 
   const current = list.find((environment) => environment.active)
 
@@ -66,7 +66,7 @@ export function useApiEnvironmentStatusItem(sessionId: string | null): StatusIte
       workKind: WORKSPACE_KIND,
       id: WORKSPACE_KIND,
       title: 'API Client',
-      scope: sessionId,
+      scope: projectId,
     })
 
   // No refresh of its own: `restApi.useEnvironment` invalidates the topic and this item is a
@@ -78,7 +78,7 @@ export function useApiEnvironmentStatusItem(sessionId: string | null): StatusIte
   // nothing, which is the least explicable thing a UI can do.
   const activate = (name: string) =>
     runMiniAppAction(
-      () => restApi.useEnvironment(sessionId, name),
+      () => restApi.useEnvironment(projectId, name),
       name === '' ? 'Could not clear the environment' : `Could not switch to “${name}”`,
     )
 

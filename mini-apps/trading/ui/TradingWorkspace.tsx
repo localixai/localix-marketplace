@@ -27,12 +27,12 @@ const AREA_META: Array<{
  * the workspace.
  */
 export function TradingWorkspace({
-  sessionId,
+  projectId,
   requestedArea,
   active = true,
 }: {
-  /** The chat this workspace belongs to — where the charts it opens land. */
-  sessionId: string
+  /** The project this workspace belongs to — where the charts it opens land. */
+  projectId: string
   requestedArea?: TradingArea
   active?: boolean
 }) {
@@ -89,7 +89,7 @@ export function TradingWorkspace({
         {visited.has('markets') && (
           <div className={area === 'markets' ? 'h-full min-h-0' : 'hidden'}>
             <PublicMarketsSidebar
-              sessionId={sessionId}
+              projectId={projectId}
               embedded
               active={active && area === 'markets'}
             />

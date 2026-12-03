@@ -55,8 +55,8 @@ test('what the agent adds is on the screen', async () => {
 | Helper | Does |
 | --- | --- |
 | `testMiniAppContext({ name, host? })` | a context; `host` overrides services such as `semantic` |
-| `callTool(app, name, input)` | `{ text, isError }`, as the agent would receive it |
-| `requestRoute(app, method, path, body?)` | `{ status, json }`, as the screen's request |
+| `callTool(app, name, input, { projectId? })` | `{ text, isError }`, as the agent would receive it; pass `TEST_PROJECT` for a project-scoped tool |
+| `requestRoute(app, method, path, body?, { projectId? })` | `{ status, json }`, as the screen's request; `projectId` becomes `c.env.projectId` |
 | `fakeSemantic()` | a search service; `semantic.ready = true` when the index is ready |
 
 Cover for every tool: the happy path and its message, an unknown id (`isError: true`, nothing changed), a change that keeps fields it does not name, and the **limits the schema advertises** (`tool.inputSchema.safeParse` accepts and refuses what the description promises). For semantic search test both the not-ready and the ready answer.
@@ -96,7 +96,6 @@ Render with `createRoot` inside `act`, import `App` dynamically after the double
 
 - what is on screen (`container.textContent`, `querySelectorAll('li')`) and its order;
 - **the request**: `server.sent` equals `[{ method: 'POST', path: '/rpc/<app>/items', body }]`;
-- **the agent's view**: collect `publishMessageContext` calls and check the text in `bindings[0].target.attributes.content`;
 - the empty state and its pointer to the chat.
 
 To type into a field set the value through the prototype setter and dispatch `input`, then `requestSubmit()` on the form, all inside `act`. Dialogs, menus and `Select` options draw into `document.body`, not into your container: query `document.body`.
@@ -111,7 +110,7 @@ expect(registrations.workItems).toHaveLength(1)
 expect(registrations.workItems[0]).toMatchObject({ kind: 'template:screen', restorable: true, scope: 'global' })
 ```
 
-Assert `workItems`, `railViewlets` and any other registry you use (`statusItems`, `toolCards`, …), then a second host to prove registration is per host.
+Assert `workItems`, `railViewlets` and any other registry you use (`statusItems`, `projectSurfaces`, `anchors`, …), then a second host to prove registration is per host.
 
 ## Rules
 

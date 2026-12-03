@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { FileWarning } from 'lucide-react'
 import type { FileEditorProps } from '@localixai/mini-app-sdk/ui'
-import { useAgentContext } from '@localixai/mini-app-sdk/ui/app'
 import { miniAppWorkspace } from '@localixai/mini-app-sdk/ui/runtime'
 import { Button } from '@localixai/kit/button'
 import { LoadingHint } from '@localixai/kit/empty-hint'
@@ -15,7 +14,7 @@ import { requestLaunch } from '../launch'
 import { AnkiOptions, DEFAULT_CHOICE, FILE_DECKS, type AnkiChoice } from './AnkiOptions'
 import { AnkiPreview } from './AnkiPreview'
 import { AnkiResult } from './AnkiResult'
-import { agentTextFor, cardsWord, commitBody, importCount, titleOf } from './ankiText'
+import { cardsWord, commitBody, importCount, titleOf } from './ankiText'
 import { useAnkiFile } from './useAnkiFile'
 
 /** The screen's work item: its kind and id are the same (`screenUi` registers `<app>:screen`). */
@@ -38,29 +37,11 @@ export function AnkiFileTab(props: FileEditorProps) {
   )
 }
 
-function Body({ path, publishMessageContext }: FileEditorProps) {
+function Body({ path }: FileEditorProps) {
   const { state, run } = useAnkiFile(path)
   const decks = useRead('decks')
   const [choice, setChoice] = useState<AnkiChoice>(DEFAULT_CHOICE)
   const preview = 'preview' in state ? state.preview : null
-
-  useAgentContext(
-    publishMessageContext,
-    true,
-    state.step === 'error'
-      ? {
-          label: 'Anki deck',
-          content: `An Anki file is open but could not be used: ${state.message} File: ${path}.`,
-        }
-      : state.step === 'done'
-        ? {
-            label: 'Anki deck',
-            content: `The Anki deck ${titleOf(state.preview)} was imported into Recall (${cardsWord(state.result.added)}).`,
-          }
-        : preview
-          ? { label: 'Anki deck', content: agentTextFor(path, preview) }
-          : null,
-  )
 
   const open = (result: ImportResult) =>
     openRecall({

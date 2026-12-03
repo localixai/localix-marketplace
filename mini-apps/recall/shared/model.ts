@@ -128,7 +128,6 @@ export const settingsSchema = z.object({
   buttons: z.enum(['two', 'four']),
   dayStartsAt: z.number().int().min(0).max(23),
   dailyGoal: z.number().int().min(1).max(5000),
-  typedAnswerCheck: z.boolean(),
   suggestPlacement: z.boolean(),
   /** Play a card's first sound when it appears and the answer's when it is turned over. */
   autoplaySounds: z.boolean(),
@@ -141,7 +140,6 @@ export const DEFAULT_SETTINGS: Settings = {
   buttons: 'two',
   dayStartsAt: 4,
   dailyGoal: 20,
-  typedAnswerCheck: false,
   suggestPlacement: true,
   autoplaySounds: true,
 }

@@ -11,7 +11,7 @@ import type {
 import { verifySealed } from '@localixai/mini-app-sdk/sealed'
 
 import { playerViewSchema } from '../shared/game'
-import { gameUri } from '../shared/resource'
+import { GAME_URI } from '../shared/resource'
 import { createGameService } from './game-service'
 import { register } from './index'
 import { createGameRoutes } from './routes'
@@ -25,34 +25,30 @@ function storage() {
   const root = mkdtempSync(join(tmpdir(), 'rock-paper-scissors-routes-'))
   roots.push(root)
   return {
-    resolveDataDir: async (_userId: string, sessionId: string) => {
-      const dir = join(root, sessionId)
+    resolveDataDir: async (_userId: string, projectId: string) => {
+      const dir = join(root, projectId)
       mkdirSync(dir, { recursive: true })
       return dir
     },
   }
 }
 
-const CHAT = { userId: 'u1', sessionId: 's1' }
+const TABLE = { userId: 'u1', projectId: 'p1' }
 
 /** The routes and the agent's tool over the SAME storage, as the host wires them. */
-function table(sessionId: string | null = 's1') {
+function table(projectId: string | null = 'p1') {
   const woke: MiniAppWakeRequest[] = []
-  const sessionStorage = storage()
+  const projectStorage = storage()
   const games = createGameService({
-    resolveDir: sessionStorage.resolveDataDir,
+    resolveDir: projectStorage.resolveDataDir,
     wake: async (request: MiniAppWakeRequest) => {
       woke.push(request)
       return { status: 'delivered' as const }
     },
   })
   const app = createGameRoutes(games)
-  const scope: MiniAppRouteScope = {
-    userId: 'u1',
-    ...(sessionId ? { sessionId } : {}),
-    projectId: '',
-    cwd: '/',
-  }
+  // A request outside any project arrives with `''`.
+  const scope: MiniAppRouteScope = { userId: 'u1', projectId: projectId ?? '', cwd: '/' }
   const post = (path: string, body: unknown) =>
     app.request(
       path,
@@ -68,36 +64,36 @@ function table(sessionId: string | null = 's1') {
   const ctx = {
     userId: 'u1',
     z,
-    sessionStorage,
+    projectStorage,
     defineTool: (tool: unknown) => tool,
     ui: { offer: (destination: unknown) => ({ offer: destination }) },
   } as unknown as MiniAppContext
   const tool = register(ctx).tools!.find((candidate) => candidate.name === 'rock_paper_scissors')!
-  const act = (input: object, session: string | null = 's1') =>
+  const act = (input: object, project: string | null = 'p1') =>
     tool.execute(
       'call-1',
       input as never,
       undefined,
       undefined,
-      (session ? { session: { id: session } } : {}) as never,
-    ) as Promise<{ content: string; isError?: boolean; terminate?: boolean; details?: unknown }>
+      (project ? { project: { id: project } } : {}) as never,
+    ) as Promise<{ content: string; isError?: boolean; details?: unknown }>
   return { app, woke, post, read, scope, act, tool, games }
 }
 
 describe('the view’s routes', () => {
-  test('a move answers with the person’s view and wakes the chat', async () => {
+  test('a move answers with the person’s view and wakes the project’s chat', async () => {
     const { post, woke } = table()
     const response = await post('/game/play', { move: 'rock' })
     expect(response.status).toBe(200)
     expect(playerViewSchema.parse(await response.json()).round.mine).toBe('rock')
-    expect(woke.map((request) => request.sessionId)).toEqual(['s1'])
+    expect(woke.map((request) => request.projectId)).toEqual(['p1'])
   })
 
   test('the agent’s sealed move never crosses the network before the reveal', async () => {
     const { act, read, post, games } = table()
     await act({ action: 'next_round', first: 'agent' })
     await act({ action: 'play', move: 'scissors' })
-    const stored = await games.read(CHAT)
+    const stored = await games.read(TABLE)
 
     const before = await read()
     expect(before).not.toContain('scissors')
@@ -110,16 +106,7 @@ describe('the view’s routes', () => {
     expect(await verifySealed(after.round.theirs!)).toBe(true)
   })
 
-  test('the opponent route switches who plays the other side, and refuses one it does not know', async () => {
-    const { post, woke } = table()
-    const response = await post('/game/opponent', { opponent: 'decision' })
-    expect(response.status).toBe(200)
-    expect(playerViewSchema.parse(await response.json()).opponent).toBe('decision')
-    expect((await post('/game/opponent', { opponent: 'someone' })).status).toBe(400)
-    expect(woke).toEqual([])
-  })
-
-  test('without a verified chat there is no table', async () => {
+  test('outside a project there is no table', async () => {
     const { post, app, scope } = table(null)
     expect((await post('/game/play', { move: 'rock' })).status).toBe(404)
     expect((await app.request('/game', {}, scope)).status).toBe(404)
@@ -135,17 +122,13 @@ describe('the view’s routes', () => {
 })
 
 describe('the agent’s tool', () => {
-  test('declares its move sealed, so the host never stores or streams it', () => {
-    expect(table().tool.presentation).toEqual({ sealed: { input: ['move'] } })
-  })
-
-  test('a sealed opening ends a woken turn and never names the move', async () => {
+  test('a sealed opening asks a woken turn for no reply and never names the move', async () => {
     const { act, post } = table()
     await post('/game/play', { move: 'rock' })
     await post('/game/next', {})
     const result = await act({ action: 'play', move: 'paper' })
     expect(result.isError).toBeFalsy()
-    expect(result.terminate).toBe(true)
+    expect(result.content).toContain('no reply is needed')
     expect(result.content).toContain('your move is sealed')
     expect(result.content).not.toContain('paper')
     expect((await act({ action: 'state' })).content).not.toContain('paper')
@@ -155,7 +138,7 @@ describe('the agent’s tool', () => {
     const { act, post } = table()
     await post('/game/play', { move: 'rock' })
     const result = await act({ action: 'play', move: 'paper' })
-    expect(result.terminate).toBeUndefined()
+    expect(result.content).not.toContain('no reply is needed')
     expect(result.content).toContain('the user played rock, you played paper — you won')
   })
 
@@ -166,15 +149,15 @@ describe('the agent’s tool', () => {
     expect(result.content).toContain('The user opens this round')
   })
 
-  test('a call outside a chat is refused', async () => {
+  test('a call outside a project is refused', async () => {
     const result = await table().act({ action: 'state' }, null)
     expect(result.isError).toBe(true)
-    expect(result.content).toContain('played in a chat')
+    expect(result.content).toContain('played in a project')
   })
 
-  test('a new round opens the table of the chat the tool ran in', async () => {
-    const result = await table().act({ action: 'next_round', first: 'agent' }, 's7')
+  test('a new round offers the table', async () => {
+    const result = await table().act({ action: 'next_round', first: 'agent' }, 'p7')
     expect(result.content).toContain('You open')
-    expect(result.details).toEqual({ offer: expect.objectContaining({ uri: gameUri('s7') }) })
+    expect(result.details).toEqual({ offer: expect.objectContaining({ uri: GAME_URI }) })
   })
 })

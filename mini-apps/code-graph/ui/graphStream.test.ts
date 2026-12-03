@@ -3,8 +3,8 @@ import { bindMiniAppUiRuntime, type MiniAppUiRuntime } from '@localixai/mini-app
 import { GRAPH_FRAME_TAG, GRAPH_SUBSCRIBE, GRAPH_UNSUBSCRIBE } from '../shared/stream'
 import { graphFeed, graphFollower, type GraphStreamListener } from './graphStream'
 
-const followGraphStream = (sessionId: string, listener: GraphStreamListener) =>
-  graphFeed.follow(sessionId, graphFollower(listener))
+const followGraphStream = (projectId: string, listener: GraphStreamListener) =>
+  graphFeed.follow(projectId, graphFollower(listener))
 
 let unbind: (() => void) | undefined
 afterEach(() => {
@@ -15,7 +15,7 @@ afterEach(() => {
 function fakeRealtime() {
   const frames = new Map<string, Set<(json: string) => void>>()
   const reconnects = new Set<() => void>()
-  const commands: Array<{ t: string; sessionId: string }> = []
+  const commands: Array<{ t: string; projectId: string }> = []
   unbind = bindMiniAppUiRuntime({
     realtime: {
       onFrame: (tag: string, handler: (json: string) => void) => {
@@ -28,7 +28,7 @@ function fakeRealtime() {
         reconnects.add(handler)
         return () => reconnects.delete(handler)
       },
-      request: async (payload: { t: string; sessionId: string }) => {
+      request: async (payload: { t: string; projectId: string }) => {
         commands.push(payload)
       },
     },
@@ -47,10 +47,10 @@ function fakeRealtime() {
 
 /**
  * The tab's requests, camera asks and revisions arrive as frames instead of three polls. Several
- * hooks of one tab follow one chat, so the socket must carry ONE subscription for it, and each
- * frame must reach only the chat it names.
+ * hooks of one tab follow one project, so the socket must carry ONE subscription for it, and each
+ * frame must reach only the project it names.
  */
-test('one subscription per chat, routed by chat, released with the last listener', () => {
+test('one subscription per project, routed by project, released with the last listener', () => {
   const socket = fakeRealtime()
   const seen: string[] = []
   const offAgent = followGraphStream('a', {
@@ -62,33 +62,33 @@ test('one subscription per chat, routed by chat, released with the last listener
     progress: () => seen.push('b:progress'),
   })
   expect(socket.commands).toEqual([
-    { t: GRAPH_SUBSCRIBE, sessionId: 'a' },
-    { t: GRAPH_SUBSCRIBE, sessionId: 'b' },
+    { t: GRAPH_SUBSCRIBE, projectId: 'a' },
+    { t: GRAPH_SUBSCRIBE, projectId: 'b' },
   ])
 
-  socket.frame({ sessionId: 'a', agent: { revision: 3, highlight: [] } })
-  socket.frame({ sessionId: 'a', report: 1 })
-  socket.frame({ sessionId: 'b', revision: 2 })
-  socket.frame({ sessionId: 'b', indexing: 'parsing' })
-  socket.frame({ sessionId: 'c', revision: 2 })
-  socket.frame({ sessionId: 'a', bogus: true })
+  socket.frame({ projectId: 'a', agent: { revision: 3, highlight: [] } })
+  socket.frame({ projectId: 'a', report: 1 })
+  socket.frame({ projectId: 'b', revision: 2 })
+  socket.frame({ projectId: 'b', indexing: 'parsing' })
+  socket.frame({ projectId: 'c', revision: 2 })
+  socket.frame({ projectId: 'a', bogus: true })
   expect(seen).toEqual(['a:agent:3', 'a:report', 'b:revision', 'b:progress'])
 
   offAgent()
   expect(socket.commands).toHaveLength(2)
   offCamera()
-  expect(socket.commands.at(-1)).toEqual({ t: GRAPH_UNSUBSCRIBE, sessionId: 'a' })
+  expect(socket.commands.at(-1)).toEqual({ t: GRAPH_UNSUBSCRIBE, projectId: 'a' })
   offOther()
   expect(socket.listening()).toBe(0)
 })
 
-test('a reconnect re-subscribes every followed chat and tells its listeners', () => {
+test('a reconnect re-subscribes every followed project and tells its listeners', () => {
   const socket = fakeRealtime()
   let told = 0
   const off = followGraphStream('a', { reconnect: () => told++ })
   socket.commands.length = 0
   socket.reconnect()
-  expect(socket.commands).toEqual([{ t: GRAPH_SUBSCRIBE, sessionId: 'a' }])
+  expect(socket.commands).toEqual([{ t: GRAPH_SUBSCRIBE, projectId: 'a' }])
   expect(told).toBe(1)
   off()
 })

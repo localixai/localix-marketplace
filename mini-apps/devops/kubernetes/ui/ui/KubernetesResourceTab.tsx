@@ -1,4 +1,3 @@
-import type { PublishMessageContext } from '@localixai/mini-app-sdk/ui'
 import type { KubeResourceKind } from '../../backend/contracts'
 import { useKubernetesResourceTab } from '../model/useKubernetesResourceTab'
 import { KubernetesResourceContent } from './KubernetesResourceContent'
@@ -11,14 +10,12 @@ export function KubernetesResourceTab({
   name,
   namespace,
   context,
-  publishMessageContext,
 }: {
   active?: boolean
   resourceKind: KubeResourceKind
   name: string
   namespace: string
   context?: string
-  publishMessageContext?: PublishMessageContext
 }) {
   const model = useKubernetesResourceTab({
     active,
@@ -26,7 +23,6 @@ export function KubernetesResourceTab({
     name,
     namespace,
     context,
-    publishMessageContext,
   })
   // No ground coat: the hosting pane already paints one, and under the host's macOS glass theme
   // the ground tokens carry alpha — a second pane-sized coat compounds into an opaque slab.

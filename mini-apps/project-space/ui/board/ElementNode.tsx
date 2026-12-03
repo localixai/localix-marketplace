@@ -43,7 +43,7 @@ function ElementNodeImpl({ id, data, selected, width, height }: NodeProps<Elemen
   const onDoubleClick = (event: MouseEvent<HTMLDivElement>) => {
     if (!drawable || element.locked || editing || isElementControl(event.target)) return
     if (view.editable) board.setEditing(id)
-    else view.open?.(read.props, board.sessionId)
+    else view.open?.(read.props, board.projectId)
   }
   // Only a whole box is written: the library once reported NaN here, which JSON writes as null
   // and the board refused. Anything else ends the live resize without a write.
@@ -151,7 +151,7 @@ function ElementNodeImpl({ id, data, selected, width, height }: NodeProps<Elemen
             selected={selected}
             editing={Boolean(editing)}
             missing={data.missing}
-            sessionId={board.sessionId}
+            projectId={board.projectId}
             stamp={data.stamp}
             commit={(props) => board.apply([{ op: 'update', id, props }])}
             resize={({ w, h }) => {

@@ -24,7 +24,7 @@ export interface ElementViewProps<P = Record<string, unknown>> {
   editing: boolean
   /** The referenced path is gone from disk. */
   missing: boolean
-  sessionId: string
+  projectId: string
   /** When the referenced file last changed on disk: a view that shows a file re-reads on it. */
   stamp: number
   /** Write props (merged); one undo step. */
@@ -77,7 +77,7 @@ export interface ElementView<P = Record<string, unknown>> {
   /** Resizing keeps the proportions (an image shown whole, but not one that fills and crops). */
   keepAspect?: boolean | ((props: P) => boolean)
   /** The element's "open": a file in the editor, a link in the browser. */
-  open?: (props: P, sessionId: string) => void
+  open?: (props: P, projectId: string) => void
   /**
    * What the floating bar over a selection offers for this type, as data: the bar draws a swatch
    * row for a `color`, a picker for a `choice`, and writes the prop — so a new type gets its

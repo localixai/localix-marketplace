@@ -1,33 +1,28 @@
-import { decide, type MiniAppContext, type SemanticIndexHost, type SemanticMatch } from '@localixai/mini-app-sdk/backend'
+import type { MiniAppContext, SemanticIndexHost, SemanticMatch } from '@localixai/mini-app-sdk/backend'
 import { cardFaces, duplicateKey, plainFront } from '../shared/cloze'
 import { snippet } from '../shared/format'
 import { withoutSounds } from '../shared/sound'
-import { INBOX, type Note, type NoteKind } from '../shared/model'
+import type { Note, NoteKind } from '../shared/model'
 import type { CheckAnswerResult, Placement, SimilarHit } from '../shared/payloads'
 import type { Db } from './db'
 import { notFound } from './errors'
 import { getCard } from './repo/cards'
 import { listDecks } from './repo/decks'
 import { getNote, noteIdsWhere, notesByIds, notesWithKeys } from './repo/notes'
-import { readSettings } from './repo/settings'
 import { NOTES_INDEX, type Core } from './service'
 
 /**
- * Small judgments, each with a path that needs no model: similar cards (meaning, else exact text),
- * where an Inbox note belongs (nearest placed notes, else `decide`, else stay), and whether a typed
- * answer is right (exact, else `decide`, else the person grades). `decide` bills the person's chat
- * and needs one; without a chat or a decision model the fallback stands.
+ * Small judgments, each deterministic: similar cards (meaning, else exact text), where an Inbox
+ * note belongs (nearest placed notes, else it stays), and whether a typed answer is right (exact,
+ * else the person grades). Anything that needs understanding is the chat agent's, through its tools.
  */
 
 export const SIMILAR_COSINE = 0.85
 const PLACEMENT_SHARE = 0.6
-const MAX_MODEL_DECKS = 12
 
 export interface JudgeDeps {
   core: Core
-  ctx: Pick<MiniAppContext, 'decisions' | 'host' | 'userId'>
-  /** The chat a `decide` bills; none → no model judgment. */
-  sessionId?: string
+  ctx: Pick<MiniAppContext, 'host' | 'userId'>
 }
 
 /** What the embedding model reads for a note. */
@@ -124,12 +119,11 @@ export async function similarTo(
 
 /** Suggested deck and tags for Inbox notes (by ids, or the oldest 20 in the Inbox). */
 export async function placementFor(deps: JudgeDeps, ids?: readonly string[]): Promise<Placement[]> {
-  const { notes, decks, settings } = deps.core.read((db) => ({
+  const { notes, decks } = deps.core.read((db) => ({
     notes: ids?.length
       ? notesByIds(db, ids)
       : notesByIds(db, noteIdsWhere(db, 'n.deck_id IS NULL', {}, 20)),
     decks: listDecks(db),
-    settings: readSettings(db),
   }))
   const byId = new Map(decks.map((deck) => [deck.id, deck]))
   const out: Placement[] = []
@@ -163,25 +157,6 @@ export async function placementFor(deps: JudgeDeps, ids?: readonly string[]): Pr
       out.push({ noteId: note.id, deck: { id: deck.id, name: deck.name, color: deck.color }, tags, by: 'meaning' })
       continue
     }
-    if (settings.suggestPlacement && deps.sessionId && decks.length && decks.length <= MAX_MODEL_DECKS) {
-      const options: Record<string, string> = { [INBOX]: 'None of these decks fits; leave it in the Inbox.' }
-      for (const each of decks) options[each.id] = each.description ? `${each.name}: ${each.description}` : each.name
-      const result = await decide(deps.ctx, {
-        userId: deps.ctx.userId,
-        sessionId: deps.sessionId,
-        purpose: 'recall-placement',
-        question: 'Which deck does this flashcard belong in?',
-        state: { front: snippet(plainFront(note), 500), back: snippet(withoutSounds(note.back), 500) },
-        options,
-        fallback: INBOX,
-        confidence: 0.7,
-      })
-      const picked = result.by === 'model' ? byId.get(result.pick) : undefined
-      if (picked) {
-        out.push({ noteId: note.id, deck: { id: picked.id, name: picked.name, color: picked.color }, tags, by: 'model' })
-        continue
-      }
-    }
     out.push({ noteId: note.id, deck: null, tags, by: 'none' })
   }
   return out
@@ -192,36 +167,18 @@ export function normalizeAnswer(text: string): string {
   return duplicateKey({ kind: 'basic', front: text.replace(/<[^>]+>/g, ' ').replace(/[*_`~]/g, '') })
 }
 
-const VERDICT_RATING = { correct: 3, partly: 2, wrong: 1 } as const
-
-/** Check a typed answer: exact → Good; otherwise the decision model, when it is on; else unsure. */
-export async function checkAnswer(deps: JudgeDeps, cardId: string, answer: string): Promise<CheckAnswerResult> {
-  const { note, expected, settings } = deps.core.read((db) => {
+/** Check a typed answer: exact → Good, empty → Again; anything else the person grades. */
+export function checkAnswer(deps: JudgeDeps, cardId: string, answer: string): CheckAnswerResult {
+  const expected = deps.core.read((db) => {
     const card = getCard(db, cardId)
     const found = card && getNote(db, card.noteId)
     if (!card || !found) throw notFound('card', 'Read recall_next_card for card ids.')
-    return { note: found, expected: cardFaces(found, card.variant).expected, settings: readSettings(db) }
+    return cardFaces(found, card.variant).expected
   })
   const given = normalizeAnswer(answer)
   if (given && given === normalizeAnswer(expected)) return { verdict: 'correct', rating: 3, by: 'exact', expected }
   if (!given) return { verdict: 'wrong', rating: 1, by: 'exact', expected }
-  if (!settings.typedAnswerCheck || !deps.sessionId) return { verdict: 'unsure', rating: null, by: 'none', expected }
-  const result = await decide(deps.ctx, {
-    userId: deps.ctx.userId,
-    sessionId: deps.sessionId,
-    purpose: 'recall-typed-answer',
-    question: 'Is the typed answer right for this flashcard?',
-    state: { question: snippet(withoutSounds(note.front), 500), expected: snippet(expected, 500), typed: snippet(answer, 500) },
-    options: {
-      correct: 'Right: it means the same as the expected answer (spelling slips allowed).',
-      partly: 'Partly right: part of the answer is missing or wrong.',
-      wrong: 'Wrong, or not an answer.',
-    },
-    fallback: 'partly',
-    confidence: 0.7,
-  })
-  if (result.by !== 'model') return { verdict: 'unsure', rating: null, by: 'none', expected }
-  return { verdict: result.pick, rating: VERDICT_RATING[result.pick], by: 'model', expected }
+  return { verdict: 'unsure', rating: null, by: 'none', expected }
 }
 
 /** Words a query is made of that say nothing about its topic. */

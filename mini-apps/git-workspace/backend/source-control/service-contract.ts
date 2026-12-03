@@ -14,7 +14,6 @@
  */
 import type {
   BlameLine,
-  CommitCompletionContext,
   CommitNote,
   FileDiff,
   FileDiffInput,
@@ -35,8 +34,8 @@ import type { SourceControlTreeWrites } from './service-tree-writes'
 
 /** Everything that only OBSERVES the repository. */
 export interface SourceControlReads {
-  /** Every repository discovered for the session (multi-root), each with status; single entry for a normal project. */
-  listRepos(userId: string, sessionId: string | null): Promise<RepoWithStatus[]>
+  /** Every repository discovered for the project (multi-root), each with status; single entry for a normal project. */
+  listRepos(userId: string, projectId: string | null): Promise<RepoWithStatus[]>
   /**
    * Repos + the focused repo's status, branches and stashes in ONE call. This is
    * what the panel polls; `repoRoot` is the caller's current focus (honoured when
@@ -44,22 +43,22 @@ export interface SourceControlReads {
    */
   getWorkspace(
     userId: string,
-    sessionId: string | null,
+    projectId: string | null,
     repoRoot?: string,
   ): Promise<SourceControlWorkspace>
   getStatus(
     userId: string,
-    sessionId: string | null,
+    projectId: string | null,
     repoRoot?: string,
   ): Promise<SourceControlStatus>
   getBranches(
     userId: string,
-    sessionId: string | null,
+    projectId: string | null,
     repoRoot?: string,
   ): Promise<SourceControlBranches>
   getLog(
     userId: string,
-    sessionId: string | null,
+    projectId: string | null,
     limit?: number,
     filter?: LogFilter,
     repoRoot?: string,
@@ -67,7 +66,7 @@ export interface SourceControlReads {
   /** The diff between two commits (`from` base, `to` target); throws a typed error on a bad/unresolvable ref. */
   getRangeDiff(
     userId: string,
-    sessionId: string | null,
+    projectId: string | null,
     from: string,
     to: string,
     threeDot?: boolean,
@@ -75,29 +74,29 @@ export interface SourceControlReads {
   ): Promise<RangeDiff>
   getFileDiff(
     userId: string,
-    sessionId: string | null,
+    projectId: string | null,
     input: FileDiffInput,
     repoRoot?: string,
   ): Promise<FileDiff>
-  getWorkingDiff(userId: string, sessionId: string | null, repoRoot?: string): Promise<FileDiff>
+  getWorkingDiff(userId: string, projectId: string | null, repoRoot?: string): Promise<FileDiff>
   /** Granular change hunks of a file vs the committed tree (for inline peek + revert). */
   getFileHunks(
     userId: string,
-    sessionId: string | null,
+    projectId: string | null,
     path: string,
     repoRoot?: string,
   ): Promise<RepoFileHunk[]>
   /** A file's diff as selectable lines, for line-level staging. */
   getFileDiffLines(
     userId: string,
-    sessionId: string | null,
+    projectId: string | null,
     input: { path: string; mode: LineStageMode },
     repoRoot?: string,
   ): Promise<FileDiffLines>
   /** Per-line authorship of a file (optional 1-based range), for inline blame; empty when not a repo. */
   getBlame(
     userId: string,
-    sessionId: string | null,
+    projectId: string | null,
     file: string,
     range?: { start: number; end: number },
     repoRoot?: string,
@@ -105,43 +104,36 @@ export interface SourceControlReads {
   /** Full patch of a single commit by hash, as a unified-diff string. */
   getCommitShow(
     userId: string,
-    sessionId: string | null,
+    projectId: string | null,
     hash: string,
     repoRoot?: string,
   ): Promise<FileDiff>
   /** Provenance note of a single commit by hash, or null when none. */
   getCommitNote(
     userId: string,
-    sessionId: string | null,
+    projectId: string | null,
     hash: string,
     repoRoot?: string,
   ): Promise<CommitNote | null>
   /** Full message of the current HEAD commit (for prefilling an amend), or null when none. */
   getHeadCommitMessage(
     userId: string,
-    sessionId: string | null,
+    projectId: string | null,
     repoRoot?: string,
   ): Promise<string | null>
   /** Recent commit messages (newest first) for composer ↑/↓ recall; empty when not a repo. */
   getRecentCommitMessages(
     userId: string,
-    sessionId: string | null,
+    projectId: string | null,
     limit?: number,
     repoRoot?: string,
   ): Promise<string[]>
-  /** Read-only, bounded upstream by the consumer; null when there is no change to describe. */
-  getCommitCompletionContext(
-    userId: string,
-    sessionId: string | null,
-    repoRoot?: string,
-    signal?: AbortSignal,
-  ): Promise<CommitCompletionContext | null>
   /** The saved stash stack (newest first); empty when not a repo. */
-  getStashes(userId: string, sessionId: string | null, repoRoot?: string): Promise<RepoStash[]>
+  getStashes(userId: string, projectId: string | null, repoRoot?: string): Promise<RepoStash[]>
   /** The full patch of a stash entry (for opening a stash diff). */
   getStashDiff(
     userId: string,
-    sessionId: string | null,
+    projectId: string | null,
     index: number,
     repoRoot?: string,
   ): Promise<FileDiff>

@@ -1,5 +1,5 @@
 /**
- * How every source-control operation reaches a repository: resolve the session's
+ * How every source-control operation reaches a repository: resolve the project's
  * cwd, find (and memoize) the backend that owns it, and wrap the op in the read,
  * degrading-read or serialized-write shape it needs. The operation groups
  * (`reads.ts`, `tree-writes.ts`, `ref-writes.ts`) take this as their one dep.
@@ -73,10 +73,10 @@ export function createRepoAccess(deps: { resolveCwd: ResolveCwd; resolveBackend:
 
   async function resolve(
     userId: string,
-    sessionId: string | null,
+    projectId: string | null,
     repoRoot?: string,
   ): Promise<{ cwd: string; backend: SourceControlBackend } | null> {
-    const cwd = await deps.resolveCwd(userId, sessionId, repoRoot)
+    const cwd = await deps.resolveCwd(userId, projectId, repoRoot)
     if (!cwd) return null
     const backend = await backendFor(cwd)
     return backend ? { cwd, backend } : null
@@ -85,12 +85,12 @@ export function createRepoAccess(deps: { resolveCwd: ResolveCwd; resolveBackend:
   /** Resolve to a backend or fail — for write/diff ops that need a real repo. */
   async function requireRepo(
     userId: string,
-    sessionId: string | null,
+    projectId: string | null,
     repoRoot?: string,
   ): Promise<{ cwd: string; backend: SourceControlBackend }> {
-    const resolved = await resolve(userId, sessionId, repoRoot)
+    const resolved = await resolve(userId, projectId, repoRoot)
     if (!resolved)
-      throw new ApiError(404, 'not_a_repo', 'No version-control repository for this session.')
+      throw new ApiError(404, 'not_a_repo', 'No version-control repository for this project.')
     return resolved
   }
 
@@ -146,12 +146,12 @@ export function createRepoAccess(deps: { resolveCwd: ResolveCwd; resolveBackend:
    */
   async function mutate(
     userId: string,
-    sessionId: string | null,
+    projectId: string | null,
     repoRoot: string | undefined,
     op: RepoOp<unknown>,
     scope: MutationScope = {},
   ): Promise<SourceControlMutation> {
-    const { cwd, backend } = await requireRepo(userId, sessionId, repoRoot)
+    const { cwd, backend } = await requireRepo(userId, projectId, repoRoot)
     return serialize(cwd, async () => {
       await retryOnLockContention(() => op(backend, cwd))
       const [status, branches, stashes] = await Promise.all([
@@ -170,11 +170,11 @@ export function createRepoAccess(deps: { resolveCwd: ResolveCwd; resolveBackend:
   /** A read that needs a real repo: resolve-or-404, then delegate. */
   async function read<T>(
     userId: string,
-    sessionId: string | null,
+    projectId: string | null,
     repoRoot: string | undefined,
     op: RepoOp<T>,
   ): Promise<T> {
-    const { cwd, backend } = await requireRepo(userId, sessionId, repoRoot)
+    const { cwd, backend } = await requireRepo(userId, projectId, repoRoot)
     return op(backend, cwd)
   }
 
@@ -185,12 +185,12 @@ export function createRepoAccess(deps: { resolveCwd: ResolveCwd; resolveBackend:
    */
   async function readOr<T>(
     userId: string,
-    sessionId: string | null,
+    projectId: string | null,
     repoRoot: string | undefined,
     fallback: T,
     op: RepoOp<T>,
   ): Promise<T> {
-    const resolved = await resolve(userId, sessionId, repoRoot)
+    const resolved = await resolve(userId, projectId, repoRoot)
     if (!resolved) return fallback
     return op(resolved.backend, resolved.cwd).catch(() => fallback)
   }

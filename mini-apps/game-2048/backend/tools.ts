@@ -10,14 +10,14 @@ import {
   type Game,
 } from '../shared/game'
 import type { Plan, Played } from '../shared/play'
-import { gameUri } from '../shared/resource'
-import type { ChatRef } from './ask-agent'
+import { GAME_URI } from '../shared/resource'
+import type { TableRef } from './ask-agent'
 import type { GameService } from './game-service'
 
 /**
  * Without a classifier the tool's static `mutates: true` read as `external`, so a read-only plan
  * session refused even `state`. Reading the board is a read; every other action changes only
- * this chat's game, which is deleted with the chat — `session`.
+ * this project's game, the app's own state — `session`.
  */
 export const classifyGame2048Call = classifyByAction({
   state: { effect: 'read' },
@@ -30,8 +30,8 @@ export const classifyGame2048Call = classifyByAction({
  * moves, read the board, start a game. One tool, because every tool's schema rides in every
  * request of every run the mini app is loaded for.
  *
- * Every action acts on the board of the chat the call RUNS in, so an agent in one chat can never
- * touch another chat's board.
+ * Every action acts on the board of the project the call RUNS in, so an agent in one project can
+ * never touch another project's board.
  *
  * A "move" call carries a PLAN (`shared/play.ts`): an exact `moves` list, or a `prefer` order that
  * each move resolves against the board as it is then. The first shape alone left the agent unable
@@ -57,11 +57,11 @@ interface PlanInput {
   count?: number
 }
 
-/** The table a tool call acts on: the chat the call runs in. */
-function chatOf(ctx: MiniAppContext, context: { session?: { id: string } } | undefined): ChatRef {
-  const sessionId = context?.session?.id
-  if (!sessionId) throw new MoveRefused('2048 is played in a chat; this call has none.')
-  return { userId: ctx.userId, sessionId }
+/** The table a tool call acts on: the project the call runs in. */
+function tableOf(ctx: MiniAppContext, context: { project?: { id: string } } | undefined): TableRef {
+  const projectId = context?.project?.id
+  if (!projectId) throw new MoveRefused('2048 is played in a project; this call has none.')
+  return { userId: ctx.userId, projectId }
 }
 
 /** The plan a call names, or null when it names none; a plan it names half of is refused. */
@@ -81,8 +81,6 @@ function planOf(input: PlanInput): Plan | null {
 function nextLine(game: Game): string {
   if (game.status !== 'playing') return GAME_OVER_ASK
   if (game.mode === 'user') return 'The user is playing; move only if they hand you the board.'
-  if (game.opponent === 'decision')
-    return 'The decision model plays this board, so do not move; the user starts it from the board.'
   return PLAY_ON
 }
 
@@ -118,24 +116,19 @@ function afterMoves(result: Played, plan: Plan): Result {
 }
 
 export function createGameTools(ctx: MiniAppContext, games: GameService) {
-  const openBoard = (chat: ChatRef) =>
-    ctx.ui.offer({
-      uri: gameUri(chat.sessionId),
-      label: 'Open 2048',
-      description: 'This chat’s game',
-    })
+  const openBoard = () =>
+    ctx.ui.offer({ uri: GAME_URI, label: 'Open 2048', description: 'This project’s game' })
   const direction = ctx.z.enum(directions)
 
   return [
     ctx.defineTool({
       name: 'game_2048',
       label: '2048',
-      activeVerb: 'Playing 2048',
-      description: `Play or read this chat’s 2048 board. "move" plays either "prefer" — an order of directions, each move taking the first that changes the board, for "count" moves (default ${MAX_MOVES}) — or an exact "moves" list, skipping any that would not change the board. "state" reads the board; "new_game" starts a game.`,
+      description: `Play or read this project’s 2048 board. "move" plays either "prefer" — an order of directions, each move taking the first that changes the board, for "count" moves (default ${MAX_MOVES}) — or an exact "moves" list, skipping any that would not change the board. "state" reads the board; "new_game" starts a game.`,
       inputSchema: ctx.z.object({
         action: ctx.z
           .enum(['move', 'state', 'new_game'])
-          .describe('What to do on this chat’s board.'),
+          .describe('What to do on this project’s board.'),
         prefer: ctx.z
           .array(direction)
           .min(1)
@@ -164,17 +157,15 @@ export function createGameTools(ctx: MiniAppContext, games: GameService) {
             'For "new_game": who controls the board — "agent" to play it yourself (a plan may follow in the same call), "user" (default) to let the user play.',
           ),
       }),
-      executionMode: 'sequential',
       mutates: true,
       classify: classifyGame2048Call,
       behaviorHints: { idempotentHint: false },
-      permissionPaths: () => [],
       async execute(_toolCallId, input, _signal, _onUpdate, context) {
-        let chat: ChatRef | null = null
+        let table: TableRef | null = null
         try {
-          chat = chatOf(ctx, context)
+          table = tableOf(ctx, context)
           if (input.action === 'state') {
-            const game = await games.read(chat)
+            const game = await games.read(table)
             return { content: [describeGame(game), '', nextLine(game)].join('\n') }
           }
           const plan = planOf(input)
@@ -182,12 +173,12 @@ export function createGameTools(ctx: MiniAppContext, games: GameService) {
             const mode = input.mode ?? 'user'
             if (plan && mode !== 'agent')
               throw new MoveRefused('Moves need a game you control: new_game with mode "agent".')
-            const game = await games.agentNewGame(chat, mode)
-            const details = openBoard(chat)
-            if (plan) return { ...afterMoves(await games.agentMoves(chat, plan), plan), details }
+            const game = await games.agentNewGame(table, mode)
+            const details = openBoard()
+            if (plan) return { ...afterMoves(await games.agentMoves(table, plan), plan), details }
             return {
               content: [
-                'A new game is on this chat’s board.',
+                'A new game is on this project’s board.',
                 describeGame(game),
                 '',
                 nextLine(game),
@@ -199,10 +190,10 @@ export function createGameTools(ctx: MiniAppContext, games: GameService) {
             throw new MoveRefused(
               'Name the moves: "prefer", an order such as ["down","left","right","up"], or an exact "moves" list.',
             )
-          return afterMoves(await games.agentMoves(chat, plan), plan)
+          return afterMoves(await games.agentMoves(table, plan), plan)
         } catch (error) {
           if (!(error instanceof MoveRefused)) throw error
-          const game = chat ? await games.read(chat) : null
+          const game = table ? await games.read(table) : null
           const board = game
             ? `\n\n${[endLine(game), drawBoard(game)].filter(Boolean).join('\n')}`
             : ''

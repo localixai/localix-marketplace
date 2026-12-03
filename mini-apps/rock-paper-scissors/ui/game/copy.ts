@@ -1,5 +1,4 @@
 import { elapsed } from '@localixai/mini-app-sdk/agent-wait'
-import { opponentName } from '@localixai/mini-app-sdk/opponent'
 import {
   theirMove,
   viewerMayMove,
@@ -9,8 +8,8 @@ import {
   type RoundView,
 } from '../../shared/game'
 
-/** Shared by every game: the wait's clock and the opponent in the person's words. */
-export { elapsed, opponentName }
+/** Shared by every game: the wait's clock. */
+export { elapsed }
 
 /**
  * The table in the PERSON's words — the view's headline and what a screen reader announces.
@@ -38,10 +37,6 @@ export function verdictLine(round: RoundView): string | null {
   return `${HOW[round.outcome === 'won' ? round.mine : theirs]}.`
 }
 
-/** The other side's short name, over its hand and on the scoreboard. */
-export const opponentTitle = (view: Pick<PlayerView, 'opponent'>) =>
-  view.opponent === 'decision' ? 'Model' : 'Agent'
-
 /** The headline beside the table. */
 export function headline(view: PlayerView): string {
   const round = view.round
@@ -64,4 +59,4 @@ export function announcement(view: PlayerView): string {
 
 /** Who opens the next round — the side that did not open this one. */
 export const nextOpener = (view: PlayerView): string =>
-  view.round.first === 'agent' ? 'you open' : `${opponentName(view).toLowerCase()} opens`
+  view.round.first === 'agent' ? 'you open' : 'the agent opens'

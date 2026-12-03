@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { resourceMessageBindingDraft, type PublishMessageContext } from '@localixai/mini-app-sdk/ui'
 import { ALL_NAMESPACES, type KubeNode, type KubePod } from '../../backend/contracts'
 import { kubernetesApi } from '../api/kubernetesApi'
 import { KubeApiError } from '../api/transport'
-import { buildK8sNodeUri, buildK8sNodeViewUri } from './resourceLink'
 import { podsOnNode } from './sortResources'
 import { nodeReservation, nodeUsageDisplay } from './usage'
 import { useUsageMetrics } from './useUsageMetrics'
@@ -19,13 +17,11 @@ export function useKubernetesNodeTab({
   name,
   context,
   initialNode,
-  publishMessageContext,
 }: {
   active: boolean
   name: string
   context?: string
   initialNode?: KubeNode
-  publishMessageContext?: PublishMessageContext
 }) {
   const seededNode = nodeSnapshotMatches(initialNode, name) ? initialNode : null
   const targetKey = `${context ?? ''}/${name}`
@@ -41,7 +37,6 @@ export function useKubernetesNodeTab({
   const nodeSeq = useRef(0)
   const podsSeq = useRef(0)
   const seededTarget = useRef(seededNode ? targetKey : '')
-  const uri = buildK8sNodeUri({ context, name })
   const { nodeUsage } = useUsageMetrics({
     enabled: active && !!node,
     context: context ?? '',
@@ -51,21 +46,6 @@ export function useKubernetesNodeTab({
   })
   const usage = node ? nodeUsageDisplay(node, nodeUsage.get(node.name)) : null
   const reservation = node && podsFetched ? nodeReservation(podsOnNode(pods, name, ''), node) : null
-
-  useEffect(() => {
-    if (!publishMessageContext || !name) return
-    const contextUri =
-      view === 'manifest' ? buildK8sNodeViewUri({ context, name, view: 'manifest' }) : uri
-    publishMessageContext({
-      strategy: 'replace',
-      bindings: [
-        resourceMessageBindingDraft({
-          uri: contextUri,
-          label: `${name} ${view}`,
-        }),
-      ],
-    })
-  }, [context, name, publishMessageContext, uri, view])
 
   const refresh = useCallback(async () => {
     const seq = ++nodeSeq.current
@@ -134,7 +114,6 @@ export function useKubernetesNodeTab({
   }, [active, refreshPods, view])
 
   return {
-    uri,
     node,
     view,
     setView,

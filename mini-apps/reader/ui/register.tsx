@@ -1,62 +1,41 @@
 import { lazy, Suspense } from 'react'
 import { BookOpen, Library, TextQuote } from 'lucide-react'
 import {
-  resourceMessageBindingDraft,
   type FileEditorProps,
   type MiniAppUiHost,
-  type PublishMessageContext,
   type WorkItemLike,
 } from '@localixai/mini-app-sdk/ui'
 import { LoadingHint } from '@localixai/kit/empty-hint'
-import { useWorkItemSessionId } from '@localixai/mini-app-sdk/ui/work-item-session'
+import { useWorkItemProjectId } from '@localixai/mini-app-sdk/ui/work-item-project'
 import { isReaderReadable } from '../shared/formats'
-import { parseReaderUri, readerBookUri, readerRootUri } from '../shared/resource-uri'
+import { parseReaderUri } from '../shared/resource-uri'
 import { useReaderStatusItem } from './statusItem'
 
 const ReaderWorkspaceLazy = lazy(() =>
   import('./ReaderWorkspace').then((module) => ({ default: module.ReaderWorkspace })),
 )
 
-// Both tab bodies read the chat they belong to from the host (`useWorkItemSessionId`), never the
-// opaque `item.scope` and never the chat in front: the open book is remembered per chat and a
-// quote or note is inserted into the chat's composer, so a guessed chat sent them to whichever one
-// was on screen. Both are session kinds — a body without a session has nothing to show.
-function ReaderLibraryBody({
-  visible,
-  publishMessageContext,
-}: {
-  visible: boolean
-  publishMessageContext?: PublishMessageContext
-}) {
-  const sessionId = useWorkItemSessionId()
-  if (!sessionId) return null
+// Both tab bodies read the project they belong to from the host (`useWorkItemProjectId`), never
+// the opaque `item.scope` and never the project in front: the open book is remembered per project,
+// so a guessed project restored another one's book. Both are project kinds — a body without a
+// project has nothing to show.
+function ReaderLibraryBody({ visible }: { visible: boolean }) {
+  const projectId = useWorkItemProjectId()
+  if (!projectId) return null
   return (
     <Suspense fallback={<LoadingHint>Opening Reader…</LoadingHint>}>
-      <ReaderWorkspaceLazy
-        key={sessionId}
-        sessionId={sessionId}
-        visible={visible}
-        publishMessageContext={publishMessageContext}
-      />
+      <ReaderWorkspaceLazy key={projectId} projectId={projectId} visible={visible} />
     </Suspense>
   )
 }
 
-function ReaderBookBody({
-  item,
-  visible,
-  publishMessageContext,
-}: {
-  item: WorkItemLike
-  visible: boolean
-  publishMessageContext?: PublishMessageContext
-}) {
-  const sessionId = useWorkItemSessionId()
-  if (!sessionId) return null
+function ReaderBookBody({ item, visible }: { item: WorkItemLike; visible: boolean }) {
+  const projectId = useWorkItemProjectId()
+  if (!projectId) return null
   return (
     <Suspense fallback={<LoadingHint>Opening book…</LoadingHint>}>
       <ReaderWorkspaceLazy
-        sessionId={sessionId}
+        projectId={projectId}
         visible={visible}
         initialPath={typeof item.payload?.path === 'string' ? item.payload.path : undefined}
         initialMediaId={
@@ -66,27 +45,19 @@ function ReaderBookBody({
         initialChapter={
           typeof item.payload?.chapter === 'number' ? item.payload.chapter : undefined
         }
-        publishMessageContext={publishMessageContext}
       />
     </Suspense>
   )
 }
 
-function ReaderFileBody({
-  path,
-  mediaId,
-  name,
-  sessionId,
-  publishMessageContext,
-}: FileEditorProps) {
+function ReaderFileBody({ path, mediaId, name, projectId }: FileEditorProps) {
   return (
     <Suspense fallback={<LoadingHint>Opening book…</LoadingHint>}>
       <ReaderWorkspaceLazy
-        sessionId={sessionId}
+        projectId={projectId}
         initialPath={path || undefined}
         initialMediaId={mediaId}
         initialName={name}
-        publishMessageContext={publishMessageContext}
       />
     </Suspense>
   )
@@ -107,48 +78,30 @@ export function registerUi(host: MiniAppUiHost): void {
     Component: ReaderLibraryBody,
     Icon: Library,
     restorable: true,
-    scope: 'session',
+    scope: 'project',
     agentContext: {
-      description: 'Reader library for the session this tab belongs to.',
+      description: 'Reader library for the project this tab belongs to.',
       tools: ['reader_research'],
       nextSteps: [
-        'Inspect the library or selected source.',
+        'List the library with reader_research action=library.',
         'Use reader_research for a question that needs evidence across sources.',
       ],
     },
-    toMessageBinding: (item) =>
-      resourceMessageBindingDraft({ uri: readerRootUri(), label: item.title }),
   })
   host.workItems.register({
     kind: 'reader:book',
     Component: ReaderBookBody,
     Icon: BookOpen,
     restorable: true,
-    scope: 'session',
+    scope: 'project',
     siblingGroupKey: () => 'reader:books',
     agentContext: {
       description: 'Open book or document in Reader.',
       tools: ['reader_research'],
       nextSteps: [
-        'Inspect the current document and position.',
+        'Find the book with reader_research action=library, then outline it.',
         'Use reader_research when the user asks for sourced analysis.',
       ],
-    },
-    toMessageBinding: (item) => {
-      const path = typeof item.payload?.path === 'string' ? item.payload.path : null
-      const mediaId = typeof item.payload?.mediaId === 'string' ? item.payload.mediaId : null
-      if (!path && !mediaId) return null
-      return resourceMessageBindingDraft({
-        uri: readerBookUri(
-          path
-            ? { path }
-            : {
-                mediaId: mediaId!,
-                ...(typeof item.payload?.name === 'string' ? { name: item.payload.name } : {}),
-              },
-        ),
-        label: item.title,
-      })
     },
   })
   // The open book in the titlebar — the source the next `reader_research` answer comes from.
@@ -160,7 +113,7 @@ export function registerUi(host: MiniAppUiHost): void {
   host.railViewlets.register({
     kind: 'reader:workspace',
     title: 'Reader',
-    label: 'Reader — focused local reading with live agent context',
+    label: 'Reader — focused local reading the agent can research',
     defaultArea: 'bar',
     keywords: ['reader', 'book', 'epub', 'library', 'reading', 'notes', 'research'],
     Icon: Library,

@@ -5,7 +5,7 @@
  * The defect this replaces: every poll tick serialised the cached AND the fresh
  * status and repo inventory with `JSON.stringify` to compare them. At 5,000
  * changed files that is several megabytes of string built and thrown away every
- * few seconds, per session, for a tick that almost always changed nothing. The
+ * few seconds, per project, for a tick that almost always changed nothing. The
  * wire also carries the focused repo's status twice (once in `repos`, once as
  * `status`), so the work was doubled.
  *

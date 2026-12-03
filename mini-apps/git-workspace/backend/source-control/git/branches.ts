@@ -239,7 +239,7 @@ export async function switchBranch(run: GitRunner, branch: string): Promise<void
       throw new ApiError(
         409,
         'git_checkout_failed',
-        `"${branch}" is checked out in another worktree, so it can't be switched to here. Open the session that runs on "${branch}" instead.`,
+        `"${branch}" is checked out in another worktree, so it can't be switched to here. Open the project that uses "${branch}" instead.`,
       )
     }
     throw new ApiError(409, 'git_checkout_failed', stderr || `Could not switch to "${branch}".`)

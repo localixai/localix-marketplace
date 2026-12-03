@@ -2,7 +2,7 @@
 
 Trading Workspace is a mini app that reads public exchange data and renders market research
 surfaces. Use this page when changing its registered backend, public connection boundary, live-data
-flow, resource references, agent tools, or workbench UI.
+flow, chart channel, agent tools, or workbench UI.
 
 ## Terminology
 
@@ -12,8 +12,8 @@ flow, resource references, agent tools, or workbench UI.
 | Unified symbol   | Venue-normalized market identity such as `BTC/USDC:USDC`             | The selected venue remains part of the identity                 |
 | Exchange backend | Venue-neutral public-read port implemented by the ccxt driver        | No write method exists on the registered port                   |
 | Market stream    | Normalized ticker, candle, order-book, or public-trade update        | Account channels are not accepted by the WebSocket contribution |
-| Trade resource   | `localix://resource/trade/...` reference to public market data       | Context Fabric accepts only public profiles                     |
-| Chart command    | `manage_chart` request delivered through the session command channel | Chart changes affect Localix UI state, not an exchange account  |
+| Trade URI        | `localix://resource/trade/...` id of a search hit or anchor           | Opens a chart or the workspace; it carries no data              |
+| Chart command    | `manage_chart` request delivered over the project's chart channel    | Chart changes affect Localix UI state, not an exchange account  |
 
 ## What you can do
 
@@ -23,10 +23,10 @@ flow, resource references, agent tools, or workbench UI.
 | Inspect a market            | Read ticker, candles, order book, public trades, funding, and open interest | Each field depends on the venue and market type                   |
 | Work with charts            | Open chart tabs with candles, bars, line, or area rendering                 | Timeframes come from the venue's advertised set                   |
 | Add technical analysis      | Compute indicators, ratings, pattern scans, drawings, and chart scale state | Results describe the supplied candle window                       |
-| Attach market context       | Resolve public market resources into bounded message evidence               | Saved or credentialed connection ids fail the context gate        |
+| Ask for a trade plan        | The Analyze menu wakes the chat of the chart's project (`POST /ask`)        | `missed` when no chat is open in that project                     |
 | Search a live roster        | Run the lazy Trading search provider over public markets                    | Search runs only when the Trading scope is selected               |
 | Let an agent read markets   | Call `market_data` for public quotes, candles, depth, and calculations      | The registered roster contains only the default public venue      |
-| Let an agent control charts | Call `manage_chart` to read or change Localix chart state                   | The tool requires the `workbench-ui` capability                   |
+| Let an agent control charts | Call `manage_chart` to read or change Localix chart state                   | It reaches only windows that show the calling project             |
 
 The visible workflow belongs to [Research public markets](../trading.md). This page
 keeps the maintainer contract for registration, ports, state ownership, and failure behavior.
@@ -41,8 +41,7 @@ tools:
 | Contribution | Registered mechanism                                | Invariant and failure mode                                                |
 | ------------ | --------------------------------------------------- | ------------------------------------------------------------------------- |
 | Routes       | `/rpc/trading` public catalog and market-data reads | No credential, account, order, leverage, or cancellation route is mounted |
-| Resources    | `localix://resource/trade` provider                 | Unknown grammar or a missing public profile returns a failed expansion    |
-| Context      | `trading:public-context` adapter                    | Only `public:<exchange>` resources pass `accepts`                         |
+| Chart channel | `tc` WebSocket frames, keyed by user and project   | No follower: commands report the chart unreachable; snapshots time out   |
 | Search       | Lazy `trading` provider                             | A failed venue roster contributes no hits                                 |
 | Streams      | `m` WebSocket frame contribution                    | Only ticker, OHLCV, order-book, and trade channels pass validation        |
 | Tool         | `market_data`                                       | The port contains read methods only                                       |
@@ -59,7 +58,7 @@ public:<exchange> id
   -> single-flight driver establishment and probe
   -> load and normalize venue market data
   -> short-lived read caches or pooled stream client
-  -> route, resource, tool, or UI consumer
+  -> route, tool, or UI consumer
   -> close registry entries during mini app shutdown
 ```
 
@@ -92,40 +91,35 @@ failures that never reach live stop retries until a fresh subscription.
 UI hooks pause visibility-gated polling when their surface is hidden. A delivered WebSocket feed
 pauses its REST fallback; a down or unavailable stream lets polling resume.
 
-### Resource and context boundary
+### Trade URIs
 
-[`uri.ts`](../../backend/uri.ts) is the only parser and builder for trade
-resources. The implemented tree is connection, market type, market, then one of these leaves:
+[`uri.ts`](../../backend/uri.ts) is the only parser and builder for `localix://resource/trade/...`
+ids. Search hits carry them, and the UI anchor opens a market id as its chart and any other trade
+id as the workspace. Unified symbols remain one encoded URI segment.
 
-| Leaf         | Expansion                                             |
-| ------------ | ----------------------------------------------------- |
-| `ticker`     | Current normalized quote                              |
-| `candles`    | Bounded OHLCV window, optionally refined by timeframe |
-| `orderbook`  | Bounded public depth snapshot                         |
-| `trades`     | Recent public venue trades                            |
-| `funding`    | Public funding rate and open interest when available  |
-| `technicals` | Server-computed rating and market-analysis text       |
+### The chart channel
 
-Unified symbols remain one encoded URI segment. Literal `.` and `..` segments, unknown leaves, and
-malformed timeframe refinements are rejected.
-
-[`context-provider.ts`](../../backend/context-provider.ts) applies the
-public-id gate to support checks, estimation, and resolution. Its five-second timeout and
-8,000-token quota bound each captured contribution.
+[`chart-channel.ts`](../../backend/chart-channel.ts) holds, per user and project, the windows that
+follow `trading:chart.subscribe`; each shown project's `workspace.background` surface
+([`chartFollower.tsx`](../../ui/chartFollower.tsx)) follows it and hands each command to
+`miniAppCommandBus`. A snapshot's answer returns through `POST /rpc/trading/chart/reply`, matched by
+command id, within five seconds. The followers live on `globalThis`, shared by the boot load and
+each run's tool load.
 
 ### Tools and UI state
 
 `market_data` lists its connection roster, describes a venue, quotes one symbol or a basket, reads
-candles and depth, computes indicators and pair statistics, and estimates visible-book slippage. It
+candles and depth, computes indicators and pair statistics, estimates visible-book slippage, and on
+request adds the Technicals rating and the recent trade tape (`market-data-extras.ts`). It
 cannot place or cancel an order because its injected port has no write method.
 
-`manage_chart` is sequential. Most actions publish replayable chart commands that the UI routes to
-the target chart tab. `snapshot` reads the last-known chart-state map. `detect` reads up to 200
+Most `manage_chart` actions send chart commands over the chart channel to the calling project's
+windows, which route them to the target chart tab. `snapshot` reads the last-known chart-state map. `detect` reads up to 200
 candles server-side; `auto_draw` additionally publishes bounded drawing commands.
 
 [`register.tsx`](../../ui/register.tsx) registers the root workspace,
 `trading-chart`, and `trading-technicals` work items. It also owns the rail viewlet, lazy search
-scope, resource anchors, and chart command listener.
+scope, trade-URI anchors, the chart command listener and the chart channel's follower.
 
 ## Configuration
 
@@ -170,8 +164,8 @@ scope, resource anchors, and chart command listener.
   lower bound, not an execution estimate.
 - Technical indicators, ratings, patterns, and risk figures use bounded historical inputs. They do
   not verify execution availability or create an order instruction.
-- Public context resolution has a five-second provider deadline. Cold venue startup or market-table
-  loading can exceed it and produce a timed-out contribution.
+- A `manage_chart` snapshot waits five seconds for the window's answer; a window that does not
+  answer in time is reported as no reply, and nothing is opened or changed.
 
 ## Related guides
 
@@ -197,6 +191,6 @@ scope, resource anchors, and chart command listener.
 - [Live stream registry](../../backend/stream.ts)
 - [WebSocket frame contribution](../../backend/ws-frames.ts)
 - [Resource URI grammar](../../backend/uri.ts)
-- [Public context provider](../../backend/context-provider.ts)
+- [Chart channel](../../backend/chart-channel.ts)
 - [Workbench registration](../../ui/register.tsx)
 - [Chart tab](../../ui/TradingChartTab.tsx)

@@ -99,7 +99,7 @@ describe('Event Center rows written by the git ops', () => {
       push: () => Promise.reject(new Error('fatal: unable to access remote')),
       pull: () => Promise.resolve(),
     })
-    const ops = await mountHook(() => useGitPanelOps('session-1', '/repo'))
+    const ops = await mountHook(() => useGitPanelOps('project-1', '/repo'))
 
     await act(() => ops.current().push())
     expect(rows).toEqual([
@@ -121,7 +121,7 @@ describe('Event Center rows written by the git ops', () => {
     const { useSourceControlStore } = await import('./source-control/model/store')
     const { useCommitGraphOps } = await import('./source-control/model/useCommitGraphOps')
     useSourceControlStore.setState({ checkoutCommit: () => Promise.resolve() })
-    const ops = await mountHook(() => useCommitGraphOps('session-1', 'main', () => {}))
+    const ops = await mountHook(() => useCommitGraphOps('project-1', 'main', () => {}))
 
     await act(async () => {
       ops.current().doCheckout({ hash: 'abcdef123', shortHash: 'abcdef1' } as never)

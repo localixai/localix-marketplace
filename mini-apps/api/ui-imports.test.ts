@@ -211,7 +211,7 @@ describe('nothing a browser-loaded backend module reaches may touch node', () =>
             'such a throw is a black screen at boot, and no typecheck, `vite build` or `bun test` ' +
             'will tell you. An unresolvable BARE specifier fails the same way, because a barrel you ' +
             'cannot read is exactly what dragged `node:fs` in the first time. Inline what you need, ' +
-            'or move the impure part to a backend-only module (see backend/resource-provider-id.ts):\n  ' +
+            'or move the impure part to a backend-only module (see the header of backend/uri.ts):\n  ' +
             offenders.join('\n  '),
     ).toEqual([])
   })

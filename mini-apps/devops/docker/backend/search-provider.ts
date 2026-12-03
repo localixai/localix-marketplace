@@ -12,18 +12,21 @@
  * now keeps its partial answer AND states what was lost.
  *
  * The sentence is not written here: `mapDockerError` already owns the stderr→code
- * classification this workbench uses everywhere else (the resource tree mints its
- * notices from the same call), and `toErrorInfo` already puts the friendly sentence in
- * `message` with the CLI's raw words in `detail`. That IS the `Problem` shape.
+ * classification this workbench uses everywhere else, and `toErrorInfo` already puts the friendly
+ * sentence in `message` with the CLI's raw words in `detail`. That IS the `Problem` shape.
  */
 import type {
   SearchHit,
   SearchProvider,
   SearchProviderResult,
 } from '@localixai/mini-app-sdk/backend'
-import { bestFieldScore, buildResourceUri } from '@localixai/mini-app-sdk/backend'
+import { bestFieldScore } from '@localixai/mini-app-sdk/backend'
+import { localixResourceUri } from '@localixai/mini-app-sdk/navigation'
 import { mapDockerError, toErrorInfo } from './errors'
-import { PROVIDER } from './resource-nodes'
+import { dockerContainerUri } from './resource-uris'
+
+/** The URI provider the Docker anchors resolve (`docker/ui/register/anchor.ts`). */
+const PROVIDER = 'docker'
 
 export interface DockerSearchContainer {
   id: string
@@ -65,7 +68,7 @@ export function createDockerSearchProvider(port: DockerSearchPort): SearchProvid
         const score = bestFieldScore([c.name, c.image], query.text)
         if (score <= 0) continue
         hits.push({
-          id: buildResourceUri(PROVIDER, [c.id]),
+          id: dockerContainerUri(c.id),
           domain: 'devops:docker-search',
           title: c.name,
           subtitle: `${c.state} · ${c.image}`,
@@ -78,7 +81,7 @@ export function createDockerSearchProvider(port: DockerSearchPort): SearchProvid
         const score = bestFieldScore([i.repository, label], query.text)
         if (score <= 0) continue
         hits.push({
-          id: buildResourceUri(PROVIDER, ['image', i.id]),
+          id: localixResourceUri(PROVIDER, ['image', i.id]),
           domain: 'devops:docker-search',
           title: label,
           subtitle: 'image',

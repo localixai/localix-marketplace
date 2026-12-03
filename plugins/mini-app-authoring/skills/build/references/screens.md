@@ -38,20 +38,20 @@ export const registerUi = screenUi({
   Screen: App,
   loading: <LoadingHint>Opening Meals…</LoadingHint>,
   agentContext: { description, tools: [...], nextSteps: [...] }, // see agent.md
-  scope: 'app', // or 'chat'
+  scope: 'app', // or 'project'
 })
 ```
 
-`screenUi` registers one restorable work item (`<app>:screen`) and its launcher in the workbench overflow menu. The screen receives `{ active, publishMessageContext }` (`ScreenProps`): pass `active` to the data hooks so a hidden tab does no work.
+`screenUi` registers one restorable work item (`<app>:screen`) and its launcher in the workbench overflow menu. The screen receives `{ active }` (`ScreenProps`): pass `active` to the data hooks so a hidden tab does no work. The agent does not see the screen; what it should know is a tool's answer (`agent.md`).
 
-`scope: 'chat'` gives every chat its own tab, for a `'chat'` collection (`useWorkItemSessionId()` is the chat); `'app'` is one tab with no chat (`useWorkItemSessionId()` is `null`).
+`scope: 'project'` gives every open project its own tab, for a `'project'` collection (`useWorkItemProjectId()` from `@localixai/mini-app-sdk/ui/work-item-project` is the project); `'app'` is one tab with no project (`useWorkItemProjectId()` is `null`).
 
 `registerUi` is a function of the host, so a larger app composes it:
 
 ```tsx
 export function registerUi(host: MiniAppUiHost) {
   screenUi({ app: APP, /* … */ })(host)
-  host.workItems.register({ kind: 'my-app:detail', Component: Detail, Icon: FileText, restorable: true, scope: 'session' })
+  host.workItems.register({ kind: 'my-app:detail', Component: Detail, Icon: FileText, restorable: true, scope: 'project' })
 }
 ```
 
@@ -61,19 +61,19 @@ export function registerUi(host: MiniAppUiHost) {
 
 | Registration | What it adds |
 | --- | --- |
-| `host.workItems.register({ kind, Component, Icon, restorable?, scope?, placement?, agentContext?, toMessageBinding?, siblingGroupKey?, iconTint? })` | A tab kind. `kind` is `<app>:<name>`. `scope: 'session'` (default): the tab belongs to the chat that opened it, and `useWorkItemSessionId()` is that chat. `scope: 'global'`: visible in every chat, session `null`; only for a surface that reads no chat. `placement: 'aux'` for a side-panel surface, default `'editor'`. `Component` gets `{ item }` (and `visible`, `focused`, `resolvedTheme`) |
+| `host.workItems.register({ kind, Component, Icon, restorable?, scope?, placement?, agentContext?, siblingGroupKey?, iconTint? })` | A tab kind. `kind` is `<app>:<name>`. `scope: 'project'` (default): the tab belongs to the project it was opened in, and `useWorkItemProjectId()` is that project. `scope: 'global'`: visible in every project, project `null`; only for a surface that reads no project. `placement: 'aux'` for a side-panel surface, default `'editor'`. `Component` gets `{ item }` (and `visible`, `focused`, `resolvedTheme`) |
 | `host.railViewlets.register({ kind, title, label, defaultArea: 'bar' \| 'overflow', Icon, keywords?, chordId?, toolCategory? })` | A rail button that opens the tab of that `kind` (and a palette command). `title` is a plain name ("Git"), not padded with "workspace" |
 | `host.railSections.register({ id, title, Icon, Sidebar })` | A sidebar section in the rail, for an app with a navigation tree |
-| `host.statusItems.register({ id, placement, useItem })` | A control in the titlebar, the composer or the status bar |
+| `host.statusItems.register({ id, placement, useItem })` | A control in the titlebar or the status bar |
 
 A status item is declared, not drawn: the host renders the control.
 
 ```tsx
 host.statusItems.register({
   id: 'my-app:open',
-  placement: 'statusbar', // 'titlebar' | 'composer' | 'statusbar'
-  useItem: (sessionId) => {
-    const count = useOpenCount(sessionId) // reads a shared store: no work per render, no private poll
+  placement: 'statusbar', // or 'titlebar'
+  useItem: (projectId) => {   // the open project, or null
+    const count = useOpenCount(projectId) // reads a shared store: no work per render, no private poll
     return count ? { label: 'Open items', Icon: ListTodo, text: String(count), tone: 'info' } : null
   },
 })
@@ -81,7 +81,7 @@ host.statusItems.register({
 
 `useItem` runs once per render of the bar for every app: return `null` when there is nothing to show; do not start a poll or fetch per render. `StatusItemState` also has `badge`, `active`, `busy`, `onClick` and `menu`.
 
-A new open of a kind names its chat: `miniAppWorkspace.openWorkItem({ workKind, id, title, scope })`; `id` starts with `<app>:`.
+A new open of a kind names its project: `miniAppWorkspace.openWorkItem({ workKind, id, title, scope })`; `id` starts with `<app>:`.
 
 ## The layout: the fill chain
 
@@ -173,9 +173,9 @@ const problem = useScreenProblem({ app: APP, subject: 'Meals', failure: meals.er
 
 ## Navigation between screens
 
-- Another tab of your app: `miniAppWorkspace.openWorkItem({ workKind: 'my-app:detail', id: 'my-app:detail:42', title, scope: sessionId })`; the id starts with the owner's name and a colon.
-- A file, a diff, a preview: `miniAppWorkspace.openFile / openDiff / openPreview` with `sessionId` (see `workspace.md`).
-- A link the agent or another surface can follow: register an anchor for a `localix://resource/<provider>/…` URI (`host.anchors.register({ id, namespaces, resolve })`) that resolves to `{ kind: 'work-item', workKind, id, title }`; the same URI works in chat, search and `@`-mentions. Build URIs with `localixResourceUri(provider, segments)`.
+- Another tab of your app: `miniAppWorkspace.openWorkItem({ workKind: 'my-app:detail', id: 'my-app:detail:42', title, scope: projectId })`; the id starts with the owner's name and a colon.
+- A file or a diff: `miniAppWorkspace.openFile / openDiff` with `projectId` (see `workspace.md`).
+- A link the agent or another surface can follow: register an anchor for a `localix://resource/<provider>/…` URI (`host.anchors.register({ id, namespaces, resolve })`) that resolves to `{ kind: 'work-item', workKind, id, title }`; the same URI works in a tool's offer, in chat and in search. Build URIs with `localixResourceUri(provider, segments)`.
 - An external address: `ExternalAnchor` (`@localixai/kit/external-anchor`) or `miniAppExternal.open(url)`; never a bare `<a target="_blank">`.
 - A screen opened from a link takes its target from the item's `payload` and re-reads it; it treats the owner's "not found" as gone and never keeps showing the last copy.
 

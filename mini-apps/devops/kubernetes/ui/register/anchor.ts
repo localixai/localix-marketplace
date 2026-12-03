@@ -10,8 +10,13 @@ import { saveDevOpsArea } from '../../../ui/model/devopsView'
 export function resolveKubernetesAnchor(id: string) {
   const parsed = parseLocalixResourceUri(id)
   if (parsed?.provider !== 'k8s') return null
-  const seg = parsed.segments.map((segment) => decodeURIComponent(segment))
-  if (seg[1] === 'node' && seg[2]) {
+  // Markers (`node`, `deployment`, `service`) are matched on the RAW segments: `podUri` encodes a
+  // namespace or pod that equals a marker (`%6Eode`), so decoding first would let it alias one.
+  // Only the values taken from the URI are decoded.
+  const raw = parsed.segments
+  const seg = raw.map((segment) => decodeURIComponent(segment))
+  const isNode = raw[1] === 'node'
+  if (isNode && seg[2]) {
     return {
       kind: 'work-item' as const,
       workKind: 'devops:kubernetes-resource',
@@ -25,21 +30,21 @@ export function resolveKubernetesAnchor(id: string) {
       },
     }
   }
-  if (seg[1] && (seg[2] === 'deployment' || seg[2] === 'service') && seg[3]) {
+  if (seg[1] && (raw[2] === 'deployment' || raw[2] === 'service') && seg[3]) {
     return {
       kind: 'work-item' as const,
       workKind: 'devops:kubernetes-resource',
-      id: resourceTabWorkItemId(seg[2], seg[0] || undefined, seg[1], seg[3]),
+      id: resourceTabWorkItemId(raw[2], seg[0] || undefined, seg[1], seg[3]),
       title: seg[3],
       payload: {
-        resourceKind: seg[2],
+        resourceKind: raw[2],
         name: seg[3],
         namespace: seg[1],
         context: seg[0] || undefined,
       },
     }
   }
-  if (seg.length >= 3 && seg[1] && seg[2] && seg[1] !== 'node') {
+  if (seg.length >= 3 && seg[1] && seg[2] && !isNode) {
     return {
       kind: 'work-item' as const,
       workKind: 'devops:kubernetes-pod',
@@ -50,11 +55,11 @@ export function resolveKubernetesAnchor(id: string) {
   }
   saveDevOpsArea('kubernetes')
   const kubernetesResource =
-    seg[1] === 'node'
+    isNode
       ? 'nodes'
-      : seg[2] === 'deployment'
+      : raw[2] === 'deployment'
         ? 'deployments'
-        : seg[2] === 'service'
+        : raw[2] === 'service'
           ? 'services'
           : 'workloads'
   return {

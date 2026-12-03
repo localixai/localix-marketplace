@@ -2,10 +2,10 @@ import { describe, expect, test } from 'bun:test'
 import type { CallClass } from '@localixai/mini-app-sdk/backend'
 import type { ConnectRequest, DbConnectionInfo } from './contracts'
 import { buildConnectionConfig, inferEngine } from './db-connections'
+import { createDatabaseChangeFrames } from './changes-stream'
 import { createDatabaseTool, type DatabaseToolPorts } from './database-tool'
 import {
   classifyDatabaseCall,
-  databaseCallPaths,
   databaseToolSchema,
   type DatabaseToolInput,
 } from './database-tool-schema'
@@ -58,16 +58,18 @@ function harness(saved: DbConnectionInfo[] = [connection()]) {
     },
   }
   const tool = createDatabaseTool({ userId: 'u', ports })
-  const emitted: Array<{ miniApp: string; channel: string; payload: unknown }> = []
-  const session = {
-    emitCommand: (miniApp: string, channel: string, payload: unknown) =>
-      emitted.push({ miniApp, channel, payload }),
-  }
+  // The user's workbench socket, and another user's, as the changes stream serves them.
+  const [stream] = createDatabaseChangeFrames()
+  const emitted: unknown[] = []
+  const strangers: unknown[] = []
+  const handles = [
+    stream!.start({}, (data) => emitted.push(JSON.parse(data)), { userId: 'u' }),
+    stream!.start({}, (data) => strangers.push(JSON.parse(data)), { userId: 'someone-else' }),
+  ]
+  const stop = () => handles.forEach((handle) => stream!.stop(handle))
   const run = (input: Record<string, unknown>) =>
-    tool.execute('t', databaseToolSchema.parse(input) as DatabaseToolInput, undefined, undefined, {
-      session,
-    } as never)
-  return { tool, run, calls, emitted, connectedRequest: () => connected }
+    tool.execute('t', databaseToolSchema.parse(input) as DatabaseToolInput)
+  return { tool, run, calls, emitted, strangers, stop, connectedRequest: () => connected }
 }
 
 describe('the ONE database tool', () => {
@@ -135,22 +137,6 @@ describe('the ONE database tool', () => {
     }
   })
 
-  test('declares the local database file connect/test can create, and nothing else', () => {
-    expect(databaseCallPaths({ action: 'connect', file: '/data/app.db' })).toEqual(['/data/app.db'])
-    expect(databaseCallPaths({ action: 'test', file: 'local.sqlite' })).toEqual(['local.sqlite'])
-    expect(databaseCallPaths({ action: 'connect', url: 'file:///data/app.db' })).toEqual([
-      '/data/app.db',
-    ])
-    expect(databaseCallPaths({ action: 'connect', file: ':memory:' })).toEqual([])
-    expect(databaseCallPaths({ action: 'connect', url: 'postgres://h/db' })).toEqual([])
-    expect(databaseCallPaths({ action: 'query', file: '/data/app.db' })).toEqual([])
-    expect(databaseCallPaths(undefined)).toEqual([])
-    const tool = createDatabaseTool({ userId: 'u', ports: {} as DatabaseToolPorts })
-    expect(tool.permissionPaths?.({ action: 'connect', file: '/data/app.db' })).toEqual([
-      '/data/app.db',
-    ])
-  })
-
   test('routes each verb to its body', async () => {
     const h = harness()
     await h.run({ action: 'query', query: 'SELECT 1' })
@@ -209,12 +195,15 @@ describe('the ONE database tool', () => {
     await h.run({ action: 'query', connection_id: 'c1', query: 'SELECT 1' })
     await h.run({ action: 'test', file: ':memory:' })
     await h.run({ action: 'reconnect', connection_id: 'nope' })
+    h.stop()
     expect(h.emitted).toEqual([
-      { miniApp: 'database', channel: 'changes', payload: { type: 'connections' } },
-      { miniApp: 'database', channel: 'changes', payload: { type: 'schema', connectionId: 'c1' } },
-      { miniApp: 'database', channel: 'changes', payload: { type: 'data', connectionId: 'c1' } },
-      { miniApp: 'database', channel: 'changes', payload: { type: 'data' } },
+      { type: 'connections' },
+      { type: 'schema', connectionId: 'c1' },
+      { type: 'data', connectionId: 'c1' },
+      { type: 'data' },
     ])
+    // A change reaches only its own user's workbench.
+    expect(h.strangers).toEqual([])
   })
 })
 
@@ -243,12 +232,10 @@ describe('engine inference for connect/test', () => {
     expect(built).toMatchObject({ ok: false })
   })
 
-  // The permission layer checks `databaseCallPaths`, the connection opens what
-  // `buildConnectionConfig` builds: two regex strips made them disagree (case, whitespace)
-  // and both kept percent-escapes, so the checked path was not the file that opened.
-  test('a file:// URL is decoded once, and permission and connection see the same path', () => {
+  // A regex strip kept percent-escapes and missed case and whitespace, so the path opened was not
+  // the file the URL names.
+  test('a file:// URL is decoded once into the path the connection opens', () => {
     for (const url of ['file:///data/my%20app.db', ' FILE:///data/my%20app.db']) {
-      expect(databaseCallPaths({ action: 'connect', url })).toEqual(['/data/my app.db'])
       const built = buildConnectionConfig(
         databaseToolSchema.parse({ action: 'connect', engine: 'sqlite', url }),
       )

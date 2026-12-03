@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { toast } from '@localixai/mini-app-sdk/ui'
 import type { ActionFeedbackInput, ActionFeedbackStore } from '@localixai/kit/action-feedback'
-import { useSessionGitField, useSourceControlStore } from '../model/store'
+import { useProjectGitField, useSourceControlStore } from '../model/store'
 import { gitFailed } from '../model/gitFailure'
 import { MiniAppApiError } from '@localixai/mini-app-sdk/ui'
 
@@ -22,7 +22,7 @@ import { MiniAppApiError } from '@localixai/mini-app-sdk/ui'
  * nothing this list renders. Refusals the rows already disable (current branch, a branch held
  * by another worktree) stay as `info` for the callers that reach them without a row.
  */
-export function useBranchSwitcher(sessionId: string | null, anchor?: ActionFeedbackStore) {
+export function useBranchSwitcher(projectId: string | null, anchor?: ActionFeedbackStore) {
   // An answer to the person's own branch action ("already exists", "Merged x") is transient and
   // never a journal row. The Branches section renders it beside itself (`anchor`); the titlebar and
   // composer menus close as they fire and have nowhere to render one, so theirs takes the host's
@@ -38,9 +38,9 @@ export function useBranchSwitcher(sessionId: string | null, anchor?: ActionFeedb
   // and composer status items, the Branches section), and the slice changes on every poll that
   // touches any file. The current branch is a primitive, so a file edit re-renders none of them.
   const currentBranch = useSourceControlStore((s) =>
-    sessionId ? (s.bySession[sessionId]?.status?.branch ?? null) : null,
+    projectId ? (s.byProject[projectId]?.status?.branch ?? null) : null,
   )
-  const branches = useSessionGitField(sessionId, 'branches')
+  const branches = useProjectGitField(projectId, 'branches')
   const switchBranch = useSourceControlStore((s) => s.switchBranch)
   const createBranch = useSourceControlStore((s) => s.createBranch)
   const renameBranch = useSourceControlStore((s) => s.renameBranch)
@@ -67,7 +67,7 @@ export function useBranchSwitcher(sessionId: string | null, anchor?: ActionFeedb
 
   /** Run one branch-scoped op with its row marked busy; `false` on failure. */
   const runFor = async (name: string, op: () => Promise<void>): Promise<boolean> => {
-    if (!sessionId || pending.has(name)) return false
+    if (!projectId || pending.has(name)) return false
     mark(name, true)
     try {
       await op()
@@ -78,7 +78,7 @@ export function useBranchSwitcher(sessionId: string | null, anchor?: ActionFeedb
   }
 
   const onPick = async (name: string): Promise<boolean> => {
-    if (!sessionId || switching) return false
+    if (!projectId || switching) return false
     if (name === currentBranch) return true
     // A branch held by another worktree (e.g. `main` in the primary checkout)
     // can't be checked out here — git forbids the same branch in two trees.
@@ -91,7 +91,7 @@ export function useBranchSwitcher(sessionId: string | null, anchor?: ActionFeedb
     }
     setSwitching(name)
     try {
-      await switchBranch(sessionId, name)
+      await switchBranch(projectId, name)
       return true
     } catch (err) {
       gitFailed(`Could not switch to ${name}`, err)
@@ -104,14 +104,14 @@ export function useBranchSwitcher(sessionId: string | null, anchor?: ActionFeedb
   /** Create a new branch off HEAD (validated by git) and switch to it. Returns true on success. */
   const onCreate = async (name: string): Promise<boolean> => {
     const trimmed = name.trim()
-    if (!sessionId || !trimmed || busy) return false
+    if (!projectId || !trimmed || busy) return false
     if (list.some((b) => b.name === trimmed)) {
       feedback.show(`Branch "${trimmed}" already exists`, { tone: 'warning' })
       return false
     }
     setBusy(true)
     try {
-      await createBranch(sessionId, trimmed)
+      await createBranch(projectId, trimmed)
       return true
     } catch (err) {
       gitFailed(`Could not create ${trimmed}`, err)
@@ -124,14 +124,14 @@ export function useBranchSwitcher(sessionId: string | null, anchor?: ActionFeedb
   /** Rename a branch (not one held by another worktree). Returns true on success. */
   const onRename = async (from: string, to: string): Promise<boolean> => {
     const trimmed = to.trim()
-    if (!sessionId || !trimmed || trimmed === from || busy) return false
+    if (!projectId || !trimmed || trimmed === from || busy) return false
     if (list.some((b) => b.name === trimmed)) {
       feedback.show(`Branch "${trimmed}" already exists`, { tone: 'warning' })
       return false
     }
     setBusy(true)
     try {
-      await renameBranch(sessionId, from, trimmed)
+      await renameBranch(projectId, from, trimmed)
       return true
     } catch (err) {
       gitFailed(`Could not rename ${from}`, err)
@@ -153,10 +153,10 @@ export function useBranchSwitcher(sessionId: string | null, anchor?: ActionFeedb
    * loss, is the confirmation.
    */
   const runDelete = async (name: string, force: boolean) => {
-    if (!sessionId) return
+    if (!projectId) return
     await runFor(name, async () => {
       try {
-        await deleteBranch(sessionId, name, force)
+        await deleteBranch(projectId, name, force)
       } catch (err) {
         if (!force && err instanceof MiniAppApiError && err.code === 'git_branch_not_merged') {
           toast.warning(`"${name}" isn't fully merged`, {
@@ -194,14 +194,14 @@ export function useBranchSwitcher(sessionId: string | null, anchor?: ActionFeedb
    * toast.
    */
   const onMerge = (name: string, noFastForward = false) => {
-    if (!sessionId) return
+    if (!projectId) return
     if (name === currentBranch) {
       feedback.show(`"${name}" is already the current branch`)
       return
     }
     void runFor(name, async () => {
       try {
-        await mergeBranchOp(sessionId, name, noFastForward)
+        await mergeBranchOp(projectId, name, noFastForward)
         feedback.show(`Merged ${name} into ${currentBranch ?? 'HEAD'}`, { tone: 'success' })
       } catch (err) {
         if (err instanceof MiniAppApiError && err.code === 'git_merge_conflict') {
@@ -212,7 +212,7 @@ export function useBranchSwitcher(sessionId: string | null, anchor?: ActionFeedb
               onClick: () => {
                 void useSourceControlStore
                   .getState()
-                  .abortMerge(sessionId)
+                  .abortMerge(projectId)
                   .then(
                     () => toast.success('Merge aborted'),
                     (e: unknown) => gitFailed('Could not abort the merge', e),
@@ -234,10 +234,10 @@ export function useBranchSwitcher(sessionId: string | null, anchor?: ActionFeedb
    * remote one.
    */
   const onCheckoutRemote = (remoteRef: string) => {
-    if (!sessionId) return
+    if (!projectId) return
     void runFor(remoteRef, async () => {
       try {
-        await checkoutRemote(sessionId, remoteRef)
+        await checkoutRemote(projectId, remoteRef)
       } catch (err) {
         gitFailed(`Could not check out ${remoteRef}`, err)
       }

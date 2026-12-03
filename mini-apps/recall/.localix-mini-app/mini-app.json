@@ -1,7 +1,7 @@
 {
   "name": "recall",
   "displayName": "Recall",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Spaced-repetition flashcards: study on the screen, and let the agent make cards from your notes and files, quiz you, explain misses and manage your decks. Imports Anki, CSV and Markdown.",
   "author": {
     "name": "Localix"
@@ -13,7 +13,7 @@
     "study",
     "anki"
   ],
-  "apiVersion": 2,
+  "apiVersion": 3,
   "category": "utilities",
   "tags": [
     "flashcards",

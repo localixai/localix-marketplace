@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import { MessageSquareOff, TriangleAlert } from 'lucide-react'
 import { cn } from '@localixai/mini-app-sdk/ui/classes'
-import { useWorkItemSessionId } from '@localixai/mini-app-sdk/ui/work-item-session'
+import { useWorkItemProjectId } from '@localixai/mini-app-sdk/ui/work-item-project'
 import { Button } from '@localixai/kit/button'
 import { ConfirmDialog } from '@localixai/kit/confirm-dialog'
 import { DROP_TARGET_INDICATOR } from '@localixai/kit/drop-target'
@@ -32,40 +32,40 @@ import { useScrollHints } from './useScrollHints'
 import { boardSummary } from './utils'
 
 /**
- * The board tab: the board of the chat this tab BELONGS to (`useWorkItemSessionId`), never the
- * active one — a board kept mounted in the background after the person switched chats must keep
- * showing and writing its own chat's cards. A board tab that belongs to no chat has no board.
+ * The board tab: the board of the project this tab BELONGS to (`useWorkItemProjectId`), never the
+ * active one — a board kept mounted in the background after the person switched projects must keep
+ * showing and writing its own project's cards. A board tab that belongs to no project has no board.
  */
 export function BoardTab() {
-  const sessionId = useWorkItemSessionId()
-  if (!sessionId) {
+  const projectId = useWorkItemProjectId()
+  if (!projectId) {
     return (
       <StateNotice
         icon={MessageSquareOff}
-        title="Open the board from a chat"
-        body="Each chat has its own board, kept by you and the agent in that chat."
+        title="Open the board from a project"
+        body="Each project has its own board, kept by you and the agent in that project."
       />
     )
   }
-  return <KanbanBoard key={sessionId} sessionId={sessionId} />
+  return <KanbanBoard key={projectId} projectId={projectId} />
 }
 
 /** The composition root: data, filters, drag and selection state, assembled into one view. */
-function KanbanBoard({ sessionId }: { sessionId: string }) {
-  const board = useBoardTasks(sessionId)
+function KanbanBoard({ projectId }: { projectId: string }) {
+  const board = useBoardTasks(projectId)
   const { tasks } = board
   const [view, setView] = useState<BoardView>('board')
   const [statsNow, setStatsNow] = useState(0)
-  const filters = useKanbanFilters(sessionId, tasks)
-  const writes = useBoardWrites(sessionId, board)
+  const filters = useKanbanFilters(projectId, tasks)
+  const writes = useBoardWrites(projectId, board)
   // Live mirror of the multi-selection so a drag can read it at grab time (the selection hook is
   // built below, after the drag hook needs a ref).
   const selectedIdsRef = useRef<Set<string>>(new Set())
-  const drag = useKanbanDrag(sessionId, tasks, filters.visible, writes.applyMoves, selectedIdsRef)
+  const drag = useKanbanDrag(tasks, filters.visible, writes.applyMoves, selectedIdsRef)
   const [collapsedColumns, toggleColumn] = useCollapsedColumns()
   const [density] = useBoardDensity()
   const [fullCreateOpen, setFullCreateOpen] = useState(false)
-  const quickCreate = useBoardCreate(sessionId)
+  const quickCreate = useBoardCreate(projectId)
 
   // Edge fades hinting the columns scroll horizontally — each only when there is more board that way.
   const { scrollRef, canScrollLeft, canScrollRight, syncScrollHint } = useScrollHints(
@@ -102,9 +102,9 @@ function KanbanBoard({ sessionId }: { sessionId: string }) {
       // A plain open replaces any multi-selection, list-style.
       clearSelection()
       const task = tasks.find((candidate) => candidate.id === taskId)
-      openTask(sessionId, task ?? { id: taskId })
+      openTask(projectId, task ?? { id: taskId })
     },
-    [clearSelection, tasks, sessionId],
+    [clearSelection, tasks, projectId],
   )
 
   const handleColumnDragLeave = useCallback(
@@ -155,7 +155,7 @@ function KanbanBoard({ sessionId }: { sessionId: string }) {
 
       {fullCreateOpen && (
         <CreateTaskDialog
-          sessionId={sessionId}
+          projectId={projectId}
           open={fullCreateOpen}
           onClose={() => setFullCreateOpen(false)}
           tasks={tasks}

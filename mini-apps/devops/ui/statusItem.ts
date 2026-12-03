@@ -23,7 +23,7 @@ const forwards = createSharedResource<PortForward[]>(() => kubernetesApi.listPor
  *
  * NOT the container count, which is the obvious choice and the wrong one. Docker inventory lives
  * behind `useDocker`'s four-second poll; reading it here would either start that poll for every
- * session forever, or read its module cache and put a number in permanent chrome that stops being
+ * project forever, or read its module cache and put a number in permanent chrome that stops being
  * true the moment the workspace closes. A count that is sometimes right is worse than no count.
  *
  * A forward is different in every way that matters. It binds a local port, it tunnels into a live
@@ -35,20 +35,20 @@ const forwards = createSharedResource<PortForward[]>(() => kubernetesApi.listPor
  * No tunnels, no control: the normal state of this mini app is silence.
  *
  * The tunnels are the machine's, so they show in every bar. Opening the workspace is not: it is a
- * session kind, so it opens in the chat this bar belongs to (`sessionId`), and a bar outside any
- * chat offers only the stops.
+ * project kind, so it opens in the project this bar belongs to (`projectId`), and a bar outside any
+ * project offers only the stops.
  */
-export function useDevOpsForwardsStatusItem(sessionId: string | null): StatusItemState | null {
+export function useDevOpsForwardsStatusItem(projectId: string | null): StatusItemState | null {
   const list = forwards.use(GLOBAL_RESOURCE_KEY)
   if (!list || list.length === 0) return null
 
-  const openForwards = sessionId
+  const openForwards = projectId
     ? () =>
         miniAppWorkspace.openWorkItem({
           workKind: WORK_KIND,
           id: WORK_KIND,
           title: 'DevOps',
-          scope: sessionId,
+          scope: projectId,
           payload: { area: 'kubernetes', kubernetesResource: 'portForwards' },
         })
     : undefined
@@ -69,7 +69,7 @@ export function useDevOpsForwardsStatusItem(sessionId: string | null): StatusIte
     Icon: Gauge,
     badge: { count: list.length },
     tone: 'info',
-    // Absent without a chat: the left click then opens the menu of stops.
+    // Absent without a project: the left click then opens the menu of stops.
     ...(openForwards ? { onClick: openForwards } : {}),
     menu: [
       ...(openForwards

@@ -12,7 +12,6 @@ import {
   readerNearestFocusBlock,
   moveReaderNavigation,
   pushReaderNavigation,
-  readerPassageAtFraction,
   readerProgressPercent,
   readerWorkspaceSelectionKey,
   readerSpeedStartIndex,
@@ -24,9 +23,9 @@ import {
 } from './model'
 
 describe('reader presentation model', () => {
-  test('restores only valid session-scoped workspace book selections', () => {
-    expect(readerWorkspaceSelectionKey('session/one')).toBe(
-      'reader:workspace-selection:v1:session%2Fone',
+  test('restores only valid project-scoped workspace book selections', () => {
+    expect(readerWorkspaceSelectionKey('project/one')).toBe(
+      'reader:workspace-selection:v1:project%2Fone',
     )
     expect(readerWorkspaceSelectionKey('')).toBe('reader:workspace-selection:v1:%40global')
     expect(normalizeReaderWorkspaceSource({ path: '/books/guide.epub' })).toEqual({
@@ -227,17 +226,6 @@ describe('reader presentation model', () => {
     expect(tokens[2]?.pauseFactor).toBe(2.2)
     expect(tokens[1]?.focusIndex).toBe(3)
     expect(readerSpeedStartIndex(tokens.length, 0.5)).toBe(3)
-  })
-
-  test('extracts bounded context around the visible reading fraction', () => {
-    const source = Array.from({ length: 200 }, (_, index) => `word-${index}`).join(' ')
-    const start = readerPassageAtFraction(source, 0, 90)
-    const middle = readerPassageAtFraction(source, 0.5, 90)
-    const end = readerPassageAtFraction(source, 1, 90)
-    expect(start).toStartWith('word-0 ')
-    expect(middle).toMatch(/word-10\d/u)
-    expect(end).toEndWith('word-199')
-    expect(Math.max(start.length, middle.length, end.length)).toBeLessThanOrEqual(90)
   })
 
   test('sorts the library without mutating the source shelf', () => {

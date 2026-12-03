@@ -1,9 +1,9 @@
 /**
- * The shared source-control store: one cached slice per chat session, the
+ * The shared source-control store: one cached slice per project, the
  * polled read that fills it, and every write — each applied from its own answer.
  *
  * Composed from `git-store/`, one question per module: what a slice IS
- * (`sessionState`), when a poll changed nothing (`snapshotIdentity`), how the
+ * (`projectState`), when a poll changed nothing (`snapshotIdentity`), how the
  * read and the repo focus work (`workspaceReads`), which writes exist and which
  * of them move refs (`mutations`), and how a write's answer lands
  * (`applyMutation`). Consumers subscribe through the narrow hooks at the bottom
@@ -20,14 +20,14 @@ import {
   type MutationSpec,
   type SourceControlApi,
 } from './git-store/mutations'
-import { EMPTY_SESSION, type SessionGitState } from './git-store/sessionState'
+import { EMPTY_PROJECT, type ProjectGitState } from './git-store/projectState'
 import { createWorkspaceReads, type WorkspaceReads } from './git-store/workspaceReads'
 
-export type { SessionGitState } from './git-store/sessionState'
+export type { ProjectGitState } from './git-store/projectState'
 export { sourceControlFileStamp } from './git-store/fileStamp'
 
 export interface SourceControlStore extends WorkspaceReads, MutationMethods {
-  bySession: Record<string, SessionGitState>
+  byProject: Record<string, ProjectGitState>
   /**
    * Monotonic counter bumped by every write that moves HEAD or a ref the graph
    * decorates (`MUTATIONS[*].bumpsLog`). The commit-log graph fetches its OWN
@@ -40,23 +40,23 @@ export interface SourceControlStore extends WorkspaceReads, MutationMethods {
 /** Injectable factory keeps refresh/race semantics testable without a live API. */
 export function createSourceControlStore(api: SourceControlApi = defaultSourceControlApi) {
   return create<SourceControlStore>((set, get) => {
-    /** The repo header/commit/log ops target for a session (the focused repo). */
-    const activeOf = (sessionId: string): string | undefined =>
-      get().bySession[sessionId]?.activeRepo ?? undefined
+    /** The repo header/commit/log ops target for a project (the focused repo). */
+    const activeOf = (projectId: string): string | undefined =>
+      get().byProject[projectId]?.activeRepo ?? undefined
 
     const writes = Object.fromEntries(
       Object.entries(MUTATIONS).map(([name, spec]) => {
         const { run, bumpsLog } = spec as MutationSpec<unknown[]>
-        const method = async (sessionId: string, ...args: unknown[]) => {
-          const result = await run(api, { sessionId, repo: activeOf(sessionId) }, ...args)
-          applyMutation(set, sessionId, result, bumpsLog)
+        const method = async (projectId: string, ...args: unknown[]) => {
+          const result = await run(api, { projectId, repo: activeOf(projectId) }, ...args)
+          applyMutation(set, projectId, result, bumpsLog)
         }
         return [name, method]
       }),
     ) as MutationMethods
 
     return {
-      bySession: {},
+      byProject: {},
       logVersion: 0,
       ...createWorkspaceReads(api, set, get),
       ...writes,
@@ -67,30 +67,30 @@ export function createSourceControlStore(api: SourceControlApi = defaultSourceCo
 export const useSourceControlStore = createSourceControlStore()
 
 /**
- * Full cached slice for a session. Re-renders on ANY field change (a stash
+ * Full cached slice for a project. Re-renders on ANY field change (a stash
  * write, a loading flip), so only a view that renders most of the slice should
- * use it — everything else subscribes through {@link useSessionGitField}.
+ * use it — everything else subscribes through {@link useProjectGitField}.
  */
-export function useSessionGit(sessionId: string | null): SessionGitState {
+export function useProjectGit(projectId: string | null): ProjectGitState {
   return useSourceControlStore((s) =>
-    sessionId ? (s.bySession[sessionId] ?? EMPTY_SESSION) : EMPTY_SESSION,
+    projectId ? (s.byProject[projectId] ?? EMPTY_PROJECT) : EMPTY_PROJECT,
   )
 }
 
-/** One field of a session's slice; re-renders only when THAT field's reference changes. */
-export function useSessionGitField<K extends keyof SessionGitState>(
-  sessionId: string | null | undefined,
+/** One field of a project's slice; re-renders only when THAT field's reference changes. */
+export function useProjectGitField<K extends keyof ProjectGitState>(
+  projectId: string | null | undefined,
   key: K,
-): SessionGitState[K] {
+): ProjectGitState[K] {
   return useSourceControlStore(
-    (s) => (sessionId ? (s.bySession[sessionId] ?? EMPTY_SESSION) : EMPTY_SESSION)[key],
+    (s) => (projectId ? (s.byProject[projectId] ?? EMPTY_PROJECT) : EMPTY_PROJECT)[key],
   )
 }
 
 /** The focused repo's HEAD stamp (see `headStamp`) — a primitive, so it re-renders only on change. */
-export function useHeadStamp(sessionId: string | null | undefined): string {
+export function useHeadStamp(projectId: string | null | undefined): string {
   return useSourceControlStore((s) =>
-    headStamp(sessionId ? (s.bySession[sessionId]?.status ?? null) : null, s.logVersion),
+    headStamp(projectId ? (s.byProject[projectId]?.status ?? null) : null, s.logVersion),
   )
 }
 
@@ -101,8 +101,8 @@ export function useHeadStamp(sessionId: string | null | undefined): string {
  * through the whole slice, every open editor re-rendered on every poll that
  * changed any file's status; roots change only when discovery does.
  */
-export function useSessionRepoRoots(sessionId: string | null | undefined): string[] {
+export function useProjectRepoRoots(projectId: string | null | undefined): string[] {
   return useSourceControlStore(
-    useShallow((s) => (sessionId ? (s.bySession[sessionId]?.repos ?? []) : []).map((r) => r.root)),
+    useShallow((s) => (projectId ? (s.byProject[projectId]?.repos ?? []) : []).map((r) => r.root)),
   )
 }

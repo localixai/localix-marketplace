@@ -7,7 +7,7 @@ import { ProjectIndex } from './project-index'
  * Every project's index, shared by the routes and every run's tools.
  *
  * Module-level on purpose: the host calls `register(ctx)` for the backend and again for each run,
- * and an index per call would parse the same tree once per chat. A handful of projects stay warm;
+ * and an index per call would parse the same tree once per call. A handful of projects stay warm;
  * the least recently used one past that closes its cache and gives its memory back.
  */
 const MAX_WARM_PROJECTS = 4

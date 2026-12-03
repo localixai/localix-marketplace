@@ -47,21 +47,21 @@ export const tableApi = {
   },
   /** Ingest a spreadsheet file (csv/xlsx) into a persisted table; returns its meta.
    *  Throws (via unwrap) on a non-tabular file or an unconfigured server. */
-  async ingest(sessionId: string, path: string, format?: string): Promise<TableMeta> {
+  async ingest(projectId: string, path: string, format?: string): Promise<TableMeta> {
     return unwrap<TableMeta>(
       await postJson(
         '/rpc/table/ingest',
-        format ? { sessionId, path, format } : { sessionId, path },
+        format ? { projectId, path, format } : { projectId, path },
       ),
     )
   },
   /** Ingest a STORED file (dropped/uploaded, no host path) into a table by its media
    *  content id; `name` gives the table its title. Same pipeline as `ingest`. */
-  async ingestMedia(sessionId: string, mediaId: string, name?: string): Promise<TableMeta> {
+  async ingestMedia(projectId: string, mediaId: string, name?: string): Promise<TableMeta> {
     return unwrap<TableMeta>(
       await postJson(
         '/rpc/table/ingest',
-        name ? { sessionId, mediaId, name } : { sessionId, mediaId },
+        name ? { projectId, mediaId, name } : { projectId, mediaId },
       ),
     )
   },

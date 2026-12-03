@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { registerDom } from '@localixai/kit/testing'
 import { bindMiniAppUiTransport } from '@localixai/mini-app-sdk/ui/transport'
-import type { PublishedMessageContext } from '@localixai/mini-app-sdk/ui'
 import { createTemplateDocument } from '../shared/templates'
 import type { Resume } from '../shared/schema'
 import { HistoryPanel } from './HistoryPanel'
@@ -19,7 +18,7 @@ afterAll(async () => {
   else environment.IS_REACT_ACT_ENVIRONMENT = prior
 })
 
-test('selects a historical snapshot, confirms restoration, stays visible after a new head, and clears context on close', async () => {
+test('selects a historical snapshot, confirms restoration, and stays visible after a new head', async () => {
   const { act } = await import('react')
   const { createRoot } = await import('react-dom/client')
   const documentValue = createTemplateDocument('awal', 'CV')
@@ -59,23 +58,18 @@ test('selects a historical snapshot, confirms restoration, stays visible after a
       return Response.json(records.find((record) => pathname.endsWith(record.revision)))
     },
   })
-  const publications: Array<PublishedMessageContext | null> = []
-  const publish = (context: PublishedMessageContext | null) => {
-    publications.push(context)
-  }
   const restored: string[] = []
   const host = document.createElement('div')
   document.body.append(host)
   const root = createRoot(host)
   const render = () => (
     <HistoryPanel
-      sessionId="session"
+      projectId="project"
       resume={resume}
       dirty={false}
       pending={false}
       onRestore={(target) => restored.push(target)}
       onClose={() => {}}
-      publishMessageContext={publish}
     />
   )
   const button = (label: string) =>
@@ -97,7 +91,6 @@ test('selects a historical snapshot, confirms restoration, stays visible after a
     await act(async () => oldChoice!.click())
     expect(host.textContent).toContain('Earlier candidate')
     expect(host.textContent).not.toContain('Current candidate')
-    expect(JSON.stringify(publications.at(-1))).toContain(oldRevision)
     await act(async () => button('Restore this version…').click())
     expect(restored).toEqual([])
     await act(async () => button('Restore version').click())
@@ -112,5 +105,4 @@ test('selects a historical snapshot, confirms restoration, stays visible after a
     unbind()
     host.remove()
   }
-  expect(publications.at(-1)).toBeNull()
 })

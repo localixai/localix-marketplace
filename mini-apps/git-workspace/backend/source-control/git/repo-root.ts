@@ -1,7 +1,7 @@
 /**
- * Every git op runs at the repository's top level, never at the session cwd.
+ * Every git op runs at the repository's top level, never at the project cwd.
  *
- * The defect this stops: when the session cwd is a SUBFOLDER of the repo, the paths git
+ * The defect this stops: when the project cwd is a SUBFOLDER of the repo, the paths git
  * reports (status, `show --name-only`, a commit's file list) are root-relative, but a
  * `-- <path>` pathspec is read relative to the cwd. `git diff HEAD -- sub/f.txt` issued from
  * `sub/` matches nothing, so the file diff came back empty, stage/unstage/discard missed the

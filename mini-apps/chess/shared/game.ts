@@ -1,5 +1,4 @@
 import { agentWaitSchema, type AgentWait } from '@localixai/mini-app-sdk/agent-wait'
-import { OPPONENTS, opponentSchema, type Opponent } from '@localixai/mini-app-sdk/opponent'
 import { z } from 'zod'
 
 import { SIDES, findPlay, other, positionOf, type Ending, type Side } from './position'
@@ -8,8 +7,8 @@ import { SIDES, findPlay, other, positionOf, type Ending, type Side } from './po
  * The game both halves agree on: the contract the routes answer with, and the one function that
  * decides a move — pure, so the backend, the tools and the view cannot disagree about who won.
  *
- * The person plays one colour and the agent in the chat the board belongs to plays the other. One
- * board per chat: the chat is the TABLE, a game is one round at it, and the table keeps the running
+ * The person plays one colour and the agent working in the project the board belongs to plays the
+ * other. One board per project: the project is the TABLE, a game is one round at it, and the table keeps the running
  * score. White moves first; the person's colour alternates from game to game, so the agent opens
  * every other one. Status is from the person's side. The rules themselves live behind
  * `position.ts`; this module only decides what a move does to the game.
@@ -19,13 +18,6 @@ export { SIDES, type Side } from './position'
 
 export const PLAYERS = ['you', 'agent'] as const
 export type Player = (typeof PLAYERS)[number]
-
-/**
- * Who plays the person's opposite colour at this table (`@localixai/mini-app-sdk/opponent`): the
- * agent in the chat, or the host's decision model. The side is the same either way — a move by
- * that colour is the `agent` player's — only who fills it differs.
- */
-export { OPPONENTS, type Opponent }
 
 /**
  * While the agent owes a move: when it was asked, and whether it can answer. Everything that counts
@@ -68,8 +60,6 @@ export const gameSchema = z.object({
     .nullable(),
   waiting: agentWaitSchema.nullable(),
   record: recordSchema,
-  /** Who plays the other colour; carried from one game to the next; null until the table settles it. */
-  opponent: opponentSchema,
   startedAt: z.string(),
 })
 export type Game = z.infer<typeof gameSchema>
@@ -79,7 +69,6 @@ export function newGame(input: {
   you: Side
   now: string
   record?: GameRecord
-  opponent?: Opponent | null
 }): Game {
   return {
     id: input.id,
@@ -89,7 +78,6 @@ export function newGame(input: {
     ending: null,
     waiting: null,
     record: input.record ?? EMPTY_RECORD,
-    opponent: input.opponent ?? null,
     startedAt: input.now,
   }
 }

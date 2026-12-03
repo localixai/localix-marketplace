@@ -26,12 +26,12 @@ import { restApi } from '../restApi'
 import { focusOnMount } from './focusOnMount'
 
 export function ImportDialog({
-  sessionId,
+  projectId,
   open,
   onOpenChange,
   onImported,
 }: {
-  sessionId: string
+  projectId: string
   open: boolean
   onOpenChange: (open: boolean) => void
   /** Saved: refresh what the import touched and select its first request. */
@@ -64,7 +64,7 @@ export function ImportDialog({
     setImporting(true)
     setImportError(null)
     void restApi
-      .importSource(sessionId, {
+      .importSource(projectId, {
         source,
         save,
         ...(importBaseUrl.trim() ? { baseUrl: importBaseUrl.trim() } : {}),

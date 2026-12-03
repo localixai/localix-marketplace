@@ -124,10 +124,10 @@ export const checkAnswerRequestSchema = z.object({
   answer: z.string().max(5000),
 })
 export const checkAnswerResultSchema = z.object({
-  verdict: z.enum(['correct', 'partly', 'wrong', 'unsure']),
+  verdict: z.enum(['correct', 'wrong', 'unsure']),
   /** The suggested rating the person confirms; null when they grade themselves. */
   rating: ratingSchema.nullable(),
-  by: z.enum(['exact', 'model', 'none']),
+  by: z.enum(['exact', 'none']),
   expected: z.string(),
 })
 export type CheckAnswerResult = z.infer<typeof checkAnswerResultSchema>
@@ -254,7 +254,7 @@ export const placementSchema = z.object({
   /** The suggested deck, or null to leave it in the Inbox. */
   deck: deckRefSchema.nullable(),
   tags: z.array(z.string()),
-  by: z.enum(['meaning', 'model', 'none']),
+  by: z.enum(['meaning', 'none']),
 })
 export type Placement = z.infer<typeof placementSchema>
 export const placementRequestSchema = z.object({

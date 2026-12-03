@@ -1,6 +1,6 @@
 import type { MiniAppContext } from '@localixai/mini-app-sdk/backend'
 import { graphCameraSchema } from '../shared/camera'
-import { graphUri } from '../shared/resource'
+import { GRAPH_URI } from '../shared/resource'
 import { nodeLine } from '../shared/format'
 import {
   awaitGraphReportSince,
@@ -18,20 +18,17 @@ export function createGraphViewTool(ctx: MiniAppContext) {
   return ctx.defineTool({
     name: 'code_graph_view',
     label: 'Read or move the Code Graph camera',
-    activeVerb: 'Checking the code map view',
     description:
-      'Read what this chat’s visible Code Graph tab actually shows, or move its camera. kind: inspect reads the current scope, call trail, selection, zoom and visible node ids; focus fits nodes already on this level; fit frames all; zoom sets 0.1–2.5 (1 is 100%); pan slides by screen fractions (x:0.5 is half a screen right); area frames a board rectangle. To navigate to another level or open source cards first use code_graph_show. This controls the view; graph nodes and edges are derived from source files, not editable board elements.',
+      'Read what this project’s visible Code Graph tab actually shows, or move its camera. kind: inspect reads the current scope, call trail, selection, zoom and visible node ids; focus fits nodes already on this level; fit frames all; zoom sets 0.1–2.5 (1 is 100%); pan slides by screen fractions (x:0.5 is half a screen right); area frames a board rectangle. To navigate to another level or open source cards first use code_graph_show. This controls the view; graph nodes and edges are derived from source files, not editable board elements.',
     inputSchema: graphCameraSchema,
-    executionMode: 'sequential',
     mutates: false,
     // Reading or moving the camera changes what the person sees, never anything durable.
     classify: () => ({ effect: 'view' }),
     behaviorHints: { readOnlyHint: true },
-    permissionPaths: () => [],
     async execute(_id, input, _signal, _update, context) {
-      const sessionId = context?.session?.id
-      if (!sessionId)
-        return { content: 'This run has no chat for a Code Graph view.', isError: true }
+      const projectId = context?.project?.id
+      if (!projectId)
+        return { content: 'This call has no project for a Code Graph view.', isError: true }
       const index = projectIndex(ctx.dataDir, ctx.cwd)
       const published = await index.ready(20_000)
       if (!published) return { content: 'The code map is not ready yet.', isError: true }
@@ -47,39 +44,39 @@ export function createGraphViewTool(ctx: MiniAppContext) {
         }
         move = { kind: 'focus', nodes: found.map((match) => match!.node.id) }
       }
-      let report = readGraphView(index.root, sessionId)
-      const pending = readAgentView(index.root, sessionId)
+      let report = readGraphView(index.root, projectId)
+      const pending = readAgentView(index.root, projectId)
       if (
         input.kind === 'inspect' &&
         pending &&
         Date.now() - (pending.requestedAt ?? 0) < 15_000 &&
         report?.revision !== pending.revision
       ) {
-        report = (await awaitGraphView(index.root, sessionId, pending.revision)) ?? undefined
+        report = (await awaitGraphView(index.root, projectId, pending.revision)) ?? undefined
       } else if (input.kind === 'inspect') {
         // The tab reports when asked, not every second: ask it now and read its answer. With no
         // tab on the stream, the stored report from its slow backstop is what there is.
         const asked = Date.now()
-        if (requestGraphReport(index.root, sessionId)) {
-          report = (await awaitGraphReportSince(index.root, sessionId, asked)) ?? report
+        if (requestGraphReport(index.root, projectId)) {
+          report = (await awaitGraphReportSince(index.root, projectId, asked)) ?? report
         }
       }
       if (input.kind !== 'inspect') {
-        const request = showInView(index.root, sessionId, {
+        const request = showInView(index.root, projectId, {
           highlight: [],
           camera: move,
           requestedAt: Date.now(),
         })
-        report = (await awaitGraphView(index.root, sessionId, request.revision)) ?? undefined
+        report = (await awaitGraphView(index.root, projectId, request.revision)) ?? undefined
       }
       const details = {
-        reveal: ctx.ui.offer({ uri: graphUri(sessionId), label: 'Open Code Graph' }),
+        reveal: ctx.ui.offer({ uri: GRAPH_URI, label: 'Open Code Graph' }),
       }
       if (!report)
         return {
           content:
             input.kind === 'inspect'
-              ? 'No fresh report from this chat’s visible Code Graph tab. Give the user the App view link to open it, then inspect it.'
+              ? 'No fresh report from this project’s visible Code Graph tab. Give the user the App view link to open it, then inspect it.'
               : 'The camera request was queued, but the visible tab has not confirmed it. The requested move is not yet verified.',
           details,
         }

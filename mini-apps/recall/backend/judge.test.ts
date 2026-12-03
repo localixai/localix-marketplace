@@ -1,25 +1,10 @@
 import { describe, expect, test } from 'bun:test'
 import { fakeSemantic, requestRoute } from '@localixai/mini-app-sdk/backend/testing'
-import type { DecisionHost } from '@localixai/mini-app-sdk/backend'
 import { registerRecall } from './index'
 import { meaningHits } from './judge'
 import { addReady, callTool, recallApp, route } from './test-support'
 
-/** Similar cards, placement and typed answers: by meaning or the decision model, else a fallback. */
-
-/** A decision model that always picks `choice` with this confidence. */
-function decisions(choice: (options: string[]) => string, probability = 0.9): DecisionHost & { asked: number } {
-  const host = {
-    asked: 0,
-    available: async () => ({ model: 'test' }),
-    decide: async (_user: string, ask: { questions: Record<string, { criteria?: Record<string, string> }> }) => {
-      host.asked += 1
-      const pick = choice(Object.keys(ask.questions.answer?.criteria ?? {}))
-      return { status: 'answered', model: 'test', ms: 1, answers: { answer: { type: 'choice', choice: pick, probabilities: { [pick]: probability } } } }
-    },
-  }
-  return host as unknown as DecisionHost & { asked: number }
-}
+/** Similar cards, placement and typed answers: by meaning or exact text, else the person decides. */
 
 describe('judgments', () => {
   // The fake index matches a document that holds every word of the query.
@@ -90,23 +75,16 @@ describe('judgments', () => {
     ])
   })
 
-  test('without a clear neighbour the decision model picks, and without a chat it stays in the Inbox', async () => {
-    const model = decisions((options) => options.find((key) => key !== 'inbox')!)
-    await using ctx = await recallApp({ host: { decisions: model } })
+  test('without a clear neighbour a note stays in the Inbox', async () => {
+    await using ctx = await recallApp()
     await route(ctx.app, 'deckCreate', { body: { name: 'Geography', description: 'Places' } })
-    const inbox = await route(ctx.app, 'noteCreate', { body: { front: 'Longest river?', back: 'Nile' } })
-
-    const noChat = await route(ctx.app, 'placement', { body: {} })
-    expect(noChat.suggestions[0]).toMatchObject({ deck: null, by: 'none' })
-    expect(model.asked).toBe(0)
-
-    const inChat = await requestRoute(ctx.app, 'POST', '/inbox/suggest', { ids: [inbox.note.id] }, { sessionId: 'chat-1' })
-    expect((inChat.json as any).suggestions[0]).toMatchObject({ deck: { name: 'Geography' }, by: 'model' })
+    await route(ctx.app, 'noteCreate', { body: { front: 'Longest river?', back: 'Nile' } })
+    const { suggestions } = await route(ctx.app, 'placement', { body: {} })
+    expect(suggestions[0]).toMatchObject({ deck: null, by: 'none' })
   })
 
-  test('typed answers: exact match is Good; otherwise the model when on, else the person grades', async () => {
-    const model = decisions(() => 'partly')
-    await using ctx = await recallApp({ host: { decisions: model } })
+  test('typed answers: an exact match is Good, an empty one Again, anything else the person grades', async () => {
+    await using ctx = await recallApp()
     await addReady(ctx.app, [{ kind: 'typed', front: 'Spell: necessary', back: 'Necessary' }])
     const cardId = (await route(ctx.app, 'studyNext')).card.card.id
     expect(await route(ctx.app, 'studyCheck', { body: { cardId, answer: ' necessary! ' } })).toEqual({
@@ -115,22 +93,10 @@ describe('judgments', () => {
       by: 'exact',
       expected: 'Necessary',
     })
-    const off = await requestRoute(ctx.app, 'POST', '/study/check', { cardId, answer: 'neccesary' }, { sessionId: 'chat-1' })
-    expect(off.json).toMatchObject({ verdict: 'unsure', rating: null, by: 'none' })
-
-    await route(ctx.app, 'settingsUpdate', { body: { typedAnswerCheck: true } })
-    const on = await requestRoute(ctx.app, 'POST', '/study/check', { cardId, answer: 'neccesary' }, { sessionId: 'chat-1' })
-    expect(on.json).toMatchObject({ verdict: 'partly', rating: 2, by: 'model' })
-  })
-
-  test('an unsure model leaves the grade to the person', async () => {
-    const model = decisions(() => 'correct', 0.4)
-    await using ctx = await recallApp({ host: { decisions: model } })
-    await route(ctx.app, 'settingsUpdate', { body: { typedAnswerCheck: true } })
-    await addReady(ctx.app, [{ kind: 'typed', front: 'Q', back: 'Answer' }])
-    const cardId = (await route(ctx.app, 'studyNext')).card.card.id
-    const unsure = await requestRoute(ctx.app, 'POST', '/study/check', { cardId, answer: 'something' }, { sessionId: 'chat-1' })
-    expect(unsure.json).toMatchObject({ verdict: 'unsure', rating: null })
+    const close = await requestRoute(ctx.app, 'POST', '/study/check', { cardId, answer: 'neccesary' })
+    expect(close.json).toMatchObject({ verdict: 'unsure', rating: null, by: 'none' })
+    const empty = await requestRoute(ctx.app, 'POST', '/study/check', { cardId, answer: '  ' })
+    expect(empty.json).toMatchObject({ verdict: 'wrong', rating: 1, by: 'exact' })
   })
 })
 

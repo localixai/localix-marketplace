@@ -11,7 +11,6 @@ import { errorMessage } from "../lib/errors";
 import { MANIFEST_FILE } from "../lib/manifest-file";
 import { runBun } from "../lib/run-bun";
 import { findTemplateResidue, listFiles, loadTemplateScaffold } from "../scaffold/template-layout";
-import { checkMiniAppBindings } from "./bindings";
 import { checkMiniAppStoreMedia } from "./media";
 import { checkMiniAppRoutes } from "./routes";
 import { checkMiniAppSecrets } from "./secrets";
@@ -20,8 +19,7 @@ import { typecheckMiniApp, writeMiniAppTsconfig } from "./typecheck";
 
 /**
  * Judge one mini app the way Localix will run it: template leftovers, the house style, the routes,
- * the store media, the message bindings, the manifest, the backend build, the UI build, types and
- * the app's own tests. One call, so the agent and the person get the same gates in the same order
+ * the store media, the manifest, the backend build, the UI build, types and the app's own tests. One call, so the agent and the person get the same gates in the same order
  * and one to-do list rather than a guess at which scripts exist.
  *
  * The builds write to a candidate folder that becomes the package only when the caller asks for it
@@ -144,7 +142,6 @@ export async function checkMiniApp(input: {
     step("style", () => checkMiniAppStyle(miniAppDir, kit)),
     step("routes", () => checkMiniAppRoutes(miniAppDir, kit)),
     step(STORE_MEDIA_STEP, () => checkMiniAppStoreMedia(kit, miniAppDir, manifest)),
-    step("message context", () => checkMiniAppBindings(miniAppDir)),
     step("private keys", () => checkMiniAppSecrets(miniAppDir)),
     step("backend build", async () => {
       const entry = backendSource(miniAppDir, manifest);

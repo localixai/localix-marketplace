@@ -183,7 +183,7 @@ function ghPrerequisite(status: ForgeStatus | null): Prerequisite | null {
  * appears only when git's own remotes point at GitHub, with ONE quiet row offering to install the
  * CLI (it used to vanish, so a GitHub repo simply had no PR section and no reason given). If gh is
  * present but not signed in it shows ONE quiet row whose Sign in pastes `gh auth login` into the
- * chat's terminal; when signed in on a GitHub repo it lists open PRs (the current branch's PR pinned
+ * project's terminal; when signed in on a GitHub repo it lists open PRs (the current branch's PR pinned
  * first + tinted), each row opening the PR in the browser, with header actions to create a PR
  * (`gh pr create --web`) and refresh.
  */

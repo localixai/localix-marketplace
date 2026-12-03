@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowLeft, ArrowUpRight } from 'lucide-react'
 
-import type { PublishMessageContext } from '@localixai/mini-app-sdk/ui'
 import { useWorkItemVisible } from '@localixai/mini-app-sdk/ui/visibility'
 import {
   SegmentedControl,
@@ -45,15 +44,12 @@ export function TableDataWorkspace({
   onClose,
   onOpenConsole,
   onOpenConsoleWithSql,
-  publishMessageContext,
 }: {
   connection: DbConnectionInfo
   target: DatabaseObjectTarget
   schema: SchemaState
   requestedMode?: DbTableOpenMode
   requestNonce?: string
-  /** The tab's live-context slot: the visible page reaches the chat without a drag. */
-  publishMessageContext?: PublishMessageContext
   /** Present only when the table is nested in another surface; a table work-item tab
    * owns its own close affordance in the editor-grid tab strip. */
   onClose?: () => void
@@ -66,7 +62,6 @@ export function TableDataWorkspace({
     connection,
     target,
     visible: workItemVisible,
-    publishMessageContext,
   })
   const { refresh, result } = browse
   const { getTable, loadTable, reloadTable } = schema

@@ -1,14 +1,14 @@
 {
   "name": "git-workspace",
   "displayName": "Git",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A first-class Git workspace for changes, conflicts, history, branches, review context, and agent-assisted source-control workflows.",
   "author": {
     "name": "localix"
   },
   "license": "MIT",
   "homepage": "https://github.com/localixai/localix-studio",
-  "apiVersion": 1,
+  "apiVersion": 3,
   "category": "development",
   "tags": ["git", "source-control", "diffs", "branches", "review"],
   "icon": "./icon.svg",

@@ -1,5 +1,4 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test'
-import type { PublishedMessageContext } from '@localixai/mini-app-sdk/ui'
 import { bindMiniAppUiTransport } from '@localixai/mini-app-sdk/ui/transport'
 import { registerDom } from '@localixai/kit/testing'
 import { bindMiniAppUiTestDoubles } from '@localixai/mini-app-sdk/ui/testing'
@@ -56,18 +55,14 @@ async function render(items: Item[]) {
   const { createRoot } = await import('react-dom/client')
   const { App } = await import('./App')
   const server = backend(items)
-  const contexts: (PublishedMessageContext | null)[] = []
   const container = document.createElement('div')
   document.body.append(container)
   const root = createRoot(container)
-  await act(async () =>
-    root.render(<App active publishMessageContext={(context) => contexts.push(context)} />),
-  )
+  await act(async () => root.render(<App active />))
   return {
     act,
     container,
     server,
-    contexts,
     unmount: async () => {
       await act(async () => root.unmount())
       container.remove()
@@ -84,16 +79,12 @@ const item = (id: string, title: string, done = false): Item => ({
   createdAt: `2026-11-0${id === 'a' ? 1 : 2}T09:00:00.000Z`,
 })
 
-test('shows open items before done ones and tells the agent the same list', async () => {
+test('shows open items before done ones', async () => {
   const screen = await render([item('a', 'Buy milk', true), item('b', 'Call the dentist')])
   try {
     const rows = [...screen.container.querySelectorAll('li')].map((row) => row.textContent)
     expect(rows).toEqual(['Call the dentist', 'Buy milk'])
     expect(screen.container.textContent).toContain('2 items · 1 open')
-    const published = screen.contexts.findLast((context) => context !== null)
-    expect(published?.bindings[0]?.target.attributes?.content).toContain(
-      '- [ ] Call the dentist (id b)',
-    )
   } finally {
     await screen.unmount()
   }

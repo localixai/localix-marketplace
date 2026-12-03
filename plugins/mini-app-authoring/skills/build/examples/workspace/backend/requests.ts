@@ -2,9 +2,9 @@ import { defineCollection } from '@localixai/mini-app-sdk/backend'
 import { REQUESTS, requestInputSchema, savedRequestSchema } from '../shared/model'
 
 /**
- * The saved requests. `scope: 'chat'` keeps one list per chat, stored in the chat's own folder and
- * deleted with it: the routes then need `?sessionId=`, and a tool reaches its own chat's list with
- * `{ sessionId: context.session.id }`.
+ * The saved requests. `scope: 'project'` keeps one list per project, in the app's folder for that
+ * project: a route reads the project from the request (`c.env.projectId`), and a tool reaches its
+ * own project's list with `{ projectId: context.project.id }`.
  */
 export const requestsSpec = defineCollection({
   name: REQUESTS,
@@ -20,6 +20,6 @@ export const requestsSpec = defineCollection({
     body: input.body ?? '',
     createdAt: now.toISOString(),
   }),
-  scope: 'chat',
+  scope: 'project',
   limit: 500,
 })

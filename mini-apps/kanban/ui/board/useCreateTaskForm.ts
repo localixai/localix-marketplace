@@ -11,14 +11,14 @@ export type PriorityValue = -1 | 0 | 1
 
 /**
  * All form state and actions for the full task-creation dialog, so the dialog stays a thin view
- * over this hook. The card goes on the board of the chat the dialog was opened from.
+ * over this hook. The card goes on the board of the project the dialog was opened from.
  */
 export function useCreateTaskForm({
-  sessionId,
+  projectId,
   tasks,
   onClose,
 }: {
-  sessionId: string
+  projectId: string
   tasks: KanbanTask[]
   onClose: () => void
 }) {
@@ -26,7 +26,7 @@ export function useCreateTaskForm({
   const [description, setDescription] = useState('')
   const [kind, setKind] = useState<KanbanKind>('task')
   const [ready, setReady] = useState(false)
-  /** An agent id from the chat's directory; '' leaves the card unassigned. */
+  /** The owner's id (`user` or `agent`); '' leaves the card unassigned. */
   const [agent, setAgent] = useState('')
   const [priority, setPriority] = useState<PriorityValue>(0)
   const [parentTaskId, setParentTaskId] = useState('')
@@ -83,7 +83,7 @@ export function useCreateTaskForm({
     setError(null)
     const leaf = kind === 'task'
     try {
-      const created = await boardApi.create(sessionId, {
+      const created = await boardApi.create(projectId, {
         title: t,
         ...(description.trim() ? { description: description.trim() } : {}),
         kind,
@@ -94,7 +94,7 @@ export function useCreateTaskForm({
         ...(leaf && dependsOn.length ? { dependsOn } : {}),
         ...(attachedPaths.length ? { attachedPaths } : {}),
       })
-      acceptTask(sessionId, created)
+      acceptTask(projectId, created)
       onClose()
     } catch (e) {
       // Shown inline: the server's validation sentence IS the fix, so it stays.

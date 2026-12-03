@@ -1,16 +1,16 @@
 import { lazy } from 'react'
 import { ChessKnight } from 'lucide-react'
-import { sessionGameUi } from '@localixai/mini-app-sdk/ui/session-game'
+import { projectGameUi } from '@localixai/mini-app-sdk/ui/project-game'
 import { LoadingHint } from '@localixai/kit/empty-hint'
 
-import { GAME_KIND, sessionOfGameUri } from '../shared/resource'
+import { GAME_KIND, isGameUri } from '../shared/resource'
 
 const Workspace = lazy(() =>
   import('./Workspace').then((module) => ({ default: module.Workspace })),
 )
 
-/** One board per chat, its launcher and the anchor its tool opens (`sessionGameUi`). */
-export const registerUi = sessionGameUi({
+/** One board per project, its launcher and the anchor its tool opens (`projectGameUi`). */
+export const registerUi = projectGameUi({
   miniApp: 'chess',
   kind: GAME_KIND,
   title: 'Chess',
@@ -21,7 +21,7 @@ export const registerUi = sessionGameUi({
   loading: <LoadingHint>Opening Chess…</LoadingHint>,
   agentContext: {
     description:
-      'This chat’s chess board. The user plays one colour and you the other. When you owe a move, the board wakes this chat with the position and the legal moves.',
+      'This project’s chess board. The user plays one colour and you the other. When you owe a move, the board wakes the chat open in this project with the position and the legal moves.',
     tools: ['chess'],
     nextSteps: [
       'On your turn, play one of the legal moves with chess action "move" — the user sees the board.',
@@ -29,5 +29,5 @@ export const registerUi = sessionGameUi({
       'When the user asks to play or to start over, call chess action "new_game".',
     ],
   },
-  sessionOf: sessionOfGameUri,
+  isBoardUri: isGameUri,
 })

@@ -6,11 +6,11 @@ import { DatabaseSidebarView } from './ui/DatabaseSidebar'
  * Opening other connections, tables or consoles never replaces this tab.
  */
 export function DbConnectionTab({
-  sessionId,
+  projectId,
   connectionId,
 }: {
-  /** The chat this tab belongs to — where the consoles and tables it opens go. */
-  sessionId: string
+  /** The project this tab belongs to — where the consoles and tables it opens go. */
+  projectId: string
   connectionId: string
 }) {
   // No ground coat: the hosting pane already paints one, and under the host's macOS glass theme
@@ -18,7 +18,7 @@ export function DbConnectionTab({
   return (
     <div className="@container h-full min-h-0">
       <DatabaseSidebarView
-        sessionId={sessionId}
+        projectId={projectId}
         connectionModel={useDbConnections()}
         requestedConnectionId={connectionId}
         embedded

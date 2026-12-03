@@ -2,8 +2,8 @@ import { localixUri, parseLocalixUri } from '@localixai/mini-app-sdk/navigation'
 
 /**
  * The board's addresses: its route, its tab and its URI — values both sides import, so a writer
- * and a reader can never disagree on a spelling. There is one board per project; the URI names
- * the chat it is opened from because the chat is how the host knows which project that is.
+ * and a reader can never disagree on a spelling. There is one board per project; its URI opens
+ * the board of the project it is followed from.
  */
 export const ROUTE_PATH = '/rpc/project-space'
 
@@ -16,7 +16,7 @@ export const SPACE_TITLE = 'Project Space'
 export const SPACE_FRAME_TAG = 'p'
 export const SPACE_SUBSCRIBE = 'project-space:subscribe'
 export const SPACE_UNSUBSCRIBE = 'project-space:unsubscribe'
-/** The agent's camera moves for one chat's open board (`backend/camera-hub.ts`), on the same tag. */
+/** The agent's camera moves for one project's open board (`backend/camera-hub.ts`), on the same tag. */
 export const CAMERA_SUBSCRIBE = 'project-space:camera.subscribe'
 export const CAMERA_UNSUBSCRIBE = 'project-space:camera.unsubscribe'
 export const SPACE_TOOLS = {
@@ -25,17 +25,16 @@ export const SPACE_TOOLS = {
   view: 'space_view',
 } as const
 
-/** The resource provider the board answers to (`backend/resource-provider.ts`). */
+/** The namespace of the board's address, which the view's anchor opens (`ui/register.tsx`). */
 export const SPACE_PROVIDER = 'project-space'
 
-export const spaceUri = (sessionId: string) =>
-  localixUri('resource', [SPACE_PROVIDER, 'space', sessionId])
+/** The board's address: the board tab of the project it is followed from. */
+export const spaceUri = () => localixUri('resource', [SPACE_PROVIDER, 'space'])
 
-/** The chat a board URI names; `undefined` for any other URI, `null` for the bare board URI. */
-export function parseSpaceUri(uri: string): { sessionId: string | null } | undefined {
+/** Whether a URI is the board's address (one with a trailing project segment still is). */
+export function parseSpaceUri(uri: string): boolean {
   const parsed = parseLocalixUri(uri)
-  if (parsed?.primitive !== 'resource' || parsed.breadcrumbs[0] !== SPACE_PROVIDER) return undefined
-  const [, kind, sessionId, ...rest] = parsed.breadcrumbs
-  if (kind !== 'space' || rest.length > 0) return undefined
-  return { sessionId: sessionId ?? null }
+  if (parsed?.primitive !== 'resource' || parsed.breadcrumbs[0] !== SPACE_PROVIDER) return false
+  const [, kind, , ...rest] = parsed.breadcrumbs
+  return kind === 'space' && rest.length === 0
 }

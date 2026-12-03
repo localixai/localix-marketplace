@@ -3,7 +3,6 @@ import { Download, Upload } from 'lucide-react'
 import { IconButton } from '@localixai/kit/icon-button'
 import { LoadingHint } from '@localixai/kit/empty-hint'
 
-import { readerChapterUri } from '../shared/resource-uri'
 import { useReaderOpenFailure } from './ReaderOpenFailure'
 import { readerProgressPercent, type ReaderPreferences, type ReaderTextTarget } from './model'
 import { useReaderPageLayout } from './useReaderPageLayout'
@@ -22,9 +21,8 @@ import { useReaderPanelState } from './useReaderPanelState'
 import { useReaderDocumentLoading, useReaderDocumentState } from './useReaderDocumentLoading'
 import { useReaderAnnotationMarks } from './useReaderAnnotationMarks'
 import { useReaderParagraphFocus } from './useReaderParagraphFocus'
-import { useReaderMessageContext } from './useReaderMessageContext'
 import { useReaderKeyboard } from './useReaderKeyboard'
-import { useReaderNarrowPane, useReaderVisiblePassage } from './useReaderVisiblePassage'
+import { useReaderNarrowPane } from './useReaderNarrowPane'
 import { useReaderPosition } from './useReaderPosition'
 import { useReaderMovement } from './useReaderMovement'
 import { useReaderAnnotating } from './useReaderAnnotating'
@@ -40,9 +38,9 @@ import './reader.css'
  * reading surface in sibling components. What stays here is the wiring between them.
  */
 export function ReaderPane(props: ReaderPaneProps) {
-  const { sessionId, path, mediaId, name, initialChapter, initialHighlight, visible } = props
+  const { projectId, path, mediaId, name, initialChapter, initialHighlight, visible } = props
   const { onBack, onOpenBook, onClosePane, onActivate, onChapterChange, onUnreadable } = props
-  const { onParallelRead, publishMessageContext } = props
+  const { onParallelRead } = props
   const { compact = false, keyboardActive = true, parallelActive = false } = props
   const { source, sourceKey } = useReaderBookIdentity({ path, mediaId, name })
   const documentState = useReaderDocumentState(initialChapter)
@@ -88,13 +86,6 @@ export function ReaderPane(props: ReaderPaneProps) {
     requestedFractionRef: position.modeSwitchFractionRef,
     onPagePositionChange: position.setPagePosition,
   })
-  const { visiblePassage, setVisiblePassage } = useReaderVisiblePassage({
-    articleRef,
-    scrollRef,
-    chapter,
-    scrollFraction,
-    preferences,
-  })
   const narrowPane = useReaderNarrowPane(workspaceRef, chapter, document)
   const panel = useReaderPanelState({
     initialChapter,
@@ -122,7 +113,6 @@ export function ReaderPane(props: ReaderPaneProps) {
     initialChapter,
     onUnreadable,
     clearSelection,
-    setVisiblePassage,
     position,
     articleRef,
   })
@@ -141,20 +131,6 @@ export function ReaderPane(props: ReaderPaneProps) {
     sourceKey,
     active: { visible, keyboardActive },
     highlight: { target: highlightTarget, setTarget: setHighlightTarget },
-  })
-
-  const chapterResource = chapter ? readerChapterUri(source, chapter.index) : null
-  useReaderMessageContext({
-    visible,
-    chapter,
-    chapterResource,
-    document,
-    displayBookTitle,
-    contextPage: pagePosition.current,
-    viewMode,
-    publishMessageContext,
-    selection,
-    visiblePassage,
   })
 
   useReaderKeyboard({
@@ -180,7 +156,6 @@ export function ReaderPane(props: ReaderPaneProps) {
   const { annotations, notes, links } = useReaderAnnotating({
     refs: { article: articleRef, importInput: annotationImportRef },
     book: {
-      sessionId,
       source,
       sourceKey,
       document,
@@ -225,7 +200,7 @@ export function ReaderPane(props: ReaderPaneProps) {
   // Owned ABOVE the branches, so the row settles when the book finally opens instead of when the
   // branch that drew it stops rendering. `null` while the pane is healthy is what settles it.
   const openFailure = useReaderOpenFailure({
-    sessionId,
+    projectId,
     source,
     detail: errorDetail,
     message: readerOpenFailureMessage({
@@ -272,7 +247,6 @@ export function ReaderPane(props: ReaderPaneProps) {
         document={document}
         chapter={chapter}
         chapterIndex={chapterIndex}
-        chapterResource={chapterResource}
         displayBookTitle={displayBookTitle}
         libraryBooks={libraryBooks}
         sourceKey={sourceKey}
@@ -373,7 +347,6 @@ export function ReaderPane(props: ReaderPaneProps) {
                 savedQuotes,
                 bookmarks: bookmarkStore,
                 stats: statsTracker,
-                attachAnnotationContext: annotations.attachAnnotationContext,
               }}
             />
           </ReaderBookPanel>

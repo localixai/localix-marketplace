@@ -1,13 +1,13 @@
 {
   "name": "documents",
   "displayName": "Documents",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Read, create, inspect, and attach document, spreadsheet, presentation, PDF, and table content.",
   "author": {
     "name": "Localix"
   },
   "license": "MIT",
-  "apiVersion": 1,
+  "apiVersion": 3,
   "category": "content",
   "tags": ["pdf", "spreadsheets", "csv", "charts", "tables"],
   "icon": "./icon.svg",

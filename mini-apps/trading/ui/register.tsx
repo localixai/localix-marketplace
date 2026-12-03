@@ -19,17 +19,16 @@ import {
 import {
   localixUriNamespace,
   type MiniAppUiHost,
-  type PublishMessageContext,
   type WorkItemLike,
 } from '@localixai/mini-app-sdk/ui'
-import { useWorkItemSessionId } from '@localixai/mini-app-sdk/ui/work-item-session'
+import { useWorkItemProjectId } from '@localixai/mini-app-sdk/ui/work-item-project'
 import { EmptyHint, LoadingHint } from '@localixai/kit/empty-hint'
 import { parseTradeUri } from '../backend/uri'
 import { normalizeChartPayload, tradingChartTabId } from './model/openTab'
 import { useTradingStatusItem } from './statusItem'
 import { initAgentChartCommands } from './model/agentChartCommands'
 import { normalizeTradingArea, saveTradingArea } from './model/tradingArea'
-import { chartToMessageBinding, technicalsToMessageBinding } from './model/tabBindings'
+import { ChartFollower } from './chartFollower'
 
 /**
  * UI registration for the Trading subsystem. Contributes one root Trading Workspace
@@ -51,45 +50,35 @@ const TradingWorkspaceLazy = lazy(() =>
 )
 
 /**
- * The workspace and a chart are SESSION tabs: a chart asks its chat's agent (book, tape and carry
- * clicks, the analysis wizard), and the workspace opens charts. As global tabs they followed the
- * chat on screen, so a chart kept open for chat A put its question into chat B's composer. Each
- * body acts for the chat its tab belongs to (`useWorkItemSessionId`); with none it shows nothing.
- * The technicals page reads public market data only and stays an app-level tab.
+ * The workspace and a chart are PROJECT tabs: a chart's Analyze menu asks its project's agent,
+ * `manage_chart` drives the charts of the calling project, and the workspace opens charts. Each
+ * body acts for the project its tab belongs to (`useWorkItemProjectId`); with none it shows
+ * nothing. The technicals page reads public market data only and stays an app-level tab.
  */
 function TradingWorkspaceBody({ item, visible }: { item: WorkItemLike; visible: boolean }) {
-  const sessionId = useWorkItemSessionId()
+  const projectId = useWorkItemProjectId()
   const requestedArea =
     typeof item.payload?.area === 'string' ? normalizeTradingArea(item.payload.area) : undefined
-  if (!sessionId) return <EmptyHint>Open Trading from a chat.</EmptyHint>
+  if (!projectId) return <EmptyHint>Open Trading in a project.</EmptyHint>
   return (
     <Suspense fallback={<LoadingHint>Opening Trading Workspace…</LoadingHint>}>
-      <TradingWorkspaceLazy sessionId={sessionId} requestedArea={requestedArea} active={visible} />
+      <TradingWorkspaceLazy projectId={projectId} requestedArea={requestedArea} active={visible} />
     </Suspense>
   )
 }
 
 /** Adapt the generic WorkItem body props to the chart tab's own props (reads `payload`).
- *  The payload is read through `normalizeChartPayload` — the SAME helper the drag-ref uses —
- *  so what the tab charts and what its ref names can never diverge: a payload without
- *  the `credentialed` claim charts the venue's public profile on BOTH surfaces, and only an
- *  explicitly-`credentialed` payload keeps account context. */
-function TradingChartBody({
-  item,
-  visible,
-  publishMessageContext,
-}: {
-  item: WorkItemLike
-  visible: boolean
-  publishMessageContext: PublishMessageContext
-}) {
-  const sessionId = useWorkItemSessionId()
+ *  The payload is read through `normalizeChartPayload`: a payload without the `credentialed`
+ *  claim charts the venue's public profile, and only an explicitly-`credentialed` payload keeps
+ *  account context. */
+function TradingChartBody({ item, visible }: { item: WorkItemLike; visible: boolean }) {
+  const projectId = useWorkItemProjectId()
   const source = normalizeChartPayload(item.payload)
-  if (!sessionId) return <EmptyHint>Open this chart from a chat.</EmptyHint>
+  if (!projectId) return <EmptyHint>Open this chart in a project.</EmptyHint>
   return (
     <TradingChartTab
       key={item.id}
-      sessionId={sessionId}
+      projectId={projectId}
       connectionId={source.connectionId}
       symbol={(item.payload?.symbol as string) ?? item.title}
       exchangeId={source.exchangeId}
@@ -97,21 +86,12 @@ function TradingChartBody({
       connectionName={item.payload?.connectionName as string | undefined}
       credentialed={source.credentialed}
       active={visible}
-      publishMessageContext={publishMessageContext}
     />
   )
 }
 
 /** Adapt the generic WorkItem body to the technicals page (same normalization as the chart). */
-function TradingTechnicalsBody({
-  item,
-  visible,
-  publishMessageContext,
-}: {
-  item: WorkItemLike
-  visible: boolean
-  publishMessageContext: PublishMessageContext
-}) {
+function TradingTechnicalsBody({ item, visible }: { item: WorkItemLike; visible: boolean }) {
   const source = normalizeChartPayload(item.payload)
   return (
     <TechnicalsTab
@@ -119,7 +99,6 @@ function TradingTechnicalsBody({
       connectionId={source.connectionId}
       symbol={(item.payload?.symbol as string) ?? item.title}
       active={visible}
-      publishMessageContext={publishMessageContext}
     />
   )
 }
@@ -130,16 +109,18 @@ export function registerUi(host: MiniAppUiHost): void {
   if (registered) return
   registered = true
 
-  // The `manage_chart` tool's UI sink: `mini-app.command` frames keyed `trading`/`chart`
-  // open/focus the market's chart tab and forward the command onto chartControlBus (see
-  // agentChartCommands.ts for the placement policy — a chart opens in the issuing chat).
+  // The `manage_chart` tool's UI sink: commands keyed `trading`/`chart` open/focus the market's
+  // chart tab and forward the command onto chartControlBus (see agentChartCommands.ts — a chart
+  // opens in the issuing project). Each shown project follows its chart channel in the background.
   initAgentChartCommands()
+  host.projectSurfaces.register({ surface: 'workspace.background', Component: ChartFollower })
 
   host.workItems.register({
     kind: 'trading:workspace',
     Component: TradingWorkspaceBody,
     Icon: LineChart,
     restorable: true,
+    scope: 'project',
     agentContext: {
       description: 'Trading markets, charts, and technical analysis workspace.',
       tools: ['market_data', 'manage_chart'],
@@ -155,7 +136,7 @@ export function registerUi(host: MiniAppUiHost): void {
     Component: TradingChartBody,
     Icon: CandlestickChart,
     restorable: true,
-    toMessageBinding: chartToMessageBinding,
+    scope: 'project',
     agentContext: {
       description: 'Live market chart with the selected symbol, venue, and timeframe.',
       tools: ['market_data', 'manage_chart'],
@@ -180,7 +161,6 @@ export function registerUi(host: MiniAppUiHost): void {
     Icon: Gauge,
     restorable: true,
     scope: 'global',
-    toMessageBinding: technicalsToMessageBinding,
     agentContext: {
       description: 'Technical indicators for the selected market and timeframe.',
       tools: ['market_data', 'manage_chart'],
@@ -195,7 +175,7 @@ export function registerUi(host: MiniAppUiHost): void {
         : null,
   })
 
-  // The watched market's last price in the titlebar — a chart behind the chat is a chart you
+  // The watched market's last price in the titlebar — a chart behind another tab is a chart you
   // are not looking at, and a price is about now.
   host.statusItems.register({
     id: 'trading:market',

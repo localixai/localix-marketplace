@@ -2,8 +2,6 @@ import { mkdir, readdir } from 'node:fs/promises'
 import type { Dirent } from 'node:fs'
 import path from 'node:path'
 
-import { encodeResourceSegment } from '@localixai/mini-app-sdk/backend'
-
 import type {
   CourseSummary,
   LearningCourse,
@@ -15,41 +13,42 @@ import { materializeCourse } from './materialize-course'
 import { recordEvidence } from './step-evidence'
 import { courseSummary } from './course-summary'
 import { importCourseBundle } from './course-import'
+import { courseDirName } from './course-dir'
 import { loadCourseBundle, type LoadedCourseBundle } from './course-bundle'
 import { materializePortableCourse, serializeCourseBundle } from './course-portable'
 import { courseKey, createKeyedQueue, readState, stateOf, writeState } from './course-state'
 
-export type ResolveSessionDataDir = (userId: string, sessionId: string) => Promise<string>
+export type ResolveProjectDataDir = (userId: string, projectId: string) => Promise<string>
 
 // Routes and per-run tool registrations have separate service instances, but write the same files.
 const serialized = createKeyedQueue()
 
 export class LearningService {
-  constructor(private readonly resolveSessionDataDir: ResolveSessionDataDir) {}
+  constructor(private readonly resolveProjectDataDir: ResolveProjectDataDir) {}
 
   /** One progress change at a time per course — see `course-state.ts` for the lost update. */
   private readonly serialized = serialized
 
   change(
     userId: string,
-    sessionId: string,
+    projectId: string,
     courseId: string,
     update: (course: LearningCourse) => LearningCourse | Promise<LearningCourse>,
   ): Promise<LearningCourse | null> {
-    return this.serialized(courseKey(userId, sessionId, courseId), async () => {
-      const course = await this.get(userId, sessionId, courseId)
+    return this.serialized(courseKey(userId, projectId, courseId), async () => {
+      const course = await this.get(userId, projectId, courseId)
       if (!course) return null
       const next = await update(course)
       return next === course ? course : this.save(next)
     })
   }
 
-  private async coursesDir(userId: string, sessionId: string): Promise<string> {
-    return path.join(await this.resolveSessionDataDir(userId, sessionId), 'courses')
+  private async coursesDir(userId: string, projectId: string): Promise<string> {
+    return path.join(await this.resolveProjectDataDir(userId, projectId), 'courses')
   }
 
-  async list(userId: string, sessionId: string): Promise<CourseSummary[]> {
-    const coursesDir = await this.coursesDir(userId, sessionId)
+  async list(userId: string, projectId: string): Promise<CourseSummary[]> {
+    const coursesDir = await this.coursesDir(userId, projectId)
     let entries: Dirent[]
     try {
       entries = await readdir(coursesDir, { withFileTypes: true })
@@ -60,7 +59,7 @@ export class LearningService {
     const loaded = await Promise.allSettled(
       entries
         .filter((entry) => entry.isDirectory() && !entry.name.includes('.incoming-'))
-        .map((entry) => this.get(userId, sessionId, entry.name)),
+        .map((entry) => this.get(userId, projectId, entry.name)),
     )
     return loaded
       .flatMap((result) => (result.status === 'fulfilled' && result.value ? [result.value] : []))
@@ -68,16 +67,16 @@ export class LearningService {
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
   }
 
-  async get(userId: string, sessionId: string, courseId: string): Promise<LearningCourse | null> {
+  async get(userId: string, projectId: string, courseId: string): Promise<LearningCourse | null> {
     const rootDir = path.join(
-      await this.coursesDir(userId, sessionId),
-      encodeResourceSegment(courseId),
+      await this.coursesDir(userId, projectId),
+      courseDirName(courseId),
     )
     const manifestPath = path.join(rootDir, 'course.json')
     try {
       const bundle = await loadCourseBundle(manifestPath, [rootDir])
       if (bundle.id !== courseId) return null
-      return materializeCourse(sessionId, manifestPath, bundle, await readState(rootDir))
+      return materializeCourse(projectId, manifestPath, bundle, await readState(rootDir))
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
       const cause = (error as Error & { cause?: NodeJS.ErrnoException }).cause
@@ -88,65 +87,65 @@ export class LearningService {
 
   activateBundle(
     userId: string,
-    sessionId: string,
+    projectId: string,
     source: LoadedCourseBundle,
   ): Promise<LearningCourse> {
-    return this.serialized(courseKey(userId, sessionId, source.id), () =>
-      this.activateBundleNow(userId, sessionId, source),
+    return this.serialized(courseKey(userId, projectId, source.id), () =>
+      this.activateBundleNow(userId, projectId, source),
     )
   }
 
   setActive(
     userId: string,
-    sessionId: string,
+    projectId: string,
     courseId: string,
     lessonId: string,
     stepId?: string,
   ): Promise<LearningCourse | null> {
-    return this.serialized(courseKey(userId, sessionId, courseId), () =>
-      this.setActiveNow(userId, sessionId, courseId, lessonId, stepId),
+    return this.serialized(courseKey(userId, projectId, courseId), () =>
+      this.setActiveNow(userId, projectId, courseId, lessonId, stepId),
     )
   }
 
   completeStep(
     userId: string,
-    sessionId: string,
+    projectId: string,
     courseId: string,
     lessonId: string,
     stepId: string,
     evidence?: StepEvidence,
   ): Promise<LearningCourse | null> {
-    return this.serialized(courseKey(userId, sessionId, courseId), () =>
-      this.completeStepNow(userId, sessionId, courseId, lessonId, stepId, evidence),
+    return this.serialized(courseKey(userId, projectId, courseId), () =>
+      this.completeStepNow(userId, projectId, courseId, lessonId, stepId, evidence),
     )
   }
 
   updateProgress(
     userId: string,
-    sessionId: string,
+    projectId: string,
     courseId: string,
     update: ProgressUpdate,
   ): Promise<LearningCourse | null> {
-    return this.serialized(courseKey(userId, sessionId, courseId), () =>
-      this.updateProgressNow(userId, sessionId, courseId, update),
+    return this.serialized(courseKey(userId, projectId, courseId), () =>
+      this.updateProgressNow(userId, projectId, courseId, update),
     )
   }
 
   private async activateBundleNow(
     userId: string,
-    sessionId: string,
+    projectId: string,
     source: LoadedCourseBundle,
   ): Promise<LearningCourse> {
     // A broken canonical copy must not prevent a repaired draft from replacing
     // it. Preserve progress when readable; otherwise activation reconstructs the
     // course from the newly validated source.
-    const previous = await this.get(userId, sessionId, source.id).catch(() => null)
-    const dataDir = await this.resolveSessionDataDir(userId, sessionId)
+    const previous = await this.get(userId, projectId, source.id).catch(() => null)
+    const dataDir = await this.resolveProjectDataDir(userId, projectId)
     const imported = await importCourseBundle(source, dataDir)
     const previousState = previous ? stateOf(previous) : null
     const now = new Date().toISOString()
     const course = materializeCourse(
-      sessionId,
+      projectId,
       imported.manifestPath,
       imported.bundle,
       previousState && { ...previousState, updatedAt: now },
@@ -157,10 +156,10 @@ export class LearningService {
 
   async exportPortable(
     userId: string,
-    sessionId: string,
+    projectId: string,
     courseId: string,
   ): Promise<string | null> {
-    const course = await this.get(userId, sessionId, courseId)
+    const course = await this.get(userId, projectId, courseId)
     if (!course) return null
     const rootDir = path.dirname(course.bundlePath)
     return serializeCourseBundle(await loadCourseBundle(course.bundlePath, [rootDir]))
@@ -168,17 +167,17 @@ export class LearningService {
 
   async importPortable(
     userId: string,
-    sessionId: string,
+    projectId: string,
     serialized: string,
   ): Promise<LearningCourse> {
     const portable = await materializePortableCourse(serialized)
     try {
-      if (await this.get(userId, sessionId, portable.bundle.id)) {
+      if (await this.get(userId, projectId, portable.bundle.id)) {
         throw new Error(
-          `A course with id "${portable.bundle.id}" already exists in this session. Rename its id before sharing or import it into another session.`,
+          `A course with id "${portable.bundle.id}" already exists in this project. Rename its id before sharing or import it into another project.`,
         )
       }
-      return await this.activateBundle(userId, sessionId, portable.bundle)
+      return await this.activateBundle(userId, projectId, portable.bundle)
     } finally {
       await portable.cleanup()
     }
@@ -192,12 +191,12 @@ export class LearningService {
 
   private async setActiveNow(
     userId: string,
-    sessionId: string,
+    projectId: string,
     courseId: string,
     lessonId: string,
     stepId?: string,
   ): Promise<LearningCourse | null> {
-    const course = await this.get(userId, sessionId, courseId)
+    const course = await this.get(userId, projectId, courseId)
     if (!course) return null
     const lesson = lessons(course).find((item) => item.id === lessonId)
     if (!lesson) throw new Error('Unknown lesson')
@@ -232,13 +231,13 @@ export class LearningService {
 
   private async completeStepNow(
     userId: string,
-    sessionId: string,
+    projectId: string,
     courseId: string,
     lessonId: string,
     stepId: string,
     evidence?: StepEvidence,
   ): Promise<LearningCourse | null> {
-    const course = await this.get(userId, sessionId, courseId)
+    const course = await this.get(userId, projectId, courseId)
     if (!course) return null
     const lesson = lessons(course).find((item) => item.id === lessonId)
     if (!lesson) throw new Error('Unknown lesson')
@@ -262,11 +261,11 @@ export class LearningService {
 
   private async updateProgressNow(
     userId: string,
-    sessionId: string,
+    projectId: string,
     courseId: string,
     update: ProgressUpdate,
   ): Promise<LearningCourse | null> {
-    const course = await this.get(userId, sessionId, courseId)
+    const course = await this.get(userId, projectId, courseId)
     if (!course) return null
     const lesson = lessons(course).find((item) => item.id === update.lessonId)
     if (!lesson) throw new Error('Unknown lesson')

@@ -1,11 +1,9 @@
 import { localixResourceUri, parseLocalixUri } from '@localixai/mini-app-sdk/navigation'
 
 /**
- * PURE `localix://resource/trade` URI grammar — the one source of truth for the trading resource tree,
- * shared by the backend resource provider AND the UI (which imports these builders +
- * the category/leaf token sets, exactly as the Docker mini app's UI imports
- * `DOCKER_CATEGORIES` from `../backend/contracts`). No IO, no imports: a small total
- * parser + builder over a discriminated union.
+ * PURE `localix://resource/trade` URI grammar — the one source of truth for trading's ids, shared
+ * by the backend search provider (hit ids) AND the UI anchor (which opens them). No IO: a small
+ * total parser + builder over a discriminated union.
  *
  * Grammar (positional):
  *   localix://resource/trade/<connectionId>                                → the connection/venue (root)

@@ -1,4 +1,3 @@
-import type { PublishMessageContext } from '@localixai/mini-app-sdk/ui'
 import { useEngineConsole } from './model/useEngineConsole'
 import { useSchema } from './model/useSchema'
 import { DocConsole } from './ui/DocConsole'
@@ -12,24 +11,19 @@ export function DocConsoleTab({
   connectionId,
   consoleId,
   dbLabel,
-  publishMessageContext,
 }: {
   connectionId: string
   /** This tab's WorkItem id — keys its own draft. */
   consoleId: string
   /** The tab's own title — what a person calls this console, and how its failures are filed. */
   dbLabel?: string
-  publishMessageContext?: PublishMessageContext
 }) {
   const { history, consoleState } = useEngineConsole({
     connectionId,
     consoleId,
     dbLabel,
-    draftNoun: 'document query draft',
-    language: 'javascript',
     onOpenObject: (collection, _schema, console) =>
       void console.runText(`db.${collection}.find({})`),
-    publishMessageContext,
   })
   const { model } = useSchema(connectionId)
 

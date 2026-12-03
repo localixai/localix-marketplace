@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { TriangleAlert } from 'lucide-react'
-import { resourceMessageBindingDraft, type PublishMessageContext } from '@localixai/mini-app-sdk/ui'
-import { localixResourceUri } from '@localixai/mini-app-sdk/navigation'
 import type { ExtractedDocument } from './docClient'
 import { documentsApi } from './api/documentsApi'
 import { MarkdownRenderer } from '@localixai/kit/markdown'
@@ -15,20 +13,16 @@ import { useDocumentProblem } from './problems'
 
 interface DocumentFileTabProps {
   path: string
-  /** Present for prop symmetry with the other file tabs; extraction reads the path
-   *  directly, so it isn't required here. */
-  sessionId?: string | null
   /** A stored (dropped/uploaded) document extracted by content id — web open path. */
   mediaId?: string
   /** Original filename, for the header/title when opened by mediaId (path is empty). */
   name?: string
-  publishMessageContext?: PublishMessageContext
 }
 
 type DocLoadState =
   | { status: 'loading' }
   | { status: 'error'; message: string; detail?: string }
-  | { status: 'ready'; id: string; doc: ExtractedDocument }
+  | { status: 'ready'; doc: ExtractedDocument }
 
 /**
  * Read-only viewer for office documents (docx / odt / pptx). Runs the file through
@@ -36,12 +30,7 @@ type DocLoadState =
  * (via MarkdownRenderer), a table extraction as the dataview grid. Extraction is
  * cached content-addressed server-side, so re-opening is cheap. v1 is read-only.
  */
-export function DocumentFileTab({
-  path,
-  mediaId,
-  name,
-  publishMessageContext,
-}: DocumentFileTabProps) {
+export function DocumentFileTab({ path, mediaId, name }: DocumentFileTabProps) {
   const workItemVisible = useWorkItemVisible()
   const label = name ?? baseName(path)
   const [state, setState] = useState<DocLoadState>({ status: 'loading' })
@@ -65,7 +54,7 @@ export function DocumentFileTab({
       .then((res) => {
         if (!cancelled) {
           loaded.current = true
-          setState({ status: 'ready', id: res.id, doc: res.document })
+          setState({ status: 'ready', doc: res.document })
         }
       })
       .catch((err) => {
@@ -79,26 +68,6 @@ export function DocumentFileTab({
       cancelled = true
     }
   }, [path, mediaId, reloadNonce, workItemVisible])
-
-  // A binary Office file cannot be expanded through the generic `@file:` path
-  // reader. Replace it with the documents mini app's extracted, bounded `localix://resource/doc`
-  // resource as soon as the viewer has the content-addressed cache id.
-  useEffect(() => {
-    if (!publishMessageContext) return
-    if (state.status !== 'ready') {
-      publishMessageContext(null)
-      return
-    }
-    publishMessageContext({
-      strategy: 'replace',
-      bindings: [
-        resourceMessageBindingDraft({
-          uri: localixResourceUri('doc', [state.id]),
-          label,
-        }),
-      ],
-    })
-  }, [label, publishMessageContext, state])
 
   const problem = useDocumentProblem({
     label,

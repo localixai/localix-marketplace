@@ -8,7 +8,7 @@ import { localixUri, parseLocalixUri } from '@localixai/mini-app-sdk/navigation'
 /** The router's mount path: `/rpc/<mini app name>`, so it is this mini app's own. */
 export const ROUTE_PATH = '/rpc/kanban'
 
-/** One board per chat session (`scope: 'session'`). */
+/** One board per project (`scope: 'project'`). */
 export const BOARD_KIND = 'kanban:board'
 /** One card opened on its own, beside its board. */
 export const TASK_KIND = 'kanban:task'
@@ -16,39 +16,39 @@ export const TASK_KIND = 'kanban:task'
 /** The search group: the backend provider's id and the UI domain's, one value for both. */
 export const SEARCH_PROVIDER_ID = 'kanban:tasks'
 
-/** The live stream: a view subscribes for one session's board and receives `b\n<BoardEvent>`. */
+/** The live stream: a view subscribes for one project's board and receives `b\n<BoardEvent>`. */
 export const BOARD_FRAME_TAG = 'b'
 export const BOARD_SUBSCRIBE = 'kanban:board.subscribe'
 export const BOARD_UNSUBSCRIBE = 'kanban:board.unsubscribe'
 
 /**
  * The board's URIs are built and parsed by the SDK's one Localix URI grammar, never by string
- * prefixes: a session id is an opaque segment that may hold `/` or `%`, and a hand-rolled
+ * prefixes: a project id is an opaque segment that may hold `/` or `%`, and a hand-rolled
  * `startsWith(... + '/')` split is exactly where such an id would name a different resource.
  */
 const PROVIDER = 'kanban'
 export const BOARD_URI = localixUri('resource', [PROVIDER, 'board'])
 
-/** One chat's board: what the tool opens, naming the session it ran in. */
-export const boardUri = (sessionId: string) =>
-  localixUri('resource', [PROVIDER, 'board', sessionId])
+/** One project's board: what the tool opens, naming the project it ran in. */
+export const boardUri = (projectId: string) =>
+  localixUri('resource', [PROVIDER, 'board', projectId])
 
-/** One card of one chat's board. */
-export const taskUri = (sessionId: string, taskId: string) =>
-  localixUri('resource', [PROVIDER, 'task', sessionId, taskId])
+/** One card of one project's board. */
+export const taskUri = (projectId: string, taskId: string) =>
+  localixUri('resource', [PROVIDER, 'task', projectId, taskId])
 
 export type KanbanAddress =
-  | { kind: 'board'; sessionId: string | null }
-  | { kind: 'task'; sessionId: string; taskId: string }
+  | { kind: 'board'; projectId: string | null }
+  | { kind: 'task'; projectId: string; taskId: string }
 
 /** What a board URI names; `undefined` for any other URI. */
 export function parseKanbanUri(uri: string): KanbanAddress | undefined {
   const parsed = parseLocalixUri(uri)
   if (parsed?.primitive !== 'resource' || parsed.breadcrumbs[0] !== PROVIDER) return undefined
-  const [, kind, sessionId, taskId, ...rest] = parsed.breadcrumbs
+  const [, kind, projectId, taskId, ...rest] = parsed.breadcrumbs
   if (rest.length > 0) return undefined
   if (kind === 'board' && taskId === undefined)
-    return { kind: 'board', sessionId: sessionId ?? null }
-  if (kind === 'task' && sessionId && taskId) return { kind: 'task', sessionId, taskId }
+    return { kind: 'board', projectId: projectId ?? null }
+  if (kind === 'task' && projectId && taskId) return { kind: 'task', projectId, taskId }
   return undefined
 }

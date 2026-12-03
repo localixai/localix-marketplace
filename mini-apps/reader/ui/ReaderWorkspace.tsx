@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { PublishedMessageContext, PublishMessageContext } from '@localixai/mini-app-sdk/ui'
 import { loadJSON, saveJSON } from '@localixai/mini-app-sdk/ui/storage'
 
 import type { ReaderSource } from '../shared/contracts'
-import { mergeReaderPublishedContexts, type ReaderPaneId } from './context'
 import {
   normalizeReaderWorkspaceSource,
   readerWorkspaceSelectionKey,
@@ -13,6 +11,9 @@ import { LibraryPane } from './ReaderLibraryPane'
 import { ReaderPane } from './ReaderReadingPane'
 import './reader.css'
 
+/** Which of the two side-by-side panes has the keyboard. */
+type ReaderPaneId = 'primary' | 'secondary'
+
 interface ReaderLocation {
   source: ReaderSource
   chapter?: number
@@ -20,24 +21,22 @@ interface ReaderLocation {
 }
 
 export function ReaderWorkspace({
-  sessionId,
+  projectId,
   visible = true,
   initialPath,
   initialMediaId,
   initialName,
   initialChapter,
-  publishMessageContext,
 }: {
-  sessionId: string
+  projectId: string
   visible?: boolean
   initialPath?: string
   initialMediaId?: string
   initialName?: string
   initialChapter?: number
-  publishMessageContext?: PublishMessageContext
 }) {
   const persistedSelectionKey =
-    initialPath || initialMediaId ? null : readerWorkspaceSelectionKey(sessionId)
+    initialPath || initialMediaId ? null : readerWorkspaceSelectionKey(projectId)
   const requestedSelection = useMemo<ReaderLocation | null>(
     () =>
       initialPath
@@ -65,8 +64,6 @@ export function ReaderWorkspace({
   )
   const [parallelSelection, setParallelSelection] = useState<ReaderLocation | null>(null)
   const [activePane, setActivePane] = useState<ReaderPaneId>('primary')
-  const [primaryContext, setPrimaryContext] = useState<PublishedMessageContext | null>(null)
-  const [secondaryContext, setSecondaryContext] = useState<PublishedMessageContext | null>(null)
   const primaryChapterRef = useRef(initialChapter ?? 0)
   const requestedSelectionSignature = initialPath
     ? `path:${initialPath}:${initialChapter ?? ''}`
@@ -87,12 +84,6 @@ export function ReaderWorkspace({
     saveJSON(persistedSelectionKey, selection?.source)
   }, [persistedSelectionKey, selection?.source])
 
-  const publishPrimary = useCallback<PublishMessageContext>((context) => {
-    setPrimaryContext(context)
-  }, [])
-  const publishSecondary = useCallback<PublishMessageContext>((context) => {
-    setSecondaryContext(context)
-  }, [])
   const rememberPrimaryChapter = useCallback((chapter: number) => {
     primaryChapterRef.current = chapter
   }, [])
@@ -105,18 +96,10 @@ export function ReaderWorkspace({
     if (persistedSelectionKey) saveJSON(persistedSelectionKey, undefined)
   }, [persistedSelectionKey])
 
-  useEffect(() => {
-    if (!parallelSelection || !publishMessageContext) return
-    publishMessageContext(
-      mergeReaderPublishedContexts(primaryContext, secondaryContext, activePane),
-    )
-    return () => publishMessageContext(null)
-  }, [activePane, parallelSelection, primaryContext, publishMessageContext, secondaryContext])
-
   if (!selection) {
     return (
       <LibraryPane
-        sessionId={sessionId}
+        projectId={projectId}
         onOpen={(source, chapter, highlight) =>
           setSelection({
             source,
@@ -133,7 +116,7 @@ export function ReaderWorkspace({
     <div className={`reader-parallel-grid h-full min-h-0${parallel ? ' is-parallel' : ''}`}>
       <div className="min-h-0 min-w-0" data-reader-pane="primary">
         <ReaderPane
-          sessionId={sessionId}
+          projectId={projectId}
           path={'path' in source ? source.path : undefined}
           mediaId={'mediaId' in source ? source.mediaId : undefined}
           name={'mediaId' in source ? source.name : undefined}
@@ -148,7 +131,6 @@ export function ReaderWorkspace({
           onParallelRead={() => {
             if (parallelSelection) {
               setParallelSelection(null)
-              setSecondaryContext(null)
               setActivePane('primary')
             } else {
               setParallelSelection({
@@ -167,13 +149,12 @@ export function ReaderWorkspace({
           }}
           onUnreadable={forgetUnreadableSource}
           onOpenBook={(nextSource) => setSelection({ source: nextSource })}
-          publishMessageContext={parallel ? publishPrimary : publishMessageContext}
         />
       </div>
       {parallelSelection && (
         <div className="min-h-0 min-w-0" data-reader-pane="secondary">
           <ReaderPane
-            sessionId={sessionId}
+            projectId={projectId}
             path={'path' in parallelSelection.source ? parallelSelection.source.path : undefined}
             mediaId={
               'mediaId' in parallelSelection.source ? parallelSelection.source.mediaId : undefined
@@ -187,11 +168,9 @@ export function ReaderWorkspace({
             onActivate={() => setActivePane('secondary')}
             onClosePane={() => {
               setParallelSelection(null)
-              setSecondaryContext(null)
               setActivePane('primary')
             }}
             onOpenBook={(nextSource) => setParallelSelection({ source: nextSource })}
-            publishMessageContext={publishSecondary}
           />
         </div>
       )}

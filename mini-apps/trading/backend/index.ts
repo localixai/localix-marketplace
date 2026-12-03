@@ -1,20 +1,20 @@
 /**
  * Trading mini app backend. It mounts the chart/order-book API, public market-data stream bridge,
- * read-only market-data tool, and Localix chart-control tool. Credentialed account and order
- * capabilities are not registered by this entry point.
+ * the chart channel the agent's chart control reaches a project's windows on, the read-only
+ * market-data tool, and the chart-control tool. Credentialed account and order capabilities are
+ * not registered by this entry point.
  */
-import type { AgentTool } from '@localixai/mini-app-sdk/backend'
+import { askAgent, type AgentTool } from '@localixai/mini-app-sdk/backend'
 import type { MiniAppContext, MiniAppRegistration } from '@localixai/mini-app-sdk/backend'
 import { bindStoreSecret, getTradingService } from './singleton'
 import { createTradingRoutes } from './routes'
-import { createTradingResourceProvider } from './resource-provider'
 import { createTradingSearchProvider } from './search-provider'
 import { createMarketDataTool, type MarketDataConnection } from './market-data'
 import { createManageChartTool } from './manage-chart'
 import { createTradingStreamRegistry } from './stream'
 import { createTradingWsFrames } from './ws-frames'
 import { DEFAULT_PUBLIC_EXCHANGE_ID, publicConnectionId } from './public-connection'
-import { createTradingPublicContextProvider } from './context-provider'
+import { chartChannel, createChartCommandFrames } from './chart-channel'
 
 /** The generic host capabilities this mini app reads off the register context. Declared
  *  narrowly (a structural subset of the host `MiniAppContext`) so the mini app stays decoupled
@@ -72,6 +72,7 @@ export async function register(ctx: TradingRegisterContext): Promise<MiniAppRegi
       orderBook: (id, symbol, depth) => service.orderBook(userId, id, symbol, depth),
       fundingRate: (id, symbol) => service.fundingRate(userId, id, symbol),
       openInterest: (id, symbol) => service.openInterest(userId, id, symbol),
+      trades: (id, symbol, limit) => service.trades(userId, id, symbol, limit),
     },
   })
 
@@ -91,6 +92,8 @@ export async function register(ctx: TradingRegisterContext): Promise<MiniAppRegi
       // One depth snapshot for the microstructure read (spread + top-of-book imbalance).
       orderBook: (id, symbol, limit) => service.orderBook(userId, id, symbol, limit),
     },
+    // The windows that show the calling run's project, over Trading's own chart frames.
+    channel: (projectId) => chartChannel(userId, projectId),
   })
 
   return {
@@ -99,13 +102,12 @@ export async function register(ctx: TradingRegisterContext): Promise<MiniAppRegi
         id: 'trading:backend',
         routeMount: {
           path: '/rpc/trading',
-          app: createTradingRoutes(service),
+          // "Ask agent" wakes the chart's project chat; the agent reads the market through the tools.
+          app: createTradingRoutes(service, (user, projectId, message) =>
+            askAgent(ctx, { userId: user, projectId, message, tools: ['market_data', 'manage_chart'] }),
+          ),
         },
-        // READ-ONLY introspection surface: lets a chart / market view be dragged into chat as
-        // a `@resource:localix://resource/trade/…` ref and reached via the composer `@`-menu + global search.
-        // Public market data only — no credential accessor, no order/execution surface.
-        resourceProvider: createTradingResourceProvider(service),
-        contextProviders: [createTradingPublicContextProvider(service)],
+        // Global search finds markets by symbol. Public market data only.
         searchProvider: createTradingSearchProvider({
           listConnections: async () =>
             publicConnections.map((c) => ({
@@ -124,7 +126,7 @@ export async function register(ctx: TradingRegisterContext): Promise<MiniAppRegi
               ...(m.operator ? { operator: m.operator } : {}),
             })),
         }),
-        wsFrames: createTradingWsFrames(streamRegistry),
+        wsFrames: [...createTradingWsFrames(streamRegistry), createChartCommandFrames()],
         onShutdown: async () => {
           streamRegistry.stopAll()
           await service.closeAll()

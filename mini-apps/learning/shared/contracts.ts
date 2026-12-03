@@ -118,9 +118,9 @@ export interface LessonProgress {
 export interface LearningCourse extends Omit<CourseOutlineDraft, 'modules'> {
   version: 4
   id: string
-  /** Owning chat session. The course is stored and resolved only inside this scope. */
-  sessionId: string
-  /** Canonical root manifest under the session-isolated mini app data directory. */
+  /** Owning project. The course is stored and resolved only inside this scope. */
+  projectId: string
+  /** Canonical root manifest under the project-isolated mini app data directory. */
   bundlePath: string
   createdAt: string
   updatedAt: string
@@ -177,7 +177,7 @@ export interface CourseSummary {
   id: string
   title: string
   description: string
-  sessionId: string
+  projectId: string
   level: LearningLevel
   language: string
   estimatedMinutes: number

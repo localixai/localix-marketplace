@@ -7,9 +7,9 @@
 import { resourceTopic } from '@localixai/mini-app-sdk/ui/resource-topics'
 
 /**
- * A session's courses and how far through each one it is.
+ * A project's courses and how far through each one it is.
  *
- * Keyed by SESSION — a course is stored and resolved inside the chat that owns it — so a write
- * invalidates that session alone and another chat's list is left where it was.
+ * Keyed by PROJECT — a course is stored and resolved inside the project that owns it — so a write
+ * invalidates that project alone and another project's list is left where it was.
  */
 export const LEARNING_COURSES = resourceTopic('learning:courses')

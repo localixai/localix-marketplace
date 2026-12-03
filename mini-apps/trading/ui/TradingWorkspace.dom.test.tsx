@@ -50,7 +50,7 @@ describe('Trading Workspace navigation', () => {
 
     try {
       await act(async () => {
-        root.render(<TradingWorkspace sessionId="session-a" requestedArea="overview" />)
+        root.render(<TradingWorkspace projectId="project-a" requestedArea="overview" />)
         await Promise.resolve()
       })
       expect(host.textContent).toContain('Research-first safety boundary')

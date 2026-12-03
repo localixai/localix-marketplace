@@ -79,7 +79,7 @@ export function gitReadProblem(
   if (text.includes('enoent') || text.includes('command not found')) {
     return {
       message: 'Git is not installed, or not on this app’s PATH',
-      hint: 'Install git, then reopen the session.',
+      hint: 'Install git, then reopen the project.',
     }
   }
   if (text.includes('failed to fetch') || text.includes('networkerror')) {

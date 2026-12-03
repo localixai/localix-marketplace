@@ -97,6 +97,17 @@ export const marketDataInputSchema = z.object({
         'correlation and beta of log returns plus the ratio z-score over a 60-bar lookback ' +
         '(|z| ≥ 2 = the classic mean-reversion stretch). Use it before any spread/pairs idea.',
     ),
+  technicals: z
+    .boolean()
+    .optional()
+    .describe(
+      'With symbol: add the technical rating the Technicals tab shows (moving-average and oscillator votes, the ' +
+        'summary verdict, a timeframe ladder and the house lenses), over `timeframe`.',
+    ),
+  trades: z
+    .boolean()
+    .optional()
+    .describe('With symbol: add the last 20 public trades (time, side, price, size).'),
   side: z
     .enum(['buy', 'sell'])
     .optional()

@@ -5,14 +5,12 @@
 
 import type { AgentTool, AgentToolExecutionContext } from '@localixai/mini-app-sdk/backend'
 import type { MiniAppContext } from '@localixai/mini-app-sdk/backend'
-import path from 'node:path'
 import { classifyHttpRequestCall } from './call-class'
-import { requestFilePath } from './collection/paths'
 import type { EnvironmentService } from './environments/service'
 import { buildHttpRequestSchema, type HttpRequestInput } from './http-request-schema'
 import { httpRequestProblem } from './http-request-problem'
 import { createHttpSendAction } from './http-request-send'
-import { exportDirFor, exportRequests, readExportedFiles } from './git-sync/action'
+import { exportRequests, readExportedFiles } from './git-sync/action'
 import { runImportAction } from './import-action'
 import type { StoreSecret } from './vault-auth'
 import { overlayInput, specFromInput } from './input-to-spec'
@@ -33,9 +31,9 @@ export interface HttpRequestDeps {
   /** Absent when the host offers no binding registry — references then go unrecorded. */
   bindSecret?: BindSecret
   userId: string
-  /** Resolve the collection actually owned by the executing session. */
+  /** Resolve the collection actually owned by the executing project. */
   resolveScope?: (
-    sessionId?: string,
+    projectId?: string,
   ) =>
     | { store: CollectionStore; environments: EnvironmentService }
     | Promise<{ store: CollectionStore; environments: EnvironmentService }>
@@ -75,9 +73,6 @@ export function createHttpRequestTool(deps: HttpRequestDeps): AgentTool {
   return ctx.defineTool({
     name: 'http_request',
     label: 'HTTP request',
-    activeVerb: 'Calling',
-    // Independent calls may run in parallel; collection writes are atomic and last-write-wins.
-    executionMode: 'parallel',
     description:
       'Send HTTP requests and save them for reuse. ' +
       'action="send" performs a request, e.g. {"action":"send","url":"https://api.github.com/users/octocat"}. ' +
@@ -96,43 +91,6 @@ export function createHttpRequestTool(deps: HttpRequestDeps): AgentTool {
     // `save`/`delete` touch the store, `import` moves credentials into the vault,
     // `export` writes a file into the workspace.
     mutates: true,
-    /**
-     * The collection and export helpers enforce that every mini-app-owned file stays under
-     * `ctx.cwd`. Import names come from the parsed payload, so declare the collection directory
-     * and host-provided state file before those names are known.
-     *
-     * `send` mutates the remote HTTP service for unsafe methods, and import/save may also call the
-     * host's vault/binding capability. Neither mutation has a filesystem path from this input that
-     * a path rule could truthfully judge; the URL/private-network policy and host vault capability
-     * are their real boundaries.
-     */
-    permissionPaths: (input) => {
-      const call = (input ?? {}) as {
-        action?: unknown
-        dir?: unknown
-        name?: unknown
-        save?: unknown
-      }
-      const collectionRoot = store.root()
-
-      if (call.action === 'save' || call.action === 'delete') {
-        if (typeof call.name !== 'string' || !call.name.trim()) return []
-        const file = requestFilePath(collectionRoot, call.name)
-        // Cover the request file and its parent collection directories.
-        return file ? [file, collectionRoot] : []
-      }
-
-      if (call.action === 'import' && call.save === true) {
-        return [collectionRoot, path.join(ctx.stateDir, 'active-environment.json')]
-      }
-
-      if (call.action === 'export') {
-        const dir = exportDirFor(ctx.cwd, typeof call.dir === 'string' ? call.dir : undefined)
-        return dir ? [dir] : []
-      }
-
-      return []
-    },
     classify: classifyHttpRequestCall,
 
     async execute(

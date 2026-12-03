@@ -1,6 +1,6 @@
 import { documentBlocks, entryMetadata } from './document-blocks'
 import { richTextToText, richTextToMarkdown } from '@localixai/mini-app-sdk/rich-text'
-import type { ResumeDocument, ResumeEntry, ResumeSection } from './schema'
+import type { ResumeDocument, ResumeEntry } from './schema'
 import { exportInterchange, exportYaml } from './interchange'
 
 export type ExportFormat = 'json' | 'markdown' | 'text' | 'yaml' | 'lanjut'
@@ -16,11 +16,6 @@ export function entryLines(entry: ResumeEntry): string[] {
     ...entry.bullets.filter((bullet) => bullet.trim()).map((bullet) => `• ${bullet}`),
     entry.link ? `${entry.link.label || entry.link.url}: ${entry.link.url}` : '',
   ].filter((line) => line.trim())
-}
-export function sectionText(section: ResumeSection): string {
-  return [section.title, ...section.entries.map((entry) => entryLines(entry).join('\n'))].join(
-    '\n\n',
-  )
 }
 function markdownEntry(entry: ResumeEntry): string {
   return [

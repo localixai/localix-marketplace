@@ -5,8 +5,8 @@
  */
 import { lazy } from 'react'
 
-import type { PublishMessageContext, WorkItemLike } from '@localixai/mini-app-sdk/ui'
-import { useWorkItemSessionId } from '@localixai/mini-app-sdk/ui/work-item-session'
+import type { WorkItemLike } from '@localixai/mini-app-sdk/ui'
+import { useWorkItemProjectId } from '@localixai/mini-app-sdk/ui/work-item-project'
 import { EmptyHint } from '@localixai/kit/empty-hint'
 import type { KubeNode, KubePod, KubeResourceKind } from '../../backend/contracts'
 
@@ -27,32 +27,23 @@ const KubernetesNodeTab = lazy(() =>
 /**
  * Adapt the generic WorkItem body props to the pod tab's own props.
  *
- * Both Kubernetes kinds are session kinds — a pod tab's Exec shells into a chat's terminal, and a
- * node/deployment/service tab opens pod tabs — so each acts for the chat the host says it belongs
- * to. Without one there is no terminal and no chat to open into.
+ * Both Kubernetes kinds are project kinds — a pod tab's Exec shells into a project's terminal, and
+ * a node/deployment/service tab opens pod tabs — so each acts for the project the host says it
+ * belongs to. Without one there is no terminal and nowhere to open into.
  */
-export function KubernetesPodBody({
-  item,
-  visible,
-  publishMessageContext,
-}: {
-  item: WorkItemLike
-  visible: boolean
-  publishMessageContext: PublishMessageContext
-}) {
-  const sessionId = useWorkItemSessionId()
-  if (!sessionId) return <EmptyHint>Open this pod from a chat.</EmptyHint>
+export function KubernetesPodBody({ item, visible }: { item: WorkItemLike; visible: boolean }) {
+  const projectId = useWorkItemProjectId()
+  if (!projectId) return <EmptyHint>Open this pod in a project.</EmptyHint>
   return (
     <KubernetesPodTab
       key={item.id}
       active={visible}
-      sessionId={sessionId}
+      projectId={projectId}
       tabId={item.id}
       podName={(item.payload?.podName as string) ?? item.title}
       namespace={(item.payload?.namespace as string) ?? ''}
       context={item.payload?.context as string | undefined}
       initialPod={item.payload?.pod as KubePod | undefined}
-      publishMessageContext={publishMessageContext}
     />
   )
 }
@@ -61,14 +52,12 @@ export function KubernetesPodBody({
 export function KubernetesResourceBody({
   item,
   visible,
-  publishMessageContext,
 }: {
   item: WorkItemLike
   visible: boolean
-  publishMessageContext: PublishMessageContext
 }) {
-  const sessionId = useWorkItemSessionId()
-  if (!sessionId) return <EmptyHint>Open this resource from a chat.</EmptyHint>
+  const projectId = useWorkItemProjectId()
+  if (!projectId) return <EmptyHint>Open this resource in a project.</EmptyHint>
   if (item.payload?.resourceKind === 'node') {
     return (
       <KubernetesNodeTab
@@ -77,8 +66,7 @@ export function KubernetesResourceBody({
         name={(item.payload?.name as string) ?? item.title}
         context={item.payload?.context as string | undefined}
         initialNode={item.payload?.node as KubeNode | undefined}
-        publishMessageContext={publishMessageContext}
-      />
+        />
     )
   }
   return (
@@ -89,7 +77,6 @@ export function KubernetesResourceBody({
       name={(item.payload?.name as string) ?? item.title}
       namespace={(item.payload?.namespace as string) ?? ''}
       context={item.payload?.context as string | undefined}
-      publishMessageContext={publishMessageContext}
     />
   )
 }

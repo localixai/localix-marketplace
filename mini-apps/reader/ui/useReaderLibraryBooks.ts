@@ -45,7 +45,7 @@ export function useReaderLibraryBooks(
   }, [refresh, refreshKey])
 
   const live = useStoreChanges(
-    { miniApp: 'reader', sessionId: null },
+    { miniApp: 'reader', projectId: null },
     () => void refresh(),
     refreshKey !== null,
   )

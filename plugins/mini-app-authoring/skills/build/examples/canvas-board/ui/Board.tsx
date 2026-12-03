@@ -6,7 +6,7 @@ import {
   useCanvasCamera,
   type Node,
 } from '@localixai/kit/canvas'
-import { useWorkItemSessionId } from '@localixai/mini-app-sdk/ui/work-item-session'
+import { useWorkItemProjectId } from '@localixai/mini-app-sdk/ui/work-item-project'
 import type { Link, Look, Note } from '../shared/model'
 import { NOTE_TYPE, toFlow, type Live, type NoteData, type Selection } from './flow'
 import { NoteNode } from './NoteNode'
@@ -53,7 +53,7 @@ function Surface({
   onDelete,
 }: BoardProps) {
   const camera = useCanvasCamera()
-  const sessionId = useWorkItemSessionId()
+  const projectId = useWorkItemProjectId()
   // While a card is being dragged its position lives here; it is written once, on drop. Nodes are
   // derived from the saved board plus this, so a poll in the middle of a drag cannot fight it.
   const [live, setLive] = useState<Live>(new Map())
@@ -62,8 +62,8 @@ function Surface({
     [notes, links, live, selection],
   )
 
-  // Fit the whole board once per chat; a re-read of the board never moves the camera again.
-  const placing = useCameraPlacement(`board:${sessionId ?? ''}`, () => {
+  // Fit the whole board once per project; a re-read of the board never moves the camera again.
+  const placing = useCameraPlacement(`board:${projectId ?? ''}`, () => {
     camera.fit({ duration: 0, maxZoom: 1 })
   })
 

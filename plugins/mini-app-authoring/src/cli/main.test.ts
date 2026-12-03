@@ -189,7 +189,7 @@ describe('mini-app', () => {
       asked.push(appDir)
       const kit = fakeKit()
       kit.templateDir = PLUGIN_TEMPLATE
-      kit.manifest.apiVersion = 2
+      kit.manifest.apiVersion = 3
       return { kit, source: { dir: '/kit', from: appDir ? 'installed' : 'release' } }
     }
     expect(await runCli(['create', 'meal-log', '--no-check'], context)).toBe(0)

@@ -77,7 +77,7 @@ describe('RepoWorkspaceService', () => {
     expect(await make('/w').resolveRepoCwd('u', 's')).toBe('/w')
   })
 
-  it('returns empty / null when the session has no working dir', async () => {
+  it('returns empty / null when the project has no working dir', async () => {
     expect(await make(null).listRepoStatuses('u', 's')).toEqual([])
     expect(await make(null).resolveRepoCwd('u', 's', '/w/api')).toBeNull()
   })

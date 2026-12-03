@@ -152,7 +152,7 @@ test('a cloze card shows its blank, and fills it when turned over', async () => 
   }
 })
 
-test('the end screen counts the session, shows when the next card is, and takes the misses to the chat', async () => {
+test('the end screen counts the session, shows when the next card is, and lists the misses', async () => {
   const screen = await mount({ queue: [fx.studyCard('s1', 'Capital of France?'), fx.studyCard('s2', 'Hola')] })
   try {
     const study = await begin(screen)
@@ -168,11 +168,6 @@ test('the end screen counts the session, shows when the next card is, and takes 
     expect(summary.textContent).toContain('Remembered50%')
     expect(summary.textContent).toContain('Missed (1)')
     expect(summary.textContent).toContain('Capital of France?')
-    const explain = [...summary.querySelectorAll('button')].find((b) => b.textContent === 'Explain my misses in the chat')!
-    await screen.act(async () => click(explain))
-    expect(screen.fake.composer).toHaveLength(1)
-    expect(screen.fake.composer[0]!.text).toContain('Capital of France?')
-    expect(screen.fake.composer[0]!.text).toContain('n-s1')
 
     await screen.act(async () => click([...summary.querySelectorAll('button')].find((b) => b.textContent === 'Done')!))
     expect(screen.container.querySelector('[aria-label="Study session"]')).toBeNull()
@@ -219,7 +214,7 @@ test('P pauses and S skips the card until tomorrow, each answered with the next 
   }
 })
 
-test('a card that just became hard says so and offers a rewrite in the chat', async () => {
+test('a card that just became hard says so and opens itself for a rewrite', async () => {
   const screen = await mount({ becameHard: true })
   try {
     const study = await begin(screen)
@@ -227,11 +222,12 @@ test('a card that just became hard says so and offers a rewrite in the chat', as
     await screen.act(async () => press(study, '1'))
     await screen.settle()
     expect(study.textContent).toContain('That is a hard card now.')
-    const rewrite = [...study.querySelectorAll('button')].find((b) => b.textContent?.includes('Rewrite with the agent'))!
+    const rewrite = [...study.querySelectorAll('button')].find((b) => b.textContent?.includes('Rewrite the card'))!
     await screen.act(async () => click(rewrite))
-    expect(screen.fake.composer[0]!.text).toContain('What is the capital of France?')
-    expect(screen.fake.composer[0]!.text).toContain('recall_update_card')
-    expect(screen.fake.composer[0]!.submit).toBeUndefined()
+    await screen.settle()
+    expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain('Edit card')
+    // The dialog edits the card that became hard, not the one shown next.
+    expect(screen.fake.calls.filter((c) => c.name === 'noteGet').at(-1)?.path).toContain('n-s1')
   } finally {
     await screen.unmount()
   }

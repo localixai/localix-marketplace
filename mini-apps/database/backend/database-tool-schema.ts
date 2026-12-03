@@ -17,7 +17,6 @@ import { z } from 'zod'
 import type { DatabaseChange } from '../shared/database-changes'
 import { DATABASE_DRIVERS } from '../shared/driver-catalog'
 import { isSchemaChangingStatement } from '../shared/schema-change'
-import { fileUrlPath } from './file-url'
 import { isReadOnlyForUnknownEngine } from './read-only'
 
 export const DATABASE_ACTIONS = [
@@ -181,27 +180,6 @@ export function classifyDatabaseCallClass(input: unknown): CallClass {
     default:
       return classifyDatabaseCall(call) === 'read' ? READ_CALL : { effect: 'external' }
   }
-}
-
-/**
- * The local file a call can create or write, for the permission engine's path rules.
- *
- * The defect: the tool declared NO paths, so `connect` with `file: "/etc/app.db"` was
- * invisible to the outside-workspace rule and to every user path rule — yet the SQLite
- * driver opens a writable connection with `create`, making the file if it is missing, and
- * every later write query lands in it. `test` opens the file the same way. A server engine
- * reached by url or host touches no local path. `:memory:` is no file.
- */
-export function databaseCallPaths(input: unknown): string[] {
-  const call = (input ?? {}) as { action?: unknown; file?: unknown; url?: unknown }
-  if (call.action !== 'connect' && call.action !== 'test') return []
-  const file =
-    typeof call.file === 'string' && call.file
-      ? call.file
-      : typeof call.url === 'string'
-        ? (fileUrlPath(call.url) ?? '')
-        : ''
-  return file && file !== ':memory:' ? [file] : []
 }
 
 /**

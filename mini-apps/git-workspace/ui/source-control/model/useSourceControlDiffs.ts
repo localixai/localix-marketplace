@@ -16,8 +16,8 @@ export function selectionKey(root: string | undefined, path: string): string {
 }
 
 interface MultiFileOpen {
-  /** The chat whose repository this is — the diff opens in that chat's grid. */
-  sessionId: string
+  /** The project whose repository this is — the diff opens in that project's workspace. */
+  projectId: string
   load: () => Promise<Pick<FileDiff, 'diff' | 'truncated'>>
   path: string
   title: string
@@ -44,7 +44,7 @@ async function openMultiFile(spec: MultiFileOpen): Promise<void> {
     }
     const provenance = spec.provenance ? await spec.provenance().catch(() => null) : null
     miniAppWorkspace.openDiff({
-      sessionId: spec.sessionId,
+      projectId: spec.projectId,
       path: spec.path,
       diff: d.diff,
       title: spec.title,
@@ -68,22 +68,22 @@ async function openMultiFile(spec: MultiFileOpen): Promise<void> {
  * `rootPath` is the active repo's root (git paths are repo-root-relative); the
  * per-file openers accept an override for the multi-root grouped view.
  */
-export function useSourceControlDiffs(sessionId: string | null, rootPath: string | undefined) {
+export function useSourceControlDiffs(projectId: string | null, rootPath: string | undefined) {
   const [selected, setSelected] = useState<string | null>(null)
 
   const openDiff = async (file: RepoFileChange, staged: boolean, repoRoot?: string) => {
-    if (!sessionId) return
+    if (!projectId) return
     const root = repoRoot ?? rootPath
     setSelected(selectionKey(root, file.path))
-    await openChangedFile(sessionId, file, staged, root)
+    await openChangedFile(projectId, file, staged, root)
   }
 
   const openWorkingDiff = async (repoRoot?: string) => {
-    if (!sessionId) return
+    if (!projectId) return
     const root = repoRoot ?? rootPath
     return openMultiFile({
-      sessionId,
-      load: () => sourceControlApi.getWorkingDiff(sessionId, root),
+      projectId,
+      load: () => sourceControlApi.getWorkingDiff(projectId, root),
       path: root ? `working:${root}` : 'working-tree',
       title: 'Working tree changes',
       root,
@@ -96,27 +96,27 @@ export function useSourceControlDiffs(sessionId: string | null, rootPath: string
 
   const openCommitDiff = useCallback(
     async (hash: string) => {
-      if (!sessionId) return
+      if (!projectId) return
       return openMultiFile({
-        sessionId,
-        load: () => sourceControlApi.getCommitDiff(sessionId, hash, rootPath),
+        projectId,
+        load: () => sourceControlApi.getCommitDiff(projectId, hash, rootPath),
         path: hash,
         title: `Commit ${hash.slice(0, 7)}`,
         root: rootPath,
         empty: 'This commit has no changes',
         failure: 'Could not load the commit diff',
         // The localix provenance note, when the commit went through our commit path.
-        provenance: () => sourceControlApi.getCommitNote(sessionId, hash, rootPath),
+        provenance: () => sourceControlApi.getCommitNote(projectId, hash, rootPath),
       })
     },
-    [sessionId, rootPath],
+    [projectId, rootPath],
   )
 
   const openRangeDiff = async (from: string, to: string) => {
-    if (!sessionId) return
+    if (!projectId) return
     return openMultiFile({
-      sessionId,
-      load: () => sourceControlApi.getRangeDiff(sessionId, from, to, false, rootPath),
+      projectId,
+      load: () => sourceControlApi.getRangeDiff(projectId, from, to, false, rootPath),
       path: `${from}..${to}`,
       title: `Compare ${from.slice(0, 7)} → ${to.slice(0, 7)}`,
       root: rootPath,
@@ -126,10 +126,10 @@ export function useSourceControlDiffs(sessionId: string | null, rootPath: string
   }
 
   const openStashDiff = async (stash: { index: number; message: string }) => {
-    if (!sessionId) return
+    if (!projectId) return
     return openMultiFile({
-      sessionId,
-      load: () => sourceControlApi.getStashDiff(sessionId, stash.index, rootPath),
+      projectId,
+      load: () => sourceControlApi.getStashDiff(projectId, stash.index, rootPath),
       path: `stash@{${stash.index}}`,
       title: `Stash: ${stash.message}`,
       root: rootPath,
@@ -141,11 +141,11 @@ export function useSourceControlDiffs(sessionId: string | null, rootPath: string
   // In a multi-root project the PR section is scoped to the active repo, which may differ
   // from this hook's `rootPath` — the caller's override resolves the right repo.
   const openPrDiff = async (pr: { number: number; title: string }, repoRoot?: string) => {
-    if (!sessionId) return
+    if (!projectId) return
     const root = repoRoot ?? rootPath
     return openMultiFile({
-      sessionId,
-      load: () => sourceControlApi.getPrDiff(sessionId, pr.number, root),
+      projectId,
+      load: () => sourceControlApi.getPrDiff(projectId, pr.number, root),
       path: `pr-${pr.number}`,
       title: `PR #${pr.number}: ${pr.title}`,
       root,
@@ -156,8 +156,8 @@ export function useSourceControlDiffs(sessionId: string | null, rootPath: string
 
   // The inline "Open File" action, distinct from the row-click diff.
   const openFile = (file: RepoFileChange, repoRoot?: string) => {
-    if (!sessionId) return
-    miniAppWorkspace.openFile({ sessionId, path: toAbsPath(repoRoot ?? rootPath, file.path) })
+    if (!projectId) return
+    miniAppWorkspace.openFile({ projectId, path: toAbsPath(repoRoot ?? rootPath, file.path) })
   }
 
   /** The selected repo-relative path IF the selection belongs to this repo, else null. */

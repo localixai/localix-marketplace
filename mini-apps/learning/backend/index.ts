@@ -5,24 +5,21 @@ import { createLearningRoutes } from './routes'
 import { LearningService } from './service'
 import { LearningTutor } from './tutor'
 import { createLearningCourseTool } from './tool'
-import { createLearningContextProvider } from './context-provider'
-import { createLearningResourceProvider } from './resource-provider'
 
 export function register(ctx: MiniAppContext): MiniAppRegistration {
-  const storage = ctx.sessionStorage ?? ctx.host?.sessionStorage
-  const service = new LearningService(async (userId, sessionId) => {
-    if (!storage) throw new Error('Session storage is unavailable')
-    return storage.resolveDataDir(userId, sessionId)
+  const storage = ctx.projectStorage ?? ctx.host?.projectStorage
+  const service = new LearningService(async (userId, projectId) => {
+    if (!storage) throw new Error('Project storage is unavailable')
+    return storage.resolveDataDir(userId, projectId)
   })
   const tutor = new LearningTutor(service, ctx.host?.wake)
   const feed = createStoreChangeFeed({
     miniApp: 'learning',
     watchPath: ctx.watchPath ?? ctx.host?.watchPath,
-    resolveDir: async (userId, sessionId) =>
-      sessionId && storage ? storage.resolveDataDir(userId, sessionId) : null,
+    resolveDir: async (userId, projectId) =>
+      projectId && storage ? storage.resolveDataDir(userId, projectId) : null,
     subscribeWrites: () => () => {},
   })
-  const resourceProvider = createLearningResourceProvider(service)
   return {
     backend: [
       {
@@ -33,8 +30,6 @@ export function register(ctx: MiniAppContext): MiniAppRegistration {
           path: '/rpc/learning',
           app: createLearningRoutes(service, tutor),
         },
-        resourceProvider,
-        contextProviders: [createLearningContextProvider(service)],
       },
     ],
     tools: [createLearningCourseTool(ctx, service, tutor)],

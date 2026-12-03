@@ -1,11 +1,10 @@
 import { elapsed } from '@localixai/mini-app-sdk/agent-wait'
-import { opponentName } from '@localixai/mini-app-sdk/opponent'
 import { QUIET_DRAW_PLIES, type Game, type Move, type GameRecord } from '../../shared/game'
 import { moveName } from '../../shared/notation'
 import { other, type Side } from '../../shared/rules'
 
-/** Shared by every game: the wait's clock and the opponent in the person's words. */
-export { elapsed, opponentName }
+/** Shared by every game: the wait's clock. */
+export { elapsed }
 
 /**
  * The game in the PERSON's words — the view's headline and what a screen reader announces.
@@ -25,12 +24,12 @@ export function scoreLine(record: GameRecord): string {
 }
 
 /** "The agent played f6-e5." / "You captured d4:f6, taking a piece." */
-export function moveSentence(move: Move, game: Pick<Game, 'opponent'>): string {
+export function moveSentence(move: Move): string {
   const taken = move.captured.length
   const verb = taken > 0 ? 'captured' : 'played'
   const count = taken > 0 ? `, taking ${taken === 1 ? 'a piece' : `${taken} pieces`}` : ''
   const crowned = move.crowned ? ', and crowned a king' : ''
-  const who = move.by === 'you' ? 'You' : opponentName(game)
+  const who = move.by === 'you' ? 'You' : 'The agent'
   return `${who} ${verb} ${moveName(move)}${count}${crowned}.`
 }
 
@@ -46,7 +45,7 @@ export function headline(game: Game): string {
 
 /** How the game ended, in one sentence for the result card. */
 export function endingSentence(game: Game): string {
-  if (game.ending === 'resign') return `${opponentName(game)} resigned.`
+  if (game.ending === 'resign') return `${'The agent'} resigned.`
   if (game.ending === 'quiet')
     return `${QUIET_DRAW_PLIES / 2} moves each without a capture or a man moved.`
   const loser = game.status === 'won' ? other(game.you) : game.you
@@ -56,7 +55,7 @@ export function endingSentence(game: Game): string {
 /** What a screen reader hears when the board changes: the last move, then what it means now. */
 export function announcement(game: Game): string {
   const last = game.moves.at(-1)
-  return [last ? moveSentence(last, game) : 'New game.', `${headline(game)}.`].join(' ')
+  return [last ? moveSentence(last) : 'New game.', `${headline(game)}.`].join(' ')
 }
 
 /** Which colour the person plays next game — the other one. */

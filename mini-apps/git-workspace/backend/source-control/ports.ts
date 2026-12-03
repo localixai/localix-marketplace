@@ -188,11 +188,11 @@ export type ResolveBackend = (cwd: string) => Promise<SourceControlBackend | nul
  * Resolves the working directory a source-control op runs in; null when none can
  * be determined. `repoRoot` targets a specific repository in a multi-root project
  * (a container of several git repos) — when omitted, or not a known repo of the
- * session, the session's primary/base repo is used.
+ * project, the project's primary/base repo is used.
  */
 export type ResolveCwd = (
   userId: string,
-  sessionId: string | null,
+  projectId: string | null,
   repoRoot?: string,
 ) => Promise<string | null>
 

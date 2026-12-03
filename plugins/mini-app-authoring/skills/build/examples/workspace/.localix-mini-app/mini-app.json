@@ -2,12 +2,12 @@
   "name": "example-workspace",
   "displayName": "Example Workspace",
   "version": "0.1.0",
-  "description": "A worked example of a mini app that lives in the workspace: an editor for .http request files, a tool card, a strip above the composer, a chat action, @-mentions, and buttons that open files and run curl in the terminal.",
+  "description": "A worked example of a mini app that lives in the workspace: an editor for .http request files, a badge in the project's breadcrumb, a content action, and buttons that open files and run curl in the terminal.",
   "author": {
     "name": "Localix"
   },
   "license": "MIT",
-  "apiVersion": 2,
+  "apiVersion": 3,
   "category": "development",
   "tags": ["example", "workspace", "http", "requests", "terminal"],
   "icon": "./icon.svg",

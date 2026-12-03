@@ -10,9 +10,9 @@ persisted presentation state.
 | ------------------ | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
 | DevOps mini app    | The default-enabled `devops` manifest and its backend and UI entrypoints.                           | Docker and Kubernetes have no independent enable switch.           |
 | Provider           | A transport-specific Docker or Kubernetes backend and UI contribution set.                          | Providers keep separate routes, state, errors, and shutdown needs. |
-| Backend subsystem  | A registered route plus optional resource, context, search, live-frame, and shutdown contributions. | Its id is a host registry key, not the installable mini app id.    |
+| Backend subsystem  | A registered route plus optional search, live-frame, and shutdown contributions.                    | Its id is a host registry key, not the installable mini app id.    |
 | DevOps work item   | The restorable, global `devops` tab with Overview, Containers, and Kubernetes areas.                | Entity detail tabs are transient.                                  |
-| Resource reference | A `localix://resource/docker` or `localix://resource/k8s` URI expanded by its provider.             | Expansion adds bounded read context and performs no mutation.      |
+| Resource reference | A `localix://resource/docker` or `localix://resource/k8s` link a search hit carries.                | Its UI anchor opens the matching tab; it reads nothing.            |
 | Provider model     | The state returned by `useDocker` or `useKubernetes` and retained by the root shell.                | Live requests pause while the work item is hidden.                 |
 
 ## What you can do
@@ -21,7 +21,7 @@ persisted presentation state.
 | ----------------------------- | ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
 | Open one operations workspace | The mini app contributes one overflow launcher and one global `devops` work item.                      | The root manifest enables or disables both providers together.                                 |
 | Compare provider state        | Overview derives container, image, project, pod, deployment, node, and issue summaries.                | A failed collection shows an issue instead of treating stale data as current health.           |
-| Inspect containers            | Docker contributes inventory, details, logs, stats, processes, search, and resource references.        | Daemon access and some actions require the Docker CLI.                                         |
+| Inspect containers            | Docker contributes inventory, details, logs, stats, processes, and search.                             | Daemon access and some actions require the Docker CLI.                                         |
 | Inspect clusters              | Kubernetes contributes workloads, pods, deployments, services, nodes, metrics, search, and references. | Kubeconfig credentials, network access, and RBAC control results.                              |
 | Drive engines from an agent   | Neither backend contributes an agent tool; the agent runs `docker` and `kubectl` through `Bash`.       | CLI calls use the agent's permission rules; cluster access also requires credentials and RBAC. |
 | Navigate from resources       | Provider anchors open entity tabs or route broad URIs into the matching DevOps area.                   | Detail work items are not restored after an application restart.                               |
@@ -34,8 +34,7 @@ The root backend entrypoint registers both providers concurrently, then concaten
 and tool contributions. Docker retains subsystem id `devops:docker` and route `/rpc/docker`;
 Kubernetes retains subsystem id `devops:kubernetes` and route `/rpc/kubernetes`.
 
-Separate subsystem ids preserve provider-owned resource, context, search, WebSocket, and shutdown
-registrations. The single manifest supplies the installation identity and enable boundary.
+Separate subsystem ids preserve provider-owned search, WebSocket, and shutdown registrations. The single manifest supplies the installation identity and enable boundary.
 
 The root UI entrypoint first registers both provider contribution sets. It then contributes one
 global, restorable DevOps work item and an overflow rail viewlet whose mount owns Kubernetes
@@ -75,7 +74,7 @@ contracts live in [Docker provider internals](docker-workbench.md) and
 | Owner              | Invariant                                                                       | Failure when violated                                                         |
 | ------------------ | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
 | Root manifest      | One mini app name and one enable state cover both providers.                    | Settings can expose a provider whose compiled root cannot load independently. |
-| Root backend       | Provider subsystem ids and RPC mounts remain distinct.                          | Resources, routes, live frames, or shutdown hooks collide.                    |
+| Root backend       | Provider subsystem ids and RPC mounts remain distinct.                          | Routes, live frames, or shutdown hooks collide.                               |
 | Root UI            | Provider models mount above the area switch.                                    | Changing areas discards inventory, selection, timers, and watches.            |
 | UI artifact        | Utility scanning includes nested provider UI folders.                           | Bundled provider rows render without their layout rules.                      |
 | Provider UI        | Broad anchors route to the singleton `devops` work item.                        | Navigation creates competing workspace roots with divergent state.            |
@@ -88,7 +87,7 @@ contracts live in [Docker provider internals](docker-workbench.md) and
 
 | Input                     | Effect                                                                         | Boundary                                                    |
 | ------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------- |
-| Mini app enabled state    | Registers both backend subsystems, both resource providers, and the DevOps UI. | Docker and Kubernetes cannot be toggled separately.         |
+| Mini app enabled state    | Registers both backend subsystems and the DevOps UI.                           | Docker and Kubernetes cannot be toggled separately.         |
 | `DOCKER_HOST`             | Selects an explicit Docker endpoint.                                           | It overrides Docker context and the platform default.       |
 | Docker context and config | Supplies a context endpoint when `DOCKER_HOST` is unset.                       | Some endpoint types select the CLI fallback.                |
 | `KUBECONFIG`              | Supplies kubeconfig files to the Kubernetes client.                            | Unset uses the client's platform default.                   |
@@ -116,8 +115,8 @@ contracts live in [Docker provider internals](docker-workbench.md) and
   not restored, on shutdown.
 - A bash dangerous-pattern confirmation is an application safety gate. Cluster credentials and RBAC
   remain the enforcement boundary for the API call.
-- Provider resource references are read operations. Adding one to a message does not authorize a
-  lifecycle or cluster mutation.
+- A resource link only opens a tab. The agent reads and changes containers and clusters with its
+  own `docker` and `kubectl`, under its own permission rules.
 
 ## Related guides
 

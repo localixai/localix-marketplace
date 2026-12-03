@@ -5,7 +5,7 @@ import type { Service } from '../service'
 
 /**
  * What every tool shares: the read and write presets, the error mapping (a domain error is a call
- * that did nothing: `isError`), and the judge's deps for the calling chat.
+ * that did nothing: `isError`), and the judge's deps.
  */
 
 export interface ToolDeps {
@@ -14,10 +14,8 @@ export interface ToolDeps {
 }
 
 export const write = {
-  executionMode: 'sequential',
   mutates: true,
   classify: () => ({ effect: 'host' as const }),
-  permissionPaths: () => [],
 } as const
 
 export const remove = {
@@ -25,7 +23,7 @@ export const remove = {
   classify: () => ({ effect: 'host' as const, irreversible: true }),
 } as const
 
-export const read = { executionMode: 'parallel', mutates: false, permissionPaths: () => [] } as const
+export const read = { mutates: false } as const
 
 /** Run a tool body; a domain or import error answers `isError` with its sentence. */
 export async function run(body: () => Promise<string> | string): Promise<AgentToolResult> {
@@ -37,8 +35,8 @@ export async function run(body: () => Promise<string> | string): Promise<AgentTo
   }
 }
 
-export function judgeFor(deps: ToolDeps, sessionId: string | undefined): JudgeDeps {
-  return { core: deps.service.core, ctx: deps.ctx, sessionId }
+export function judgeFor(deps: ToolDeps): JudgeDeps {
+  return { core: deps.service.core, ctx: deps.ctx }
 }
 
 /** A deck given by id or by name: an existing id, else a name (made when new). */

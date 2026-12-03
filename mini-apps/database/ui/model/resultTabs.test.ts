@@ -10,7 +10,6 @@ import {
   deriveSqlLabel,
   emptyResultTabsState,
   formatDurationMs,
-  formatOutputLogText,
   formatSqlTimestamp,
   normalizeSql,
   openOrReuseResult,
@@ -18,7 +17,6 @@ import {
   outputResultText,
   sqlKey,
   tableKey,
-  type OutputEntry,
   type ResultOutcome,
   type ResultTabsState,
 } from './resultTabs'
@@ -307,51 +305,6 @@ describe('close + activate', () => {
     const bId = s.activeId!
     s = closeTab(s, aId)
     expect(s.activeId).toBe(bId)
-  })
-})
-
-describe('formatOutputLogText (captured as a chat snippet)', () => {
-  it('renders each entry as [ts] db> sql / [ts] result, blank-line separated', () => {
-    const log: OutputEntry[] = [
-      {
-        at: 1000,
-        db: 'mydb',
-        sql: 'SELECT 1',
-        durationMs: 12,
-        status: 'ok',
-        kind: 'select',
-        rowCount: 1,
-        message: '1 row retrieved',
-      },
-      {
-        at: 2000,
-        db: 'mydb',
-        sql: 'DROP TABLE t',
-        durationMs: 3,
-        status: 'error',
-        kind: 'error',
-        message: 'nope',
-        detail: "table t doesn't exist",
-      },
-    ]
-    const ts0 = formatSqlTimestamp(1000)
-    const ts1 = formatSqlTimestamp(2000)
-    expect(formatOutputLogText(log)).toBe(
-      `[${ts0}] mydb> SELECT 1\n[${ts0}] 1 row retrieved in 12 ms\n\n` +
-        `[${ts1}] mydb> DROP TABLE t\n[${ts1}] table t doesn't exist`,
-    )
-  })
-
-  it('falls back to a sql> prompt when the entry has no db', () => {
-    expect(
-      formatOutputLogText([
-        { at: 0, sql: 'X', durationMs: 1, status: 'ok', kind: 'ddl', message: 'completed' },
-      ]),
-    ).toContain('sql> X')
-  })
-
-  it('empty log → empty string', () => {
-    expect(formatOutputLogText([])).toBe('')
   })
 })
 

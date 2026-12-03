@@ -20,9 +20,8 @@ import { Select } from '@localixai/kit/select'
 import { Textarea } from '@localixai/kit/textarea'
 
 import type { KanbanTask } from '../../shared/contracts'
-import { HUMAN_ASSIGNEE_ID } from '../../shared/rules'
+import { AGENT_ASSIGNEE_ID, HUMAN_ASSIGNEE_ID } from '../../shared/rules'
 import { PRIORITY_PRESENTATION, type PriorityBucket } from '../model/priorityPresentation'
-import { useBoardAgents } from '../model/useBoardAgents'
 import { AttachmentField, DependencyField, FIELD_LABEL } from './create-dialog-fields'
 import { useCreateTaskForm, type PriorityValue } from './useCreateTaskForm'
 import { focusOnMount } from './focusOnMount'
@@ -34,33 +33,32 @@ const PRIORITIES: Array<{ value: PriorityValue; bucket: PriorityBucket }> = [
   { value: -1, bucket: 'low' },
 ]
 
+/** A card's owners: nobody yet, the person, or the agent working in the project's chat. */
+const OWNER_OPTIONS = [
+  { value: '', label: 'Unassigned' },
+  { value: HUMAN_ASSIGNEE_ID, label: 'You' },
+  { value: AGENT_ASSIGNEE_ID, label: 'Agent' },
+]
+
 /**
  * The "full" task-creation form (vs. the toolbar's one-line quick-add). Covers everything the
  * create contract supports: markdown description, kind, priority, the assigned agent, the epic,
  * dependencies, and attached workspace file paths.
  */
 export function CreateTaskDialog({
-  sessionId,
+  projectId,
   open,
   onClose,
   tasks,
 }: {
-  /** The chat whose board the card goes on. */
-  sessionId: string
+  /** The project whose board the card goes on. */
+  projectId: string
   open: boolean
   onClose: () => void
   tasks: KanbanTask[]
 }) {
-  const form = useCreateTaskForm({ sessionId, tasks, onClose })
+  const form = useCreateTaskForm({ projectId, tasks, onClose })
   const readyId = useId()
-  const directory = useBoardAgents(sessionId)
-  const agentOptions = [
-    { value: '', label: directory.loading ? 'Loading agents…' : 'Unassigned' },
-    // The directory lists agents only; a card can still wait on the person.
-    { value: HUMAN_ASSIGNEE_ID, label: 'You' },
-    ...directory.agents.map((a) => ({ value: a.id, label: a.name })),
-  ]
-
   return (
     <Dialog
       open={open}
@@ -134,21 +132,14 @@ export function CreateTaskDialog({
 
             <div className="col-span-2 flex flex-col gap-1.5">
               <span className={FIELD_LABEL} id="kanban-agent-label">
-                Agent <span className="text-text-faint normal-case">(optional)</span>
+                Owner <span className="text-text-faint normal-case">(optional)</span>
               </span>
               <Select
                 value={form.agent}
                 onValueChange={form.setAgent}
                 aria-labelledby="kanban-agent-label"
-                aria-describedby={directory.error ? 'kanban-agent-error' : undefined}
-                disabled={directory.agents.length === 0}
-                options={agentOptions}
+                options={OWNER_OPTIONS}
               />
-              {directory.error && (
-                <span id="kanban-agent-error" className="text-2xs text-status-error">
-                  {directory.error}
-                </span>
-              )}
             </div>
           </div>
 

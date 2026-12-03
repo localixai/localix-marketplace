@@ -14,7 +14,7 @@ import { resumeApi } from './api'
 import { mergeDocuments } from './merge'
 import { useResumeDraft } from './useResumeDraft'
 
-export function useResumes(active: boolean, sessionId: string, initialId?: string) {
+export function useResumes(active: boolean, projectId: string, initialId?: string) {
   const [resumes, setResumes] = useState<ResumeSummary[]>([])
   const [remote, setRemote] = useState<Resume | null>(null)
   const editor = useResumeDraft()
@@ -41,18 +41,18 @@ export function useResumes(active: boolean, sessionId: string, initialId?: strin
     )
   }
   const { refresh } = useFileResourceSync({
-    sessionId,
+    projectId,
     prefix: '.localix/resumes',
     enabled: active && !pending,
     resetKey: initialId,
     fallbackMs: 5_000,
     read: async (signal) => {
-      const list = await resumeApi.list(sessionId, signal)
+      const list = await resumeApi.list(projectId, signal)
       const savedBase = latest.current?.base
       const selected = list.find((item) => item.id === (savedBase?.id ?? initialId))
       const saved =
         selected && selected.revision !== savedBase?.revision
-          ? await resumeApi.get(sessionId, selected.id, signal)
+          ? await resumeApi.get(projectId, selected.id, signal)
           : null
       return { list, selected, saved, savedBase }
     },
@@ -147,12 +147,12 @@ export function useResumes(active: boolean, sessionId: string, initialId?: strin
     refresh,
     createDocument: async (document: ResumeDocument) =>
       canLeave()
-        ? action(() => resumeApi.create(sessionId, documentSchema.parse(document)))
+        ? action(() => resumeApi.create(projectId, documentSchema.parse(document)))
         : false,
     renameResume: async (resume: ResumeSummary, title: string) =>
       canLeave()
         ? action(() =>
-            resumeApi.update(sessionId, resume.id, resume.revision, [
+            resumeApi.update(projectId, resume.id, resume.revision, [
               { op: 'metadata', value: { title } },
             ]),
           )
@@ -160,13 +160,13 @@ export function useResumes(active: boolean, sessionId: string, initialId?: strin
     duplicateResume: async (resume: ResumeSummary) =>
       canLeave()
         ? action(() =>
-            resumeApi.duplicate(sessionId, resume.id, `${resume.title.slice(0, 480)} — copy`),
+            resumeApi.duplicate(projectId, resume.id, `${resume.title.slice(0, 480)} — copy`),
           )
         : false,
     deleteResume: async (resume: ResumeSummary) =>
       canLeave()
         ? action(async () => {
-            await resumeApi.remove(sessionId, resume.id, resume.revision)
+            await resumeApi.remove(projectId, resume.id, resume.revision)
             setResumes((list) => list.filter((item) => item.id !== resume.id))
             if (latest.current?.base.id === resume.id) {
               clear()
@@ -176,16 +176,16 @@ export function useResumes(active: boolean, sessionId: string, initialId?: strin
           })
         : false,
     select: (resume: ResumeSummary) => {
-      if (canLeave()) void action(() => resumeApi.get(sessionId, resume.id))
+      if (canLeave()) void action(() => resumeApi.get(projectId, resume.id))
     },
     create: (template: TemplateId = 'awal') => {
       if (canLeave())
         void action(() =>
-          resumeApi.create(sessionId, createTemplateDocument(template, 'Untitled resume')),
+          resumeApi.create(projectId, createTemplateDocument(template, 'Untitled resume')),
         )
     },
     importDocument: (document: ResumeDocument) => {
-      if (canLeave()) void action(() => resumeApi.create(sessionId, documentSchema.parse(document)))
+      if (canLeave()) void action(() => resumeApi.create(projectId, documentSchema.parse(document)))
     },
     save: async () => {
       setValidationVisible(true)
@@ -195,7 +195,7 @@ export function useResumes(active: boolean, sessionId: string, initialId?: strin
           documentSchema.parse(editing.history.value)
           const operations = documentOperations(editing.base.document, editing.history.value)
           return operations.length
-            ? resumeApi.update(sessionId, editing.base.id, editing.base.revision, operations)
+            ? resumeApi.update(projectId, editing.base.id, editing.base.revision, operations)
             : Promise.resolve(editing.base)
         })
     },
@@ -204,7 +204,7 @@ export function useResumes(active: boolean, sessionId: string, initialId?: strin
       if (document)
         void action(() =>
           resumeApi.create(
-            sessionId,
+            projectId,
             documentSchema.parse({
               ...document,
               title: `${document.title.slice(0, 480)} — variant`,
@@ -228,7 +228,7 @@ export function useResumes(active: boolean, sessionId: string, initialId?: strin
     duplicate: () => {
       if (base && canLeave())
         void action(() =>
-          resumeApi.duplicate(sessionId, base.id, `${base.document.title.slice(0, 480)} — variant`),
+          resumeApi.duplicate(projectId, base.id, `${base.document.title.slice(0, 480)} — variant`),
         )
     },
     discard: () => {
@@ -240,12 +240,12 @@ export function useResumes(active: boolean, sessionId: string, initialId?: strin
     },
     restore: (target: string) => {
       if (base && canLeave())
-        void action(() => resumeApi.restore(sessionId, base.id, base.revision, target))
+        void action(() => resumeApi.restore(projectId, base.id, base.revision, target))
     },
     remove: () => {
       if (base)
         void action(async () => {
-          await resumeApi.remove(sessionId, base.id, base.revision)
+          await resumeApi.remove(projectId, base.id, base.revision)
           if (lifecycle.current.alive) {
             setResumes((list) => list.filter((item) => item.id !== base.id))
             clear()

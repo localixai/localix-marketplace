@@ -1,12 +1,13 @@
 /**
- * Last-known live state of each chart, keyed by its CHAT and the chart tab id
+ * Last-known live state of each chart, keyed by its PROJECT and the chart tab id
  * (`tradingChartTabId(connectionId, symbol)` — identity lives in the key, like
  * `chartControlBus`) — the QUERY side of agent chart control.
  *
- * Keyed by chat because a chart is a session tab: two chats can each hold BTC, and keyed by
- * market alone their timeframes, viewports and last bars overwrote each other, so one chat's
- * agent read — and its titlebar listed — the other chat's chart. The market's PERSISTED prefs
- * (drawings, indicators, chart type) stay keyed by market; only this live state is per chat. The mounted chart PUBLISHES into it
+ * Keyed by project because a chart is a project tab: two projects can each hold BTC, and keyed by
+ * market alone their timeframes, viewports and last bars overwrote each other, so one project's
+ * agent read — and its titlebar listed — the other project's chart. The market's PERSISTED prefs
+ * (drawings, indicators, chart type) stay keyed by market; only this live state is per project.
+ * The mounted chart PUBLISHES into it
  * from the subscriptions it already runs (timeframe choice, chart-type / indicator effects, the
  * visible-range handler, the candle push), so answering a `snapshot` command is a plain Map read —
  * no request/response reaching into React internals, mirroring how `chartControlBus` kept the
@@ -28,7 +29,7 @@ export interface ChartTabState {
   /** True while the tab is on screen (owned by TradingChartTab's mount effect). */
   mounted: boolean
   /** What reopens this chart — published by the mounted tab, so a reader with only the store (the
-   *  titlebar) can list and focus this chat's charts without decoding the host's tab ids. */
+   *  titlebar) can list and focus this project's charts without decoding the host's tab ids. */
   market?: OpenChartArgs
   timeframe?: string
   chartType?: ChartTypeToken
@@ -53,9 +54,9 @@ const MAX_ENTRIES = 64
 
 const states = new Map<string, ChartTabState>()
 
-/** The entry key: chat, then the chart tab id. NUL never appears in either. */
+/** The entry key: project, then the chart tab id. NUL never appears in either. */
 const SEPARATOR = '\u0000'
-const keyOf = (sessionId: string, tabId: string) => `${sessionId}${SEPARATOR}${tabId}`
+const keyOf = (projectId: string, tabId: string) => `${projectId}${SEPARATOR}${tabId}`
 
 /**
  * The floor between announcements, in ms.
@@ -85,9 +86,9 @@ function announce(): void {
 }
 
 export const chartStateStore = {
-  /** Merge a partial update into the chat's chart state (upsert — first write creates it). */
-  patch(sessionId: string, tabId: string, partial: Partial<ChartTabState>): void {
-    const key = keyOf(sessionId, tabId)
+  /** Merge a partial update into the project's chart state (upsert — first write creates it). */
+  patch(projectId: string, tabId: string, partial: Partial<ChartTabState>): void {
+    const key = keyOf(projectId, tabId)
     const current = states.get(key)
     if (!current && states.size >= MAX_ENTRIES) {
       const oldest = states.keys().next().value
@@ -98,21 +99,21 @@ export const chartStateStore = {
   },
 
   /** Keep the last-known state but record that the tab left the screen. */
-  markUnmounted(sessionId: string, tabId: string): void {
-    const key = keyOf(sessionId, tabId)
+  markUnmounted(projectId: string, tabId: string): void {
+    const key = keyOf(projectId, tabId)
     const current = states.get(key)
     if (current) states.set(key, { ...current, mounted: false })
     announce()
   },
 
-  get(sessionId: string, tabId: string): ChartTabState | undefined {
-    return states.get(keyOf(sessionId, tabId))
+  get(projectId: string, tabId: string): ChartTabState | undefined {
+    return states.get(keyOf(projectId, tabId))
   },
 
-  /** One chat's charts as `[tabId, state]`, newest write last — for a reader with no tab id in
-   *  hand. Never another chat's: that is the whole point of the key. */
-  ofSession(sessionId: string): ReadonlyArray<readonly [string, ChartTabState]> {
-    const prefix = `${sessionId}${SEPARATOR}`
+  /** One project's charts as `[tabId, state]`, newest write last — for a reader with no tab id in
+   *  hand. Never another project's: that is the whole point of the key. */
+  ofProject(projectId: string): ReadonlyArray<readonly [string, ChartTabState]> {
+    const prefix = `${projectId}${SEPARATOR}`
     return Array.from(states.entries()).flatMap(([key, state]) =>
       key.startsWith(prefix) ? [[key.slice(prefix.length), state] as const] : [],
     )

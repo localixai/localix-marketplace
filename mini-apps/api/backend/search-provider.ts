@@ -13,7 +13,7 @@ import {
   type SearchHit,
   type SearchProvider,
 } from '@localixai/mini-app-sdk/backend'
-import type { ResourceRequestPort } from './resource-provider'
+import type { ResourceRequestPort } from './request-port'
 import { redactSpec } from './store'
 import { buildRequestUri } from './uri'
 
@@ -44,7 +44,7 @@ export function createRestSearchProvider(port: ResourceRequestPort): SearchProvi
       let all
       try {
         all = await port.list(userId, {
-          sessionId: query.sessionId ?? undefined,
+          projectId: query.projectId ?? undefined,
         })
       } catch {
         return []

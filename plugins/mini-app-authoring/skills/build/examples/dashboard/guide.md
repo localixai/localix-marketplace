@@ -12,6 +12,5 @@ doing; not for income, accounts or anything outside USD expenses._
 
 # Answer about the numbers
 
-While the Spending tab is open, the person's message carries what it shows: answer from it. Call
-`example_dashboard_report` when nothing is attached or for a fresh read. Quote its figures as they
-are; never recompute them.
+Call `example_dashboard_report` before you answer about the numbers: you do not see the screen, and
+it reports the figures the screen shows. Quote them as they are; never recompute them.

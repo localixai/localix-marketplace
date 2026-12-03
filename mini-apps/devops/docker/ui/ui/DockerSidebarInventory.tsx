@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { useWorkItemSessionId } from '@localixai/mini-app-sdk/ui/work-item-session'
+import { useWorkItemProjectId } from '@localixai/mini-app-sdk/ui/work-item-project'
 import type { DockerContainer } from '../../backend/contracts'
 import { EmptyHint, LoadingHint } from '@localixai/kit/empty-hint'
 import { SectionLabel } from '@localixai/kit/section-label'
@@ -93,14 +93,14 @@ function ContainerInventory({
   groups: ReturnType<typeof groupContainers>
   actions: DockerSidebarActions
 }) {
-  // The container tab opens in THIS workspace's chat — the one its Exec will shell into.
-  const sessionId = useWorkItemSessionId()
+  // The container tab opens in THIS workspace's project — the one its Exec will shell into.
+  const projectId = useWorkItemProjectId()
   // One bundle for the whole list: rows report their own container back, so a
   // container that did not change keeps identical props and the memo holds.
   const rowActions = useMemo<ContainerRowActions>(
     () => ({
       onOpen: (container) => {
-        if (sessionId) openDockerContainerTab(sessionId, container.id, container.name)
+        if (projectId) openDockerContainerTab(projectId, container.id, container.name)
       },
       onStart: (container) =>
         void actions.runContainerAction(container.id, () =>
@@ -119,7 +119,7 @@ function ContainerInventory({
           dockerApi.remove(container.id, container.state === 'running'),
         ),
     }),
-    [actions, sessionId],
+    [actions, projectId],
   )
 
   if (groups.length === 0) {

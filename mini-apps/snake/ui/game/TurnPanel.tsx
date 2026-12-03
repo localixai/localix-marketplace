@@ -1,27 +1,16 @@
-import {
-  CircleAlert,
-  CircleX,
-  Keyboard,
-  Play,
-  RefreshCw,
-  RotateCcw,
-  Square,
-  Trophy,
-} from 'lucide-react'
-import { ActivityOrb } from '@localixai/kit/activity-orb'
+import { CircleX, Keyboard, RefreshCw, RotateCcw, Trophy } from 'lucide-react'
 import { Button } from '@localixai/kit/button'
 import { GameProblem, GameStatus } from '@localixai/kit/game-status'
-import { IconButton } from '@localixai/kit/icon-button'
 import { cn } from '@localixai/mini-app-sdk/ui/classes'
 
-import { modelPlays, stopped, type Game } from '../../shared/game'
-import { announcement, headline, mayContinue, resultLine, scoreLine, spokenHeadline } from './copy'
+import type { Game } from '../../shared/game'
+import { announcement, headline, resultLine, scoreLine, spokenHeadline } from './copy'
 
 /**
  * The game's state on the same surfaces as the other games, none of them under the board and none
- * that moves it: {@link TurnStatus} (the state and the score) and {@link PlayToggle} in the control
- * row, {@link TurnProblem} over the top of the board when the model stopped on its own, and
- * {@link GameOver}, the card that rises over the board when the game ends.
+ * that moves it: {@link TurnStatus} (the state and the score) in the control row,
+ * {@link TurnProblem} over the top of the board when a request failed, and {@link GameOver}, the
+ * card that rises over the board when the game ends.
  */
 export function TurnStatus({
   game,
@@ -34,7 +23,7 @@ export function TurnStatus({
   return (
     <>
       <GameStatus
-        icon={game.status === 'playing' && <StateIcon game={game} />}
+        icon={game.status === 'playing' && <StateIcon />}
         title={headline(game, running)}
         detail={scoreLine(game)}
       />
@@ -45,99 +34,24 @@ export function TurnStatus({
   )
 }
 
-/**
- * Stop or Continue the model, one control in one place: present for as long as the model holds the
- * board, so the row keeps its width as the model starts, stops and finishes.
- */
-export function PlayToggle({
-  game,
-  sending,
-  onContinue,
-  onStop,
-}: {
-  game: Game
-  sending: boolean
-  onContinue: () => void
-  onStop: () => void
-}) {
-  if (game.mode !== 'model') return null
-  if (modelPlays(game) && game.waiting?.status === 'thinking')
-    return (
-      <IconButton aria-label="Stop" tooltip="Stop" size="lg" onClick={onStop} disabled={sending}>
-        <Square />
-      </IconButton>
-    )
-  return (
-    <IconButton
-      aria-label="Continue"
-      tooltip="Continue"
-      size="lg"
-      onClick={onContinue}
-      disabled={sending || !mayContinue(game)}
-    >
-      <Play />
-    </IconButton>
-  )
-}
-
-/**
- * A failed request, or a model that stopped without being asked to, with the way out. A stop the
- * person pressed is only "Paused" in the status: nothing went wrong.
- */
-export function TurnProblem({
-  game,
-  error,
-  sending,
-  onRetry,
-  onContinue,
-  onPlayYourself,
-}: {
-  game: Game
-  error: string | null
-  sending: boolean
-  onRetry: () => void
-  onContinue: () => void
-  onPlayYourself: () => void
-}) {
-  if (error)
-    return (
-      <GameProblem
-        title={error}
-        actions={
-          <Button size="sm" variant="secondary" onClick={onRetry}>
-            <RefreshCw data-icon="inline-start" />
-            Retry
-          </Button>
-        }
-      />
-    )
-  const waiting = game.waiting
-  if (!modelPlays(game) || waiting?.status !== 'unreachable' || stopped(game)) return null
+/** A failed request, with the way out. */
+export function TurnProblem({ error, onRetry }: { error: string | null; onRetry: () => void }) {
+  if (!error) return null
   return (
     <GameProblem
-      title="The decision model stopped"
-      description={waiting.reason}
+      title={error}
       actions={
-        <>
-          <Button size="sm" variant="secondary" onClick={onContinue} disabled={sending}>
-            <Play data-icon="inline-start" />
-            Try again
-          </Button>
-          <Button size="sm" variant="ghost" onClick={onPlayYourself} disabled={sending}>
-            Play it yourself
-          </Button>
-        </>
+        <Button size="sm" variant="secondary" onClick={onRetry}>
+          <RefreshCw data-icon="inline-start" />
+          Retry
+        </Button>
       }
     />
   )
 }
 
-function StateIcon({ game }: { game: Game }) {
-  const icon = 'size-4 shrink-0'
-  if (game.mode === 'user') return <Keyboard className={cn(icon, 'text-text-soft')} aria-hidden />
-  if (game.waiting?.status === 'unreachable')
-    return <CircleAlert className={cn(icon, 'text-status-warning')} aria-hidden />
-  return <ActivityOrb className="size-4" />
+function StateIcon() {
+  return <Keyboard className="size-4 shrink-0 text-text-soft" aria-hidden />
 }
 
 export function GameOver({

@@ -13,28 +13,28 @@ import {
 import { buildChartDrawings } from './manage-chart-draw'
 import { type ChartDetectPort, runChartDetect } from './manage-chart-detect'
 import { DEFAULT_PUBLIC_EXCHANGE_ID, publicConnectionId } from './public-connection'
+import type { ChartCommandSink } from './chart-channel'
 
 /**
  * `manage_chart` — the agent's hands on the Trading workspace's chart. ONE tool, one action enum
  * (open / set_timeframe / set_indicators / set_chart_type / navigate), mirroring `manage_orders`.
  *
- * Route B (typed command stream): it does not touch the venue at all — it validates, resolves the
- * connection, and emits ONE command payload as a `mini-app.command` stream frame
- * (`session.emitCommand` → `mini-app.command` → miniAppCommandBus), keyed `trading`/`chart`.
- * Replayable + non-coalescing: two back-to-back commands both arrive, and a reconnecting client
- * still receives what it missed (deduped by the envelope's commandId). The trading UI's sink
- * opens/focuses the chart tab and applies the command — unless the run belongs to a BACKGROUND
- * session, in which case the sink applies without stealing focus. Mutating actions are
- * fire-and-forget: the result text states what was COMMANDED — the chart in the UI is where it
- * shows. `snapshot` is the one ROUND-TRIP: it awaits the sink's reply over the mini-app-command
- * registry (`emitCommandWithReply`, correlated by commandId) and is strictly read-only — the sink
- * answers from its state store and never opens the tab.
+ * It does not touch the venue at all: it validates, resolves the connection, and sends ONE command
+ * payload to the Localix windows that show the calling run's project, over Trading's own chart
+ * channel (`chart-channel.ts`), keyed `trading`/`chart`. Non-coalescing: two back-to-back commands
+ * both arrive. The trading UI's sink opens/focuses the chart tab in that project and applies the
+ * command. Mutating actions are fire-and-forget: the result text states what was COMMANDED — the
+ * chart in the UI is where it shows. `snapshot` is the one ROUND-TRIP: it awaits the window's
+ * reply (correlated by commandId) and is strictly read-only — the sink answers from its state
+ * store and never opens the tab.
  */
 
 export interface ManageChartToolOptions {
   port: ChartDetectPort & {
     listConnections(): Promise<MarketDataConnection[]>
   }
+  /** The chart channel of a project; absent where no window can be reached (tests, detect). */
+  channel?: (projectId: string) => ChartCommandSink | undefined
 }
 
 const errText = (err: unknown) => (err instanceof Error ? err.message : String(err))
@@ -100,8 +100,6 @@ export function describeChartCommand(payload: ChartCommandPayload, venueName: st
 export function createManageChartTool(options: ManageChartToolOptions) {
   return defineAgentTool({
     name: 'manage_chart',
-    activeVerb: 'Controlling the chart',
-    availability: { requiredCapabilities: ['workbench-ui'] },
     description:
       "Control the live candlestick chart in the user's Trading workspace (UI only — it never reads or trades the " +
       "venue; use market_data for numbers). Every action targets one market's chart tab by symbol (+ optional " +
@@ -135,7 +133,6 @@ export function createManageChartTool(options: ManageChartToolOptions) {
       're-detect replaces). The other commands take effect in the UI the user is looking at; their result text ' +
       'confirms what was commanded.',
     inputSchema: manageChartInputSchema,
-    executionMode: 'sequential',
     // Commands move the user's view, never durable state (see `manage-chart-class.ts`).
     mutates: false,
     classify: classifyManageChartCall,
@@ -160,16 +157,23 @@ export function createManageChartTool(options: ManageChartToolOptions) {
         }
       }
 
-      const session = context?.session
+      const projectId = context?.project?.id
+      const chart = projectId ? options.channel?.(projectId) : undefined
 
-      if (input.action === 'detect') return runChartDetect(options.port, target, input, session)
+      if (input.action === 'detect') return runChartDetect(options.port, target, input, chart)
 
-      if (!session?.emitCommand) {
+      if (!chart?.emitCommand) {
         return {
           content:
             'The chart cannot be controlled from this run — no UI command channel is available.',
           isError: true,
         }
+      }
+      const unreachable = {
+        content:
+          'No Localix window shows this project, so the chart could not be reached. Ask the person ' +
+          'to open the project in Localix, then try again.',
+        isError: true,
       }
 
       // Batch draw: the agent handed a whole `drawings` array — emit ONE add command per shape in
@@ -178,13 +182,14 @@ export function createManageChartTool(options: ManageChartToolOptions) {
       if (input.action === 'draw' && input.drawings !== undefined) {
         const drawings = buildChartDrawings(input)
         for (const drawing of drawings) {
-          session.emitCommand(TRADING_MINI_APP, TRADING_CHART_CHANNEL, {
+          const sent = chart.emitCommand(TRADING_MINI_APP, TRADING_CHART_CHANNEL, {
             action: 'draw',
             connectionId: target.id,
             symbol: input.symbol,
             drawMode: 'add',
             drawing,
           })
+          if (sent === false) return unreachable
         }
         return {
           content: drawings.length
@@ -201,7 +206,7 @@ export function createManageChartTool(options: ManageChartToolOptions) {
         // READ-BACK round-trip: await the UI sink's reply (correlated by the frame's
         // commandId). The sink answers from its chart-state store without opening or
         // focusing anything — snapshot is read-only by contract.
-        if (!session.emitCommandWithReply) {
+        if (!chart.emitCommandWithReply) {
           return {
             content:
               'Chart state cannot be read from this run — the host has no UI reply channel. ' +
@@ -209,7 +214,7 @@ export function createManageChartTool(options: ManageChartToolOptions) {
             isError: true,
           }
         }
-        const outcome = await session.emitCommandWithReply(
+        const outcome = await chart.emitCommandWithReply(
           TRADING_MINI_APP,
           TRADING_CHART_CHANNEL,
           payload,
@@ -233,13 +238,12 @@ export function createManageChartTool(options: ManageChartToolOptions) {
         return {
           content: describeChartSnapshot(snap, target.name),
           details: { ...details, mounted: snap.mounted },
-          // A live-state read: when the agent snapshots the same chart again, the
-          // older read is superseded in the model context (per-resource key).
-          supersedeKey: `trading:chart:${target.id}:${payload.symbol}`,
         }
       }
 
-      session.emitCommand(TRADING_MINI_APP, TRADING_CHART_CHANNEL, payload)
+      if (chart.emitCommand(TRADING_MINI_APP, TRADING_CHART_CHANNEL, payload) === false) {
+        return unreachable
+      }
       return {
         content: describeChartCommand(payload, target.name),
         details,

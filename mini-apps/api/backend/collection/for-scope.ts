@@ -1,12 +1,12 @@
 /**
- * The collection for WHERE the caller is — one store per project/session root, resolved per call.
+ * The collection for WHERE the caller is — one store per project root, resolved per call.
  *
- * A mini app backend is wired once, so it cannot hold "the" store: the user switches session, the
+ * A mini app backend is wired once, so it cannot hold "the" store: the user switches project, the
  * project changes underneath it, and a captured store would keep reading the first project it ever
  * saw. Both entry points therefore ask for a root every time:
  *
  *   - a ROUTE reads `c.env.cwd`, which the host resolves per request (`MiniAppRouteScope`);
- *   - the AGENT TOOL reads `ctx.cwd`, which the per-run mini app load already sets to the session's
+ *   - the AGENT TOOL reads `ctx.cwd`, which the per-run mini app load already sets to the project's
  *     working directory.
  *
  * Stores are memoized by root because a store is a handle to a directory, not state — building one
@@ -36,19 +36,19 @@ export function bindEnvironmentStateDir(dir: string): void {
   stateDir = dir
 }
 
-/** The collection directory for a session working directory. The host already scoped `cwd`. */
+/** The collection directory for a project working directory. The host already scoped `cwd`. */
 export function collectionRootFor(cwd: string): string {
   return path.join(cwd, COLLECTION_DIR)
 }
 
 /**
- * The store for a project working directory and, normally, one session.
+ * The store for a project working directory.
  *
  * `cwd` may be absent — a host with no scope resolver, or a tool load without one — and the
  * fallback is the process's own directory rather than a throw: the mini app's job is to serve the
  * requests it can find, and `process.cwd()` is what every other unscoped path in this app means.
  */
-export function collectionFor(cwd: string | undefined, _sessionId?: string): CollectionStore {
+export function collectionFor(cwd: string | undefined, _projectId?: string): CollectionStore {
   const root = collectionRootFor(cwd || process.cwd())
   const existing = byRoot.get(root)
   if (existing) return existing
@@ -58,17 +58,15 @@ export function collectionFor(cwd: string | undefined, _sessionId?: string): Col
 }
 
 /** The environments of the collection at `cwd`, memoized the same way and for the same reason. */
-export function environmentsFor(cwd: string | undefined, sessionId?: string): EnvironmentService {
+export function environmentsFor(cwd: string | undefined, projectId?: string): EnvironmentService {
   const root = collectionRootFor(cwd || process.cwd())
   const existing = environmentsByRoot.get(root)
   if (existing) return existing
   const service = createFileEnvironmentService(
     createFileEnvironmentStore(root),
-    // A session-owned collection keeps its active pointer beside its JSON files. The hidden
-    // state folder is skipped by the request walker and makes two sessions independent even
-    // when they share the same project cwd. Unscoped collections use the mini app's state
-    // directory.
-    createActiveEnvironmentStore(sessionId ? path.join(root, '.state') : (stateDir ?? root)),
+    // A project-owned collection keeps its active pointer beside its JSON files, in a hidden state
+    // folder the request walker skips. Unscoped collections use the mini app's state directory.
+    createActiveEnvironmentStore(projectId ? path.join(root, '.state') : (stateDir ?? root)),
     root,
     // Resolve the process-wide host seams at the moment of use. Mini app inspection can create this
     // memoized service before the boot backend binds native Vault; freezing the three values here

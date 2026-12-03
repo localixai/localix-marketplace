@@ -10,10 +10,10 @@ import { readAgentView, reportGraphView, subscribeAgentView } from './agent-view
 import type { AgentView } from '../shared/view'
 import { createGraphRoutes } from './routes'
 
-/** The next request pushed to the chat's tab — what the open map would receive. */
-function nextAgentView(root: string, sessionId: string): Promise<AgentView> {
+/** The next request pushed to the project's tab — what the open map would receive. */
+function nextAgentView(root: string, projectId: string): Promise<AgentView> {
   return new Promise((resolve) => {
-    const off = subscribeAgentView(root, sessionId, (event) => {
+    const off = subscribeAgentView(root, projectId, (event) => {
       if (event.kind !== 'agent') return
       queueMicrotask(off)
       resolve(event.agent)
@@ -44,20 +44,20 @@ async function setup() {
   } as unknown as MiniAppContext
   const tools = createGraphTools(ctx)
   await projectIndex(ctx.dataDir, root).ready(20_000)
-  const call = (name: string, input: object, sessionId = 'chat-a') =>
+  const call = (name: string, input: object, projectId = 'project-a') =>
     tools
       .find((tool) => tool.name === name)!
       .execute('call', input as never, undefined, undefined, {
-        session: { id: sessionId },
+        project: { id: projectId },
       } as never) as Promise<{ content: string; isError?: boolean }>
   return { root: projectIndex(ctx.dataDir, root).root, call, dataDir: ctx.dataDir }
 }
 
-test('the camera route validates JSON and confirms the requested move in its own chat', async () => {
+test('the camera route validates JSON and confirms the requested move in its own project', async () => {
   const { root, call, dataDir } = await setup()
   const routes = createGraphRoutes(dataDir)
   const pending = call('code_graph_view', { kind: 'zoom', zoom: 1.5 })
-  const request = await nextAgentView(root, 'chat-a')
+  const request = await nextAgentView(root, 'project-a')
   const report = {
     revision: request.revision,
     scope: 'dir:',
@@ -68,7 +68,7 @@ test('the camera route validates JSON and confirms the requested move in its own
     visible: ['file:a.ts'],
   }
   const response = await routes.request(
-    '/camera/report?sessionId=chat-a',
+    '/camera/report?projectId=project-a',
     {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -79,7 +79,7 @@ test('the camera route validates JSON and confirms the requested move in its own
   expect(response.status).toBe(200)
   expect((await pending).content).toContain('150%')
   const invalid = await routes.request(
-    '/camera/report?sessionId=chat-a',
+    '/camera/report?projectId=project-a',
     {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -103,24 +103,24 @@ test('search scopes namesakes and resolves exact ids and multiword queries', asy
   )
 })
 
-test('show rejects ambiguous targets and opens a bounded lens only in the requesting chat', async () => {
+test('show rejects ambiguous targets and opens a bounded lens only in the requesting project', async () => {
   const { root, call } = await setup()
   expect((await call('code_graph_show', { nodes: ['shared'] })).isError).toBe(true)
-  expect(readAgentView(root, 'chat-a')).toBeUndefined()
+  expect(readAgentView(root, 'project-a')).toBeUndefined()
   expect(
     (await call('code_graph_show', { nodes: ['sym:a.ts#alpha'], mode: 'lens' })).isError,
   ).toBeUndefined()
-  expect(readAgentView(root, 'chat-a')).toMatchObject({
+  expect(readAgentView(root, 'project-a')).toMatchObject({
     scope: 'file:a.ts',
     trail: ['sym:a.ts#alpha'],
   })
-  expect(readAgentView(root, 'chat-b')).toBeUndefined()
+  expect(readAgentView(root, 'project-b')).toBeUndefined()
   expect((await call('code_graph_show', { nodes: ['file:a.ts'], mode: 'lens' })).isError).toBe(true)
 })
 
 test('inspect describes a fresh UI report rather than guessing which nodes are visible', async () => {
   const { root, call } = await setup()
-  reportGraphView(root, 'chat-a', {
+  reportGraphView(root, 'project-a', {
     revision: 0,
     scope: 'file:a.ts',
     trail: ['sym:a.ts#alpha'],
@@ -132,7 +132,7 @@ test('inspect describes a fresh UI report rather than guessing which nodes are v
   const result = await call('code_graph_view', { kind: 'inspect' })
   expect(result.content).toContain('125%')
   expect(result.content).toContain('sym:a.ts#alpha')
-  expect((await call('code_graph_view', { kind: 'inspect' }, 'chat-b')).content).toContain(
+  expect((await call('code_graph_view', { kind: 'inspect' }, 'project-b')).content).toContain(
     'No fresh report',
   )
 })

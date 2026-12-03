@@ -1,7 +1,6 @@
 import { loadString, saveString } from '@localixai/mini-app-sdk/ui/storage'
 
 export type DockerContainerPanel = 'logs' | 'stats' | 'top'
-export type DockerContainerSection = 'logs' | 'stats' | 'processes'
 
 const PANEL_STORAGE_KEY = 'localix_docker_panel'
 
@@ -52,8 +51,4 @@ export function containerPollNeeded({
 /** Whether an event's subject is this tab's container (either id may be the short form). */
 export function sameContainer(eventId: string, containerId: string): boolean {
   return Boolean(eventId) && (eventId.startsWith(containerId) || containerId.startsWith(eventId))
-}
-
-export function dockerContainerSection(panel: DockerContainerPanel): DockerContainerSection {
-  return panel === 'top' ? 'processes' : panel
 }

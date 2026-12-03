@@ -148,7 +148,7 @@ export function registerRequestEditRoutes<TSchema extends Schema>(
         if (!existing) return c.json(REQUEST_NOT_FOUND, 404)
         const merged = mergeAuth(existing.spec.auth, c.req.valid('json').auth)
         // A LITERAL typed into the auth editor is moved into the vault BEFORE it can reach a file:
-        // session JSON is not a credential store, so the store refuses a literal outright. The same
+        // project JSON is not a credential store, so the store refuses a literal outright. The same
         // `vaultLiteralAuth` the importer uses, so a credential pasted
         // into a cURL command and one typed into the editor take the identical path — create-only,
         // so it can never overwrite a key another integration depends on, and a vault that refuses

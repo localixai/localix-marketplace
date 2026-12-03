@@ -107,18 +107,12 @@ export function renderDbRows(columns: Array<{ name: string }>, rows: unknown[][]
 export function createDbQueryTool(options: DbQueryToolOptions) {
   return defineAgentTool({
     name: 'db_query',
-    activeVerb: 'Querying database',
     description:
       "Run a query against a database the user connected in the Database workbench — SQL for SQLite/Postgres/MySQL/SQL Server, or the engine's native command language for Redis / MongoDB / Elasticsearch. Returns a compact text table for row results (capped at 50 rows) or an affected-row count. For wide or large tables, select the specific columns you need and add a LIMIT — a `SELECT *` dump is token-expensive. Runs against the user's real database — treat writes/DDL with care.",
     inputSchema,
-    executionMode: 'sequential',
     // Honest about writing (its description already said "treat writes/DDL with care"),
     // which is what puts a DDL/DML call behind the ask-mode confirmation.
     mutates: true,
-    // This tool can mutate a configured remote database, never a filesystem path.
-    // Declaring the empty target set here keeps that decision mini-app-owned instead
-    // of requiring a host-side exemption keyed by this concrete tool name.
-    permissionPaths: () => [],
     /**
      * …and honest that a SELECT is not a write, which is what keeps reads free of the
      * confirmation. Without the pair, declaring `mutates` would gate every call — reads

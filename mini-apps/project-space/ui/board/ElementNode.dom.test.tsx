@@ -47,7 +47,7 @@ async function mountElement(type: string, props: Record<string, unknown>) {
   document.body.append(host)
   const root = createRoot(host)
   const actions: BoardActions = {
-    sessionId: 'board-chat',
+    projectId: 'board-chat',
     flags,
     apply: (ops) => {
       writes.push(ops)
@@ -216,7 +216,7 @@ test('the file button opens once per click without also invoking the card open o
     await board.click(button)
     await board.doubleClick(button)
     expect(open).toHaveBeenCalledTimes(1)
-    expect(open).toHaveBeenCalledWith({ sessionId: 'board-chat', path: 'src/app.ts' })
+    expect(open).toHaveBeenCalledWith({ projectId: 'board-chat', path: 'src/app.ts' })
     expect(board.focuses).toEqual(['a'])
     expect(board.edits).toEqual([])
     await board.doubleClick(board.host.querySelector('.react-flow__node .text-xs')!)

@@ -19,22 +19,22 @@ import { client } from './client'
 
 export const historyWrites = {
   async commit(
-    sessionId: string,
+    projectId: string,
     message: string,
     repoRoot?: string,
   ): Promise<SourceControlMutation> {
     return unwrapMiniAppResponse<SourceControlMutation>(
-      await client.rpc['source-control'].commit.$post({ json: { sessionId, message, repoRoot } }),
+      await client.rpc['source-control'].commit.$post({ json: { projectId, message, repoRoot } }),
     )
   },
 
   async amend(
-    sessionId: string,
+    projectId: string,
     message: string,
     repoRoot?: string,
   ): Promise<SourceControlMutation> {
     return unwrapMiniAppResponse<SourceControlMutation>(
-      await client.rpc['source-control'].amend.$post({ json: { sessionId, message, repoRoot } }),
+      await client.rpc['source-control'].amend.$post({ json: { projectId, message, repoRoot } }),
     )
   },
 
@@ -42,13 +42,13 @@ export const historyWrites = {
 
   /** Discard ALL uncommitted changes (optionally untracked too). Destructive. */
   async nuke(
-    sessionId: string,
+    projectId: string,
     removeUntracked: boolean,
     repoRoot?: string,
   ): Promise<SourceControlMutation> {
     return unwrapMiniAppResponse<SourceControlMutation>(
       await client.rpc['source-control'].nuke.$post({
-        json: { sessionId, removeUntracked, repoRoot },
+        json: { projectId, removeUntracked, repoRoot },
       }),
     )
   },
@@ -57,49 +57,49 @@ export const historyWrites = {
 
   /** Create a NEW commit undoing `hash` (history-preserving); throws git_revert_conflict on conflict. */
   async revertCommit(
-    sessionId: string,
+    projectId: string,
     hash: string,
     repoRoot?: string,
   ): Promise<SourceControlMutation> {
     return unwrapMiniAppResponse<SourceControlMutation>(
-      await client.rpc['source-control'].revert.$post({ json: { sessionId, hash, repoRoot } }),
+      await client.rpc['source-control'].revert.$post({ json: { projectId, hash, repoRoot } }),
     )
   },
 
   /** Replay `hash` onto the current branch; throws git_cherry_pick_conflict on conflict. */
   async cherryPick(
-    sessionId: string,
+    projectId: string,
     hash: string,
     repoRoot?: string,
   ): Promise<SourceControlMutation> {
     return unwrapMiniAppResponse<SourceControlMutation>(
       await client.rpc['source-control']['cherry-pick'].$post({
-        json: { sessionId, hash, repoRoot },
+        json: { projectId, hash, repoRoot },
       }),
     )
   },
 
   /** Move the current branch to `hash` at `mode` (`hard` is destructive). */
   async resetToCommit(
-    sessionId: string,
+    projectId: string,
     hash: string,
     mode: ResetMode,
     repoRoot?: string,
   ): Promise<SourceControlMutation> {
     return unwrapMiniAppResponse<SourceControlMutation>(
-      await client.rpc['source-control'].reset.$post({ json: { sessionId, hash, mode, repoRoot } }),
+      await client.rpc['source-control'].reset.$post({ json: { projectId, hash, mode, repoRoot } }),
     )
   },
 
   /** Check out `hash` directly, detaching HEAD (no branch current afterwards). */
   async checkoutCommit(
-    sessionId: string,
+    projectId: string,
     hash: string,
     repoRoot?: string,
   ): Promise<SourceControlMutation> {
     return unwrapMiniAppResponse<SourceControlMutation>(
       await client.rpc['source-control']['checkout-commit'].$post({
-        json: { sessionId, hash, repoRoot },
+        json: { projectId, hash, repoRoot },
       }),
     )
   },
@@ -108,78 +108,78 @@ export const historyWrites = {
 
   /** Apply a composed interactive rebase over `fromHash..HEAD`; throws git_rebase_conflict/dirty/range on failure. */
   async interactiveRebase(
-    sessionId: string,
+    projectId: string,
     fromHash: string,
     entries: RebaseTodoEntry[],
     repoRoot?: string,
   ): Promise<SourceControlMutation> {
     return unwrapMiniAppResponse<SourceControlMutation>(
       await client.rpc['source-control'].rebase.$post({
-        json: { sessionId, fromHash, entries, repoRoot },
+        json: { projectId, fromHash, entries, repoRoot },
       }),
     )
   },
 
   /** Change a commit's message (amend when HEAD, else a one-commit reword rebase). */
   async rewordCommit(
-    sessionId: string,
+    projectId: string,
     hash: string,
     message: string,
     repoRoot?: string,
   ): Promise<SourceControlMutation> {
     return unwrapMiniAppResponse<SourceControlMutation>(
       await client.rpc['source-control'].reword.$post({
-        json: { sessionId, hash, message, repoRoot },
+        json: { projectId, hash, message, repoRoot },
       }),
     )
   },
 
   /** Fold the currently-staged changes into an older commit (`--fixup` + autosquash). */
   async fixupInto(
-    sessionId: string,
+    projectId: string,
     hash: string,
     repoRoot?: string,
   ): Promise<SourceControlMutation> {
     return unwrapMiniAppResponse<SourceControlMutation>(
       await client.rpc['source-control']['fixup-into'].$post({
-        json: { sessionId, hash, repoRoot },
+        json: { projectId, hash, repoRoot },
       }),
     )
   },
 
   /** Rebase the current branch onto `base` (a commit sha or branch name). */
   async rebaseOnto(
-    sessionId: string,
+    projectId: string,
     base: string,
     repoRoot?: string,
   ): Promise<SourceControlMutation> {
     return unwrapMiniAppResponse<SourceControlMutation>(
       await client.rpc['source-control']['rebase-onto'].$post({
-        json: { sessionId, base, repoRoot },
+        json: { projectId, base, repoRoot },
       }),
     )
   },
 
   /** Continue an in-progress rebase after conflicts were resolved + staged. */
-  async rebaseContinue(sessionId: string, repoRoot?: string): Promise<SourceControlMutation> {
+  async rebaseContinue(projectId: string, repoRoot?: string): Promise<SourceControlMutation> {
     return unwrapMiniAppResponse<SourceControlMutation>(
       await client.rpc['source-control']['rebase-continue'].$post({
-        json: { sessionId, repoRoot },
+        json: { projectId, repoRoot },
       }),
     )
   },
 
   /** Abort an in-progress rebase, restoring the pre-rebase state. */
-  async rebaseAbort(sessionId: string, repoRoot?: string): Promise<SourceControlMutation> {
+  async rebaseAbort(projectId: string, repoRoot?: string): Promise<SourceControlMutation> {
     return unwrapMiniAppResponse<SourceControlMutation>(
-      await client.rpc['source-control']['rebase-abort'].$post({ json: { sessionId, repoRoot } }),
+      await client.rpc['source-control']['rebase-abort'].$post({ json: { projectId, repoRoot } }),
     )
   },
 
   /** Skip the current patch of an in-progress rebase. */
-  async rebaseSkip(sessionId: string, repoRoot?: string): Promise<SourceControlMutation> {
+  async rebaseSkip(projectId: string, repoRoot?: string): Promise<SourceControlMutation> {
     return unwrapMiniAppResponse<SourceControlMutation>(
-      await client.rpc['source-control']['rebase-skip'].$post({ json: { sessionId, repoRoot } }),
+      await client.rpc['source-control']['rebase-skip'].$post({ json: { projectId, repoRoot } }),
     )
   },
 
@@ -187,33 +187,33 @@ export const historyWrites = {
 
   /** Start a bisect marking `hash` bad (regression present) and optionally `good` (works). */
   async bisectStart(
-    sessionId: string,
+    projectId: string,
     hash: string,
     good?: string,
     repoRoot?: string,
   ): Promise<SourceControlMutation> {
     return unwrapMiniAppResponse<SourceControlMutation>(
       await client.rpc['source-control'].bisect.start.$post({
-        json: { sessionId, hash, good, repoRoot },
+        json: { projectId, hash, good, repoRoot },
       }),
     )
   },
 
   /** Mark the current commit good/bad/skip and advance the search. */
   async bisectMark(
-    sessionId: string,
+    projectId: string,
     term: BisectTerm,
     repoRoot?: string,
   ): Promise<SourceControlMutation> {
     return unwrapMiniAppResponse<SourceControlMutation>(
-      await client.rpc['source-control'].bisect.mark.$post({ json: { sessionId, term, repoRoot } }),
+      await client.rpc['source-control'].bisect.mark.$post({ json: { projectId, term, repoRoot } }),
     )
   },
 
   /** End the bisect and return to the original branch/HEAD. */
-  async bisectReset(sessionId: string, repoRoot?: string): Promise<SourceControlMutation> {
+  async bisectReset(projectId: string, repoRoot?: string): Promise<SourceControlMutation> {
     return unwrapMiniAppResponse<SourceControlMutation>(
-      await client.rpc['source-control'].bisect.reset.$post({ json: { sessionId, repoRoot } }),
+      await client.rpc['source-control'].bisect.reset.$post({ json: { projectId, repoRoot } }),
     )
   },
 }

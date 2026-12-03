@@ -7,10 +7,9 @@ import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from '@localixai/
 import { MenuEntries } from '@localixai/kit/menu-entries'
 import { IconButton } from '@localixai/kit/icon-button'
 import { StatusDot } from '@localixai/kit/status-dot'
-import { ResourceDragRow } from '../../../ui/ResourceDragRow'
+import { OpenableRow } from '../../../ui/OpenableRow'
 import { stateDotClass } from '../model/groupContainers'
 import { DOCKER_CONTAINER_GRID } from './DockerListHeader'
-import { dockerContainerUri } from '../model/openTab'
 
 /** What a container row can ask for. Each handler takes the container, so a list
  *  needs ONE stable handler per action instead of one closure per row — which is what
@@ -40,7 +39,6 @@ function ContainerRowView({
 }) {
   const running = container.state === 'running' || container.state === 'restarting'
   const primary = showService && container.service ? container.service : container.name
-  const resourceUri = dockerContainerUri(container.id)
   // The hover cluster's actions, also on right-click. The icons only appear on hover and sit in a
   // column that narrow layouts squeeze, so the menu is the reliable way to reach them.
   const menu: MenuEntry[] = [
@@ -90,9 +88,7 @@ function ContainerRowView({
     },
   ]
   const row = (
-    <ResourceDragRow
-      uri={resourceUri}
-      label={container.name}
+    <OpenableRow
       onOpen={() => actions.onOpen(container)}
       className={cn(
         // While confirming, the metadata columns are replaced by the confirm cluster;
@@ -107,7 +103,6 @@ function ContainerRowView({
     >
       <button
         type="button"
-        data-resource-drag-surface
         onClick={() => actions.onOpen(container)}
         className="flex min-w-0 flex-1 items-center gap-2 rounded-sm text-left outline-none focus-ring"
         title={`${container.image}\n${container.status}\nOpen container details`}
@@ -209,7 +204,7 @@ function ContainerRowView({
           </IconButton>
         </span>
       )}
-    </ResourceDragRow>
+    </OpenableRow>
   )
   return (
     <ContextMenu>

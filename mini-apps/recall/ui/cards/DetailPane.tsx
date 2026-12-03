@@ -11,9 +11,7 @@ import { InlineMd } from '../inline'
 import { plainFront } from '../../shared/cloze'
 import type { Note } from '../../shared/model'
 import type { DeckSummary } from '../../shared/payloads'
-import { describeDetail } from '../../shared/describe'
 import { call, useAction, useRead } from '../data'
-import { useReportContext } from '../screen-context'
 import { History } from './History'
 import { NoteEditor } from './NoteEditor'
 import type { FormState } from './note-form'
@@ -47,9 +45,6 @@ export function DetailPane({
   const [confirming, setConfirming] = useState(false)
   const action = useAction()
   const detail = read.data
-  useReportContext(
-    detail && noteId ? `Open card: ${describeDetail(detail, new Date(now))}` : noteId === null ? 'Writing a new card.' : null,
-  )
   const gone = noteId !== null && read.gone
 
   const header = (

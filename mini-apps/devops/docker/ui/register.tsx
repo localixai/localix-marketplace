@@ -1,8 +1,7 @@
 import { Container, ScrollText, Gauge, Cpu, Layers, HardDrive, Network } from 'lucide-react'
 import fileTypeDocker from '@iconify-icons/vscode-icons/file-type-docker'
 
-import { resourceMessageBindingDraft, type MiniAppUiHost } from '@localixai/mini-app-sdk/ui'
-import { localixResourceUri } from '@localixai/mini-app-sdk/navigation'
+import type { MiniAppUiHost } from '@localixai/mini-app-sdk/ui'
 import { detectManifestKind } from './model/dockerManifestCommands'
 import { resolveDockerAnchor } from './register/anchor'
 import { DockerContainerBody, DockerManifestTab, DockerResourceBody } from './register/bodies'
@@ -26,20 +25,13 @@ export function registerDockerContributions(host: MiniAppUiHost): void {
     // Containers are live daemon objects: restoring a saved tab can immediately
     // query an id that no longer exists (or whose logging backend changed).
     restorable: false,
-    // A session kind: Exec opens a shell in the chat this tab belongs to.
+    // A project kind: Exec opens a shell in the project this tab belongs to.
     agentContext: {
       description: 'Live Docker container details, logs, processes, and stats.',
       nextSteps: [
-        'Inspect the selected container state.',
-        'Choose the relevant details or logs view.',
+        'Inspect the container with docker inspect.',
+        'Read its recent output with docker logs --tail.',
       ],
-    },
-    toMessageBinding: (item) => {
-      const id = item.payload?.containerId
-      if (typeof id !== 'string' || !id) return null
-      const label =
-        typeof item.payload?.name === 'string' && item.payload.name ? item.payload.name : item.title
-      return resourceMessageBindingDraft({ uri: localixResourceUri('docker', [id]), label })
     },
   })
 
@@ -48,19 +40,13 @@ export function registerDockerContributions(host: MiniAppUiHost): void {
     Component: DockerResourceBody,
     Icon: Layers,
     restorable: false,
-    // App-level: an image, volume or network belongs to the machine, and this tab acts for no chat.
+    // App-level: an image, volume or network belongs to the machine; this tab acts for no project.
     scope: 'global',
     agentContext: {
       description: 'Live Docker image, volume, or network details.',
       nextSteps: [
-        'Inspect the selected resource metadata.',
-        'Return to the Docker list to choose another resource.',
+        'Inspect the resource with docker image, volume or network inspect.',
       ],
-    },
-    toMessageBinding: (item) => {
-      const uri = item.payload?.uri
-      if (typeof uri !== 'string' || !uri) return null
-      return resourceMessageBindingDraft({ uri, label: item.title })
     },
   })
 

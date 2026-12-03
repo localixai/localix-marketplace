@@ -1,11 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { ChevronLeft, GraduationCap } from 'lucide-react'
-import {
-  resourceMessageBindingDraft,
-  useProblemReport,
-  type PublishMessageContext,
-} from '@localixai/mini-app-sdk/ui'
-import { miniAppComposer } from '@localixai/mini-app-sdk/ui/runtime'
+import { useProblemReport } from '@localixai/mini-app-sdk/ui'
+import { copyText } from '@localixai/mini-app-sdk/ui/interactions'
 import { useComments, useScopeComments } from '@localixai/mini-app-sdk/ui/comments'
 import { ProblemLine } from '@localixai/mini-app-sdk/ui/components'
 import type { ProblemReport } from '@localixai/mini-app-sdk/ui/problems'
@@ -30,19 +26,17 @@ import { commentsText } from './model/comments'
 import { openLearningLibrary } from './model/openCourse'
 
 export function LearningWorkspace({
-  sessionId,
+  projectId,
   courseId,
   visible = true,
-  publishMessageContext,
   initialResourceUri,
 }: {
-  sessionId: string
+  projectId: string
   courseId: string
   visible?: boolean
-  publishMessageContext?: PublishMessageContext
   initialResourceUri?: string
 }) {
-  const state = useLearningCourse(sessionId, courseId, visible, initialResourceUri)
+  const state = useLearningCourse(projectId, courseId, visible, initialResourceUri)
   const { course, location, step } = state
   const courseTitle = course?.title
   const loaded = !!course
@@ -54,7 +48,7 @@ export function LearningWorkspace({
         ? learningStepUri(course.id, location.module.id, location.lesson.id, step.id)
         : learningLessonUri(course.id, location.module.id, location.lesson.id)
       : learningCourseUri(courseId)
-  const commentScope = `learning:${sessionId}:${courseId}:${location?.lesson.id ?? 'none'}:${step?.id ?? 'outline'}`
+  const commentScope = `learning:${projectId}:${courseId}:${location?.lesson.id ?? 'none'}:${step?.id ?? 'outline'}`
   const comments = useScopeComments(commentScope)
   const addComment = useComments((value) => value.add)
   const updateComment = useComments((value) => value.setBody)
@@ -69,22 +63,6 @@ export function LearningWorkspace({
       })),
     [comments],
   )
-  const bindingLabel = location
-    ? `${courseTitle} · ${location.lesson.title}${step ? ` · ${stepTitle(step)}` : ''}`
-    : null
-  useEffect(() => {
-    if (!visible || !bindingLabel || !publishMessageContext) return
-    publishMessageContext({
-      strategy: 'replace',
-      bindings: [
-        resourceMessageBindingDraft({
-          uri: activeUri,
-          label: bindingLabel,
-        }),
-      ],
-    })
-    return () => publishMessageContext(null)
-  }, [activeUri, bindingLabel, publishMessageContext, visible])
   const report = useMemo<ProblemReport | null>(
     () =>
       state.failure
@@ -114,14 +92,16 @@ export function LearningWorkspace({
       </div>
     )
   const title = step ? stepTitle(step) : location.lesson.title
-  const stageComments = () => {
+  // The shared chat takes only files into its composer, so the notes go out as text to paste.
+  const copyComments = async () => {
     if (!comments.length) return
-    miniAppComposer.insert({
-      sessionId,
-      text: commentsText(`${course.title} · ${title}`, comments),
-      bindings: [resourceMessageBindingDraft({ uri: activeUri, label: title })],
-    })
-    clearComments(commentScope)
+    const where = [
+      `course_id "${course.id}"`,
+      `lesson_id "${location.lesson.id}"`,
+      ...(step ? [`step_id "${step.id}"`] : []),
+    ].join(', ')
+    const text = commentsText(`${course.title} · ${title}`, where, comments)
+    if (await copyText(text, 'Notes')) clearComments(commentScope)
   }
   const moduleItems: BreadcrumbSelectItem[] = course.modules.map((module) => {
     const target =
@@ -156,10 +136,10 @@ export function LearningWorkspace({
         actions={
           <CommentsManager
             comments={comments}
-            submitLabel="Add to message"
+            submitLabel="Copy for the chat"
             onRemove={removeComment}
             onClear={() => clearComments(commentScope)}
-            onSubmit={stageComments}
+            onSubmit={() => void copyComments()}
           />
         }
       />
@@ -174,7 +154,7 @@ export function LearningWorkspace({
             variant="ghost"
             size="sm"
             aria-label="Back to courses"
-            onClick={() => openLearningLibrary(sessionId)}
+            onClick={() => openLearningLibrary(projectId)}
           >
             <ChevronLeft className="size-3.5" aria-hidden="true" />
             Courses

@@ -13,7 +13,7 @@ afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
 })
 
-function routes(sessionId: string | null = 's1') {
+function routes(projectId: string | null = 'p1') {
   const root = mkdtempSync(join(tmpdir(), 'snake-routes-'))
   roots.push(root)
   const app = createGameRoutes(
@@ -26,15 +26,10 @@ function routes(sessionId: string | null = 's1') {
       newSeed: () => 5,
       newId: () => 'g1',
       now: () => '2026-10-20T10:00:00.000Z',
-      paceMs: 0,
     }),
   )
-  const scope: MiniAppRouteScope = {
-    userId: 'u1',
-    ...(sessionId ? { sessionId } : {}),
-    projectId: '',
-    cwd: '/',
-  }
+  // A request outside any project arrives with `''`.
+  const scope: MiniAppRouteScope = { userId: 'u1', projectId: projectId ?? '', cwd: '/' }
   const post = (path: string, body: unknown) =>
     app.request(
       path,
@@ -65,21 +60,14 @@ describe('the view’s routes', () => {
     expect((await post('/game/turns', { fromTick: 0, headings: ['right'] })).status).toBe(409)
   })
 
-  test('without a verified chat there is no board', async () => {
+  test('outside a project there is no board', async () => {
     expect((await routes(null).get()).status).toBe(404)
-  })
-
-  test('the mode route hands the board over, and refuses a player it does not know', async () => {
-    const { post } = routes()
-    expect((await post('/game/mode', { mode: 'agent' })).status).toBe(400)
-    const handed = gameSchema.parse(await (await post('/game/mode', { mode: 'model' })).json())
-    expect(handed.mode).toBe('model')
   })
 
   test('a new game starts a fresh board', async () => {
     const { post } = routes()
     await post('/game/turns', { fromTick: 0, headings: ['right', 'right'] })
-    const game = gameSchema.parse(await (await post('/game/new', { mode: 'user' })).json())
+    const game = gameSchema.parse(await (await post('/game/new', {})).json())
     expect(game.tick).toBe(0)
   })
 })

@@ -1,9 +1,7 @@
 import { offerKeyToFocusedSurface } from '@localixai/mini-app-sdk/ui/focus'
 import { afterAll, beforeAll, expect, test } from 'bun:test'
-import type { PublishedMessageContext } from '@localixai/mini-app-sdk/ui'
-import { bindMiniAppUiRuntime, type MiniAppUiRuntime } from '@localixai/mini-app-sdk/ui/runtime'
 import { bindMiniAppUiTransport } from '@localixai/mini-app-sdk/ui/transport'
-import { WorkItemSessionProvider } from '@localixai/mini-app-sdk/ui/work-item-session'
+import { WorkItemProjectProvider } from '@localixai/mini-app-sdk/ui/work-item-project'
 import { registerDom } from '@localixai/kit/testing'
 
 import { newGame, type Direction, type Game, type Mode } from '../shared/game'
@@ -27,8 +25,6 @@ const first = () => 0
 
 /**
  * A backend made of the real rules. `agentPlays` is the agent's tool landing between two polls.
- * The ACTIVE session the runtime reports is deliberately a different chat from the board's own:
- * the board must never address it.
  */
 function fakeBackend(unreachable?: string) {
   let game: Game = {
@@ -51,49 +47,35 @@ function fakeBackend(unreachable?: string) {
             ? { since: new Date().toISOString(), status: 'unreachable', reason: unreachable }
             : { since: new Date().toISOString(), status: 'thinking' },
         }
-      if (path.startsWith('/rpc/game-2048/game/opponent'))
-        game = { ...game, opponent: (body as { opponent: Game['opponent'] }).opponent }
       return Response.json(game)
     },
   })
-  const unbindRuntime = bindMiniAppUiRuntime({
-    sessions: { list: () => [], subscribe: () => () => {} },
-  } as unknown as MiniAppUiRuntime)
   return {
     requests,
     agentPlays: (moves: Direction[]) => {
       game = playMoves(game, { moves }, 'agent', new Date().toISOString(), first).game
     },
-    unbind: () => {
-      unbindTransport()
-      unbindRuntime()
-    },
+    unbind: () => unbindTransport(),
   }
 }
 
-async function mount(sessionId: string | null, unreachable?: string) {
+async function mount(projectId: string | null, unreachable?: string) {
   const { act } = await import('react')
   const { createRoot } = await import('react-dom/client')
   const { Workspace } = await import('./Workspace')
   const backend = fakeBackend(unreachable)
-  let context: PublishedMessageContext | null = null
   const host = document.createElement('div')
   document.body.append(host)
   const root = createRoot(host)
   const dispatch = (event: KeyboardEvent) => offerKeyToFocusedSurface(event)
   window.addEventListener('keydown', dispatch)
-  // The host wraps every mini app tab in the session it BELONGS to.
+  // The host wraps every mini app tab in the project it BELONGS to.
   const render = (active = true) =>
     act(async () =>
       root.render(
-        <WorkItemSessionProvider sessionId={sessionId}>
-          <Workspace
-            active={active}
-            publishMessageContext={(next) => {
-              context = next
-            }}
-          />
-        </WorkItemSessionProvider>,
+        <WorkItemProjectProvider projectId={projectId}>
+          <Workspace active={active} />
+        </WorkItemProjectProvider>,
       ),
     )
   await render()
@@ -107,7 +89,6 @@ async function mount(sessionId: string | null, unreachable?: string) {
     host,
     backend,
     tiles,
-    context: () => context,
     /** Let `ms` of the replay run, its steps landing inside `act`. */
     settle: (ms: number) => act(async () => new Promise((resolve) => setTimeout(resolve, ms))),
     press: (key: string) =>
@@ -131,7 +112,7 @@ async function mount(sessionId: string | null, unreachable?: string) {
 }
 
 test('an arrow key moves the board of the chat it belongs to, and the tile travels there', async () => {
-  const view = await mount('s1')
+  const view = await mount('p1')
   try {
     expect(view.host.querySelector('h1')?.textContent).toBe('2048')
     expect(view.host.textContent).toContain('Your move')
@@ -149,9 +130,9 @@ test('an arrow key moves the board of the chat it belongs to, and the tile trave
     await view.press('ArrowRight')
 
     expect(view.backend.requests.filter(({ path }) => path.includes('/game/move'))).toEqual([
-      { path: '/rpc/game-2048/game/move?sessionId=s1', body: { direction: 'right' } },
+      { path: '/rpc/game-2048/game/move?projectId=p1', body: { direction: 'right' } },
     ])
-    expect(view.backend.requests.every(({ path }) => path.endsWith('sessionId=s1'))).toBe(true)
+    expect(view.backend.requests.every(({ path }) => path.endsWith('projectId=p1'))).toBe(true)
     await view.settle(20)
     // The same element, now on the far cell: the tile slid rather than being redrawn.
     expect(before.dataset.cell).toBe('3')
@@ -165,7 +146,7 @@ test('an arrow key moves the board of the chat it belongs to, and the tile trave
 })
 
 test('a key that would not move the board sends nothing', async () => {
-  const view = await mount('s1')
+  const view = await mount('p1')
   try {
     await view.press('ArrowLeft')
     await view.press('ArrowUp')
@@ -176,18 +157,17 @@ test('a key that would not move the board sends nothing', async () => {
 })
 
 test('handing the board to the agent shows it playing, and its batch lands move by move', async () => {
-  const view = await mount('s1')
+  const view = await mount('p1')
   try {
     const agent = view.host.querySelector<HTMLInputElement>('input[type="radio"][value="agent"]')!
     await view.act(async () => agent.click())
     expect(
       view.backend.requests.some(({ path }) =>
-        path.startsWith('/rpc/game-2048/game/mode?sessionId=s1'),
+        path.startsWith('/rpc/game-2048/game/mode?projectId=p1'),
       ),
     ).toBe(true)
     expect(view.host.textContent).toContain('Playing')
-    // While the person watches, the row says who plays the board, and offers to stop it.
-    expect(view.host.querySelector('[aria-label="Opponent: Chat agent"]')).not.toBeNull()
+    // While the person watches, the row offers to stop the agent.
     expect(view.host.querySelector('[aria-label="Stop"]')).not.toBeNull()
 
     view.backend.agentPlays(['right', 'down', 'left'])
@@ -197,7 +177,6 @@ test('handing the board to the agent shows it playing, and its batch lands move 
       'The agent made 3 moves.',
     )
     // What the agent reads beside the board is the board on screen.
-    expect(JSON.stringify(view.context())).toContain('You control the board.')
     // Nothing the person presses moves the agent's board.
     await view.press('ArrowUp')
     expect(view.backend.requests.some(({ path }) => path.includes('/game/move'))).toBe(false)
@@ -206,18 +185,18 @@ test('handing the board to the agent shows it playing, and its batch lands move 
   }
 })
 
-test('a board that belongs to no chat says so, and asks the server nothing', async () => {
+test('a board that belongs to no project says so, and asks the server nothing', async () => {
   const view = await mount(null)
   try {
-    expect(view.host.textContent).toContain('Open 2048 from a chat')
+    expect(view.host.textContent).toContain('Open 2048 in a project')
     expect(view.backend.requests).toEqual([])
   } finally {
     await view.unmount()
   }
 })
 
-test('a player that stopped on its own says why over the board, with the ways out', async () => {
-  const view = await mount('s1', 'This app cannot wake a chat.')
+test('an agent that stopped on its own says why over the board, with the way out', async () => {
+  const view = await mount('p1', 'This app cannot wake a chat.')
   try {
     const agent = view.host.querySelector<HTMLInputElement>('input[type="radio"][value="agent"]')!
     await view.act(async () => agent.click())
@@ -233,9 +212,8 @@ test('a player that stopped on its own says why over the board, with the ways ou
 
     const button = (label: string) =>
       Array.from(problem.querySelectorAll('button')).find((b) => b.textContent?.includes(label))
-    expect(button('Try again')).toBeDefined()
-    await view.act(async () => button('Use the decision model')!.click())
-    expect(view.backend.requests.some(({ path }) => path.includes('/game/opponent'))).toBe(true)
+    await view.act(async () => button('Try again')!.click())
+    expect(view.backend.requests.some(({ path }) => path.includes('/game/remind'))).toBe(true)
   } finally {
     await view.unmount()
   }

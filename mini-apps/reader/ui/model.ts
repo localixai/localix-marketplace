@@ -65,10 +65,10 @@ export interface ReaderBookmark {
 const READER_WORKSPACE_SELECTION_KEY = 'reader:workspace-selection:v1'
 
 /** A library work item is restorable, so its selected book must not live only in
- * React state. Scope the selection to the owning session; explicit book/file
+ * React state. Scope the selection to the owning project; explicit book/file
  * work items already carry their source in their own payload. */
-export function readerWorkspaceSelectionKey(sessionId: string): string {
-  return `${READER_WORKSPACE_SELECTION_KEY}:${encodeURIComponent(sessionId || '@global')}`
+export function readerWorkspaceSelectionKey(projectId: string): string {
+  return `${READER_WORKSPACE_SELECTION_KEY}:${encodeURIComponent(projectId || '@global')}`
 }
 
 /** Accept only the small, durable ReaderSource contract from browser storage. */
@@ -190,50 +190,6 @@ export function sortReaderBooks(
     if (sort === 'format') return left.format.localeCompare(right.format) || titleOrder(left, right)
     return right.updatedAt.localeCompare(left.updatedAt) || titleOrder(left, right)
   })
-}
-
-export function readerPassageAtFraction(
-  sourceValue: string,
-  fractionValue: number,
-  maxCharacters = 6_000,
-): string {
-  const source = normalizeReaderText(sourceValue)
-  if (source.length <= maxCharacters) return source
-  const fraction = Math.max(0, Math.min(1, fractionValue))
-  const start = Math.round((source.length - maxCharacters) * fraction)
-  const raw = source.slice(start, start + maxCharacters)
-  const left = start > 0 ? raw.indexOf(' ') + 1 : 0
-  const right = start + maxCharacters < source.length ? raw.lastIndexOf(' ') : raw.length
-  return raw.slice(left, right > left ? right : raw.length).trim()
-}
-
-export function readerVisiblePassage(
-  root: HTMLElement,
-  viewport: HTMLElement,
-  fallbackText: string,
-  fraction: number,
-  maxCharacters = 6_000,
-): string {
-  const viewportRect = viewport.getBoundingClientRect()
-  const selector = 'h1,h2,h3,h4,p,li,blockquote,pre,figcaption,td,th'
-  const visible: string[] = []
-  for (const block of root.querySelectorAll<HTMLElement>(selector)) {
-    if (block.querySelector(selector)) continue
-    const intersects = Array.from(block.getClientRects()).some(
-      (rect) =>
-        rect.bottom > viewportRect.top &&
-        rect.top < viewportRect.bottom &&
-        rect.right > viewportRect.left &&
-        rect.left < viewportRect.right,
-    )
-    if (!intersects) continue
-    const text = normalizeReaderText(block.textContent ?? '')
-    if (text) visible.push(text)
-  }
-  const passage = normalizeReaderText(visible.join('\n'))
-  if (!passage) return readerPassageAtFraction(fallbackText, fraction, maxCharacters)
-  if (passage.length <= maxCharacters) return passage
-  return readerPassageAtFraction(passage, 0, maxCharacters)
 }
 
 export interface ReaderTextRange {

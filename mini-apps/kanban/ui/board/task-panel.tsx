@@ -4,7 +4,7 @@ import { toast, type WorkItemLike } from '@localixai/mini-app-sdk/ui'
 import { useCopied } from '@localixai/mini-app-sdk/ui/interactions'
 import { miniAppWorkspace } from '@localixai/mini-app-sdk/ui/runtime'
 import { errorMessage } from '@localixai/mini-app-sdk/ui/utilities'
-import { useWorkItemSessionId } from '@localixai/mini-app-sdk/ui/work-item-session'
+import { useWorkItemProjectId } from '@localixai/mini-app-sdk/ui/work-item-project'
 import { Button } from '@localixai/kit/button'
 import { ConfirmDialog } from '@localixai/kit/confirm-dialog'
 import { LoadingHint } from '@localixai/kit/empty-hint'
@@ -31,48 +31,48 @@ const selectSettled = (state: BoardState) => state.settled
 const selectError = (state: BoardState) => state.error
 
 /**
- * One card opened on its own, beside its board. The tab belongs to one chat for its whole life
- * (`useWorkItemSessionId`) and names the card in its payload; a card id is only unique within its
- * chat's board, so without both there is nothing to show.
+ * One card opened on its own, beside its board. The tab belongs to one project for its whole life
+ * (`useWorkItemProjectId`) and names the card in its payload; a card id is only unique within its
+ * project's board, so without both there is nothing to show.
  */
 export function TaskTab({ item }: { item: WorkItemLike }) {
-  const sessionId = useWorkItemSessionId()
+  const projectId = useWorkItemProjectId()
   const taskId = typeof item.payload?.taskId === 'string' ? item.payload.taskId : null
-  if (!sessionId || !taskId) {
+  if (!projectId || !taskId) {
     return (
       <StateNotice
         icon={MessageSquareOff}
         title="Open the card from its board"
-        body="A card belongs to the board of the chat it was created in."
+        body="A card belongs to the board of the project it was created in."
       />
     )
   }
-  return <TaskDetailPanel key={`${sessionId}/${taskId}`} sessionId={sessionId} taskId={taskId} />
+  return <TaskDetailPanel key={`${projectId}/${taskId}`} projectId={projectId} taskId={taskId} />
 }
 
 /**
- * The card reads from the chat's live board mirror, not from a fetch of its own: the mirror is
+ * The card reads from the project's live board mirror, not from a fetch of its own: the mirror is
  * already kept true by the board's stream, so an edit made on the board, by the agent, or in
  * another window reaches this tab the moment it lands — and a card deleted anywhere shows as gone
  * instead of lingering as the last copy this tab happened to fetch. Every panel reads SLICES
  * (the card, its epic, its children, its dependencies), so a frame about another card re-renders
  * nothing here.
  */
-function TaskDetailPanel({ sessionId, taskId }: { sessionId: string; taskId: string }) {
-  const detail = useBoardTask(sessionId, taskId)
-  const settled = useBoardSlice(sessionId, selectSettled)
-  const boardError = useBoardSlice(sessionId, selectError)
-  const parent = useBoardTask(sessionId, detail?.parentTaskId)
-  const epicChildren = useBoardChildren(sessionId, detail?.kind === 'epic' ? detail.id : null)
+function TaskDetailPanel({ projectId, taskId }: { projectId: string; taskId: string }) {
+  const detail = useBoardTask(projectId, taskId)
+  const settled = useBoardSlice(projectId, selectSettled)
+  const boardError = useBoardSlice(projectId, selectError)
+  const parent = useBoardTask(projectId, detail?.parentTaskId)
+  const epicChildren = useBoardChildren(projectId, detail?.kind === 'epic' ? detail.id : null)
   const children = useMemo(
     () => [...epicChildren].sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
     [epicChildren],
   )
-  const deps = useBoardTasksByIds(sessionId, detail?.dependsOn ?? EMPTY_IDS)
-  const doneIds = useBoardDoneIds(sessionId, detail?.dependsOn ?? EMPTY_IDS)
+  const deps = useBoardTasksByIds(projectId, detail?.dependsOn ?? EMPTY_IDS)
+  const doneIds = useBoardDoneIds(projectId, detail?.dependsOn ?? EMPTY_IDS)
   // Every label already in use, so the editor offers them instead of letting a vocabulary
   // fragment into near-duplicates.
-  const labelSuggestions = useBoardLabels(sessionId)
+  const labelSuggestions = useBoardLabels(projectId)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const { copied: refCopied, copy } = useCopied(1200)
 
@@ -85,16 +85,16 @@ function TaskDetailPanel({ sessionId, taskId }: { sessionId: string; taskId: str
   const write = useCallback(
     async (patch: UpdateKanbanTaskRequest, failure: string, guarded = false) => {
       try {
-        const next = await boardApi.update(sessionId, taskId, {
+        const next = await boardApi.update(projectId, taskId, {
           ...patch,
           ...(guarded && updatedAt ? { expectedUpdatedAt: updatedAt } : {}),
         })
-        acceptTask(sessionId, next)
+        acceptTask(projectId, next)
       } catch (error) {
         toast.error(failure, { description: errorMessage(error, '') || undefined })
       }
     },
-    [sessionId, taskId, updatedAt],
+    [projectId, taskId, updatedAt],
   )
 
   const labels = detail?.labels
@@ -133,10 +133,10 @@ function TaskDetailPanel({ sessionId, taskId }: { sessionId: string; taskId: str
       void write({ subtasks }, 'Could not update the checklist', true),
     [write],
   )
-  const onOpenTask = useCallback((task: KanbanTask) => openTask(sessionId, task), [sessionId])
+  const onOpenTask = useCallback((task: KanbanTask) => openTask(projectId, task), [projectId])
   const onOpenFile = useCallback(
-    (path: string) => miniAppWorkspace.openFile({ sessionId, path }),
-    [sessionId],
+    (path: string) => miniAppWorkspace.openFile({ projectId, path }),
+    [projectId],
   )
   const onCopyRef = useCallback(() => void copy(taskId), [copy, taskId])
   const askDelete = useCallback(() => setConfirmDelete(true), [])
@@ -144,11 +144,11 @@ function TaskDetailPanel({ sessionId, taskId }: { sessionId: string; taskId: str
   const remove = async () => {
     setConfirmDelete(false)
     try {
-      await boardApi.remove(sessionId, taskId)
-      setBoardTasks(sessionId, (prev) => prev.filter((task) => task.id !== taskId))
+      await boardApi.remove(projectId, taskId)
+      setBoardTasks(projectId, (prev) => prev.filter((task) => task.id !== taskId))
       // The person deleted the card from its own tab, so the tab goes with it. A card deleted
       // elsewhere keeps the notice below: a tab must not vanish under someone reading it.
-      miniAppWorkspace.closeWorkItems(taskItemId(taskId), { session: sessionId })
+      miniAppWorkspace.closeWorkItems(taskItemId(taskId), { project: projectId })
     } catch (error) {
       toast.error('Could not delete this task', {
         description: errorMessage(error, '') || undefined,
@@ -161,7 +161,7 @@ function TaskDetailPanel({ sessionId, taskId }: { sessionId: string; taskId: str
     // A failed read is named, not spun on — and a card the board no longer has says so, rather
     // than a tab that quietly shows its last copy of a deleted card.
     const actions = (
-      <Button size="sm" variant="secondary" onClick={() => openBoard(sessionId)}>
+      <Button size="sm" variant="secondary" onClick={() => openBoard(projectId)}>
         <SquareKanban /> Open board
       </Button>
     )
@@ -170,7 +170,7 @@ function TaskDetailPanel({ sessionId, taskId }: { sessionId: string; taskId: str
     ) : (
       <StateNotice
         title={`${taskId} is no longer on the board`}
-        body="It was deleted from this chat’s board."
+        body="It was deleted from this project’s board."
         actions={actions}
       />
     )

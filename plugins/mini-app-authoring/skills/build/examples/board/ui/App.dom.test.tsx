@@ -33,9 +33,6 @@ test('each column shows its cards, their count and their points, and the agent i
     expect(late.textContent).toBe('2d ago')
     expect(late.className).toContain('text-status-error')
     expect(byLabel('Plan the launch').querySelector('time')!.textContent).toBe('in 3d')
-
-    const published = screen.contexts.at(-1)
-    expect(JSON.stringify(published)).toContain('In progress — 2 cards, 11 pts')
   } finally {
     await screen.unmount()
   }
@@ -56,7 +53,7 @@ test('a card moves to another stage from its menu, and the backend is asked for 
     expect(screen.server.writes).toEqual([
       {
         method: 'PATCH',
-        path: '/rpc/example-board/cards/c1?sessionId=chat-1',
+        path: '/rpc/example-board/cards/c1?projectId=project-1',
         body: { stage: 'review' },
       },
     ])
@@ -78,7 +75,7 @@ test('Alt+Arrow moves the focused card one column, and stops at the last', async
     expect(screen.server.writes).toEqual([
       {
         method: 'PATCH',
-        path: '/rpc/example-board/cards/c4?sessionId=chat-1',
+        path: '/rpc/example-board/cards/c4?projectId=project-1',
         body: { stage: 'done' },
       },
     ])
@@ -106,7 +103,7 @@ test('dragging a card shows where it can land, and dropping moves it', async () 
     expect(screen.server.writes).toEqual([
       {
         method: 'PATCH',
-        path: '/rpc/example-board/cards/c1?sessionId=chat-1',
+        path: '/rpc/example-board/cards/c1?projectId=project-1',
         body: { stage: 'done' },
       },
     ])
@@ -132,13 +129,11 @@ test('a card the agent moves slides to its new column on the open board, with no
   const screen = await mount()
   try {
     expect(titles(column(screen, 'Review'))).toEqual(['Ship v1'])
-    // The tool writes the chat's collection; the host nudges the board; the board re-reads.
+    // The tool writes the project's collection; the host nudges the board; the board re-reads.
     await screen.agentMoves('c3', 'review')
     expect(titles(column(screen, 'Review'))).toEqual(['Write the docs', 'Ship v1'])
     expect(titles(column(screen, 'In progress'))).toEqual(['Fix the login bug'])
     expect(screen.server.writes).toEqual([])
-    // And the agent is told the board as it now stands.
-    expect(JSON.stringify(screen.contexts.at(-1))).toContain('Review — 2 cards, 8 pts')
   } finally {
     await screen.unmount()
   }
@@ -157,7 +152,7 @@ test('a new card goes to the Backlog from the add form', async () => {
     expect(screen.server.writes).toEqual([
       {
         method: 'POST',
-        path: '/rpc/example-board/cards?sessionId=chat-1',
+        path: '/rpc/example-board/cards?projectId=project-1',
         body: { title: 'Book the venue' },
       },
     ])

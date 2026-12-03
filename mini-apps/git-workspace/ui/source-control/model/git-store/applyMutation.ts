@@ -1,14 +1,14 @@
 import type { SourceControlMutation } from '../../../../backend/source-control/contracts'
-import { EMPTY_SESSION, type SessionGitState } from './sessionState'
+import { EMPTY_PROJECT, type ProjectGitState } from './projectState'
 
 /** The two fields of the store a write's answer touches. */
 export interface MutationTarget {
-  bySession: Record<string, SessionGitState>
+  byProject: Record<string, ProjectGitState>
   logVersion: number
 }
 
 /**
- * Merge a write's own answer into the cached session slice — the ONLY repaint a
+ * Merge a write's own answer into the cached project slice — the ONLY repaint a
  * write needs.
  *
  * Each op used to apply its status and then `await refreshFresh(...)`: a second
@@ -33,13 +33,13 @@ export interface MutationTarget {
  */
 export function applyMutation<S extends MutationTarget>(
   set: (fn: (s: S) => Partial<S>) => void,
-  sessionId: string,
+  projectId: string,
   result: SourceControlMutation,
   bumpsLog: boolean,
 ): void {
   const { status, branches, stashes } = result
   set((s) => {
-    const current = s.bySession[sessionId] ?? EMPTY_SESSION
+    const current = s.byProject[projectId] ?? EMPTY_PROJECT
     // A scoped mutation can finish after the user focused another repository, and
     // multi-root actions can target a repository that was never focused. Its
     // status is authoritative for THAT repo — record it in the inventory either
@@ -50,7 +50,7 @@ export function applyMutation<S extends MutationTarget>(
           repo.root === status.root && repo.status !== status ? { ...repo, status } : repo,
         )
       : current.repos
-    const next: SessionGitState = {
+    const next: ProjectGitState = {
       ...current,
       repos,
       ...(focused
@@ -63,7 +63,7 @@ export function applyMutation<S extends MutationTarget>(
         : {}),
     }
     return {
-      bySession: { ...s.bySession, [sessionId]: next },
+      byProject: { ...s.byProject, [projectId]: next },
       ...(bumpsLog ? { logVersion: s.logVersion + 1 } : {}),
     } as Partial<S>
   })

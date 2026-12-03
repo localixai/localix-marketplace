@@ -1,14 +1,14 @@
 import { useCallback } from 'react'
 import { useTableGame } from '@localixai/mini-app-sdk/ui/game-table'
 
-import { agentPlays, gameSchema, type Direction, type Mode, type Opponent } from '../../shared/game'
+import { agentPlays, gameSchema, type Direction, type Mode } from '../../shared/game'
 import { ROUTE_PATH } from '../../shared/resource'
 
 /**
  * The board's state and the things a person can do to it.
  *
- * Every request names the chat the board BELONGS to (`useWorkItemSessionId`) — never the chat
- * that happens to be active. The agent's moves arrive through its tool; the store feed nudges the
+ * Every request names the project the board BELONGS to (`useWorkItemProjectId`) — never the
+ * project on screen elsewhere. The agent's moves arrive through its tool; the store feed nudges the
  * board the moment they land (`useStoreSnapshot`). Only while that feed is not live does the board
  * look for itself — quickly while the agent plays, slowly otherwise.
  */
@@ -31,9 +31,7 @@ export function useGame(active: boolean) {
     newGame: (mode: Mode) => act('new', { mode }),
     setMode: (mode: Mode) => act('mode', { mode }),
     remind: () => act('remind', {}),
-    /** Pause whoever plays the board until Continue. */
+    /** Pause the agent's play until Continue. */
     stop: () => act('stop', {}),
-    /** Who plays the board while the person watches. */
-    setOpponent: (opponent: Opponent) => act('opponent', { opponent }),
   }
 }

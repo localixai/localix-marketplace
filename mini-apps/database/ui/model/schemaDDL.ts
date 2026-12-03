@@ -55,11 +55,9 @@ export function buildTableDDL(table: DbTableSchema, dialect: DbDialect): string 
  * triggers), under a `-- Table:`/`-- View:` header, in the given order. Not capped — this is
  * a user-initiated export, not model context.
  *
- * There is deliberately no bounded "schema summary for the prompt" counterpart here. The
- * SQL console grounds edit prediction by sending the connection's `localix://resource/db` RESOURCE REFERENCE
- * (`useSqlNextEdit`), which the server expands through the mini app's registered Context Fabric
- * provider — so schema content, its provenance, and its sensitivity label are decided on the
- * server, and this UI never hands schema text to a model task itself.
+ * There is deliberately no bounded "schema summary for the prompt" counterpart here: the agent
+ * reads a schema through the `database_client` tool (`action="schema"`), and this UI never hands
+ * schema text to a model itself.
  */
 export function buildSchemaDump(tables: DbTableSchema[], dialect: DbDialect): string {
   return tables

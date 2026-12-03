@@ -29,7 +29,7 @@ export function DatabaseExplorer({
     if (!connection) return
     if (requestedTarget.table) {
       openDbTable({
-        sessionId: s.sessionId,
+        projectId: s.projectId,
         connectionId: connection.id,
         connectionName: connectionDisplayName(connection),
         dialect: connection.dialect,
@@ -39,9 +39,9 @@ export function DatabaseExplorer({
         schema: requestedTarget.schema,
       })
     } else {
-      openDbConnection(s.sessionId, connection)
+      openDbConnection(s.projectId, connection)
     }
-  }, [requestedTarget, s.connections, s.sessionId])
+  }, [requestedTarget, s.connections, s.projectId])
 
   if (s.editingConfig) {
     return (
@@ -65,7 +65,7 @@ export function DatabaseExplorer({
         variant="workspace"
         onConnected={(connection) => {
           s.onConnected(connection)
-          openDbConnection(s.sessionId, connection)
+          openDbConnection(s.projectId, connection)
         }}
         onCancel={s.connections.length > 0 ? () => s.setAdding(false) : undefined}
       />

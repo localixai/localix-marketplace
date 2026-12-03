@@ -85,7 +85,7 @@ describe('source-control workspace refresh', () => {
 
     await store.getState().refresh('s1')
 
-    const state = store.getState().bySession.s1
+    const state = store.getState().byProject.s1
     expect(state?.repos).toEqual([])
     expect(state?.status).toBeNull()
     expect(state?.error).toContain('workspace identity unavailable')
@@ -102,7 +102,7 @@ describe('source-control workspace refresh', () => {
     await store.getState().refresh('s1')
 
     expect(getWorkspace).toHaveBeenCalledTimes(1)
-    const state = store.getState().bySession.s1
+    const state = store.getState().byProject.s1
     expect(state?.status?.root).toBe('/workspace/a')
     expect(state?.branches?.current).toBe('main')
     expect(state?.repos).toHaveLength(1)
@@ -121,10 +121,10 @@ describe('source-control workspace refresh', () => {
     const store = createSourceControlStore(api)
 
     await store.getState().refresh('s1')
-    const first = store.getState().bySession.s1
+    const first = store.getState().byProject.s1
     await store.getState().refresh('s1')
 
-    expect(store.getState().bySession.s1).toBe(first!)
+    expect(store.getState().byProject.s1).toBe(first!)
   })
 
   test('a commit-context refresh always reads once after an older poll settles', async () => {
@@ -154,8 +154,8 @@ describe('source-control workspace refresh', () => {
     await Promise.all([oldPoll, contextRefresh])
 
     expect(calls).toBe(2)
-    expect(store.getState().bySession.s1?.status?.changeVersion).toBe('/workspace/a-v2')
-    expect(store.getState().bySession.s1?.status?.files[0]?.path).toBe('after.ts')
+    expect(store.getState().byProject.s1?.status?.changeVersion).toBe('/workspace/a-v2')
+    expect(store.getState().byProject.s1?.status?.files[0]?.path).toBe('after.ts')
   })
 
   test('a slow old-repo poll cannot overwrite a newly focused repo', async () => {
@@ -168,7 +168,7 @@ describe('source-control workspace refresh', () => {
     let releaseA: () => void = () => {
       throw new Error('A request was not blocked')
     }
-    const getWorkspace = mock(async (_sessionId: string, root?: string) => {
+    const getWorkspace = mock(async (_projectId: string, root?: string) => {
       if (root !== '/workspace/b' && blockNextA) {
         blockNextA = false
         return new Promise<SourceControlWorkspace>((resolve) => {
@@ -184,7 +184,7 @@ describe('source-control workspace refresh', () => {
     const store = createSourceControlStore(api)
 
     await store.getState().refresh('s1')
-    expect(store.getState().bySession.s1?.activeRepo).toBe('/workspace/a')
+    expect(store.getState().byProject.s1?.activeRepo).toBe('/workspace/a')
 
     blockNextA = true
     const oldPoll = store.getState().refresh('s1')
@@ -193,13 +193,13 @@ describe('source-control workspace refresh', () => {
     const switchToB = store.getState().setActiveRepo('s1', '/workspace/b')
     // Focus and file inventory switch atomically from the list snapshot, before
     // either network request finishes.
-    expect(store.getState().bySession.s1?.activeRepo).toBe('/workspace/b')
-    expect(store.getState().bySession.s1?.status?.files[0]?.path).toBe('b.ts')
+    expect(store.getState().byProject.s1?.activeRepo).toBe('/workspace/b')
+    expect(store.getState().byProject.s1?.status?.files[0]?.path).toBe('b.ts')
 
     releaseA()
     await Promise.all([oldPoll, switchToB])
 
-    const final = store.getState().bySession.s1
+    const final = store.getState().byProject.s1
     expect(final?.activeRepo).toBe('/workspace/b')
     expect(final?.status?.root).toBe('/workspace/b')
     expect(getWorkspace.mock.calls.at(-1)?.[1]).toBe('/workspace/b')
@@ -214,7 +214,7 @@ describe('source-control workspace refresh', () => {
     }
     let aBlocked = false
     let blockA = false
-    const getWorkspace = mock(async (_sessionId: string, root?: string) => {
+    const getWorkspace = mock(async (_projectId: string, root?: string) => {
       if (root !== '/workspace/b' && blockA) {
         blockA = false
         return new Promise<SourceControlWorkspace>((resolve) => {
@@ -235,15 +235,15 @@ describe('source-control workspace refresh', () => {
     await spinUntil(() => aBlocked, "repo A's poll to block")
 
     // The switch completes while A's poll is STILL outstanding. Keyed on the
-    // session alone, this read would have joined (and been discarded) or waited.
+    // project alone, this read would have joined (and been discarded) or waited.
     await store.getState().setActiveRepo('s1', '/workspace/b')
-    expect(store.getState().bySession.s1?.status?.root).toBe('/workspace/b')
-    expect(store.getState().bySession.s1?.branches).not.toBeNull()
+    expect(store.getState().byProject.s1?.status?.root).toBe('/workspace/b')
+    expect(store.getState().byProject.s1?.branches).not.toBeNull()
 
     releaseA()
     await stuckPoll
     // The late poll spoke for the repo we left; it must not win.
-    expect(store.getState().bySession.s1?.status?.root).toBe('/workspace/b')
+    expect(store.getState().byProject.s1?.status?.root).toBe('/workspace/b')
   })
 
   test('falls back to a remaining repository when the active repository disappears', async () => {
@@ -261,13 +261,13 @@ describe('source-control workspace refresh', () => {
     const store = createSourceControlStore(api)
 
     await store.getState().refresh('s1')
-    expect(store.getState().bySession.s1?.activeRepo).toBe('/workspace/a')
+    expect(store.getState().byProject.s1?.activeRepo).toBe('/workspace/a')
 
     await store.getState().refresh('s1')
 
-    expect(store.getState().bySession.s1?.activeRepo).toBe('/workspace/b')
-    expect(store.getState().bySession.s1?.status?.root).toBe('/workspace/b')
-    expect(store.getState().bySession.s1?.status?.files[0]?.path).toBe('b.ts')
+    expect(store.getState().byProject.s1?.activeRepo).toBe('/workspace/b')
+    expect(store.getState().byProject.s1?.status?.root).toBe('/workspace/b')
+    expect(store.getState().byProject.s1?.status?.files[0]?.path).toBe('b.ts')
   })
 
   test('a transient discovery failure preserves the selected repository scope', async () => {
@@ -275,7 +275,7 @@ describe('source-control workspace refresh', () => {
     const b = status('/workspace/b', 'b.ts')
     const repos = [repo('/workspace/a', a, true), repo('/workspace/b', b)]
     let discovery = 0
-    const getWorkspace = mock(async (_sessionId: string, root?: string) => {
+    const getWorkspace = mock(async (_projectId: string, root?: string) => {
       discovery++
       // After the first pass the filesystem scan comes back empty, but the scoped
       // detail still resolves — the server's own fallback.
@@ -289,9 +289,9 @@ describe('source-control workspace refresh', () => {
     await store.getState().setActiveRepo('s1', '/workspace/b')
     await store.getState().refresh('s1')
 
-    expect(store.getState().bySession.s1?.activeRepo).toBe('/workspace/b')
-    expect(store.getState().bySession.s1?.status?.root).toBe('/workspace/b')
-    expect(store.getState().bySession.s1?.repos).toHaveLength(2)
+    expect(store.getState().byProject.s1?.activeRepo).toBe('/workspace/b')
+    expect(store.getState().byProject.s1?.status?.root).toBe('/workspace/b')
+    expect(store.getState().byProject.s1?.repos).toHaveLength(2)
     expect(getWorkspace.mock.calls.at(-1)?.[1]).toBe('/workspace/b')
   })
 
@@ -305,15 +305,15 @@ describe('source-control workspace refresh', () => {
     await store.getState().refresh('s1')
     getWorkspace.mockImplementation(async () => workspace([], null, absent))
     await store.getState().refresh('s1')
-    expect(store.getState().bySession.s1?.activeRepo).toBeNull()
-    expect(store.getState().bySession.s1?.repos).toEqual([])
-    expect(store.getState().bySession.s1?.status?.isRepo).toBe(false)
+    expect(store.getState().byProject.s1?.activeRepo).toBeNull()
+    expect(store.getState().byProject.s1?.repos).toEqual([])
+    expect(store.getState().byProject.s1?.status?.isRepo).toBe(false)
     getWorkspace.mockImplementation(async () =>
       workspace([repo('/workspace/a', value)], '/workspace/a', value),
     )
     await store.getState().refresh('s1')
-    expect(store.getState().bySession.s1?.status?.isRepo).toBe(true)
-    expect(store.getState().bySession.s1?.activeRepo).toBe('/workspace/a')
+    expect(store.getState().byProject.s1?.status?.isRepo).toBe(true)
+    expect(store.getState().byProject.s1?.activeRepo).toBe('/workspace/a')
   })
 })
 
@@ -337,9 +337,9 @@ describe('source-control writes answer for themselves', () => {
 
     // The write's own answer is the new truth; nothing re-polls behind it.
     expect(getWorkspace).toHaveBeenCalledTimes(1)
-    expect(store.getState().bySession.s1?.status?.changeVersion).toBe('/workspace/a-v2')
+    expect(store.getState().byProject.s1?.status?.changeVersion).toBe('/workspace/a-v2')
     // …and the repo inventory row was patched with it, so the grouped tree agrees.
-    expect(store.getState().bySession.s1?.repos[0]?.status.changeVersion).toBe('/workspace/a-v2')
+    expect(store.getState().byProject.s1?.repos[0]?.status.changeVersion).toBe('/workspace/a-v2')
   })
 
   test('a write is not blocked behind an in-flight poll', async () => {
@@ -370,8 +370,8 @@ describe('source-control writes answer for themselves', () => {
 
     // Completes while the poll is still outstanding — the whole point.
     await store.getState().deleteBranch('s1', 'feature', false)
-    expect(store.getState().bySession.s1?.branches?.branches).toEqual([])
-    expect(store.getState().bySession.s1?.status?.changeVersion).toBe('/workspace/a-v2')
+    expect(store.getState().byProject.s1?.branches?.branches).toEqual([])
+    expect(store.getState().byProject.s1?.status?.changeVersion).toBe('/workspace/a-v2')
 
     releasePoll()
     await poll
@@ -392,11 +392,11 @@ describe('source-control writes answer for themselves', () => {
     await store.getState().refresh('s1')
     await store.getState().stage('s1', ['changed-b.ts'], '/workspace/b')
 
-    expect(store.getState().bySession.s1?.status?.root).toBe('/workspace/a')
-    expect(store.getState().bySession.s1?.status?.files[0]?.path).toBe('a.ts')
+    expect(store.getState().byProject.s1?.status?.root).toBe('/workspace/a')
+    expect(store.getState().byProject.s1?.status?.files[0]?.path).toBe('a.ts')
     // The unfocused repo's own row still learns about it.
     expect(
-      store.getState().bySession.s1?.repos.find((r) => r.root === '/workspace/b')?.status
+      store.getState().byProject.s1?.repos.find((r) => r.root === '/workspace/b')?.status
         .changeVersion,
     ).toBe('/workspace/b-v2')
   })

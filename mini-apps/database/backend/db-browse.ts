@@ -49,7 +49,6 @@ const inputSchema = z.object({
 export function createDbBrowseTool(options: DbBrowseToolOptions) {
   return defineAgentTool({
     name: 'db_browse',
-    activeVerb: 'Browsing database data',
     description:
       'Read a small, bounded page from a table, collection, index, or key in Database Workspace. ' +
       'This is the safest way to sample data after db_schema: it uses the structured driver port, ' +
@@ -57,7 +56,6 @@ export function createDbBrowseTool(options: DbBrowseToolOptions) {
       'MongoDB, and Elasticsearch. Use db_query only when filtering, aggregation, joins, or a native ' +
       'engine command is actually required.',
     inputSchema,
-    executionMode: 'parallel',
     // Silence would classify a bounded sample as `external` (an undeclared tool is unknown).
     mutates: false,
     async execute(_toolCallId, input, signal) {

@@ -1,10 +1,10 @@
 import type { CameraCommand, CameraMove, CameraReport } from '../shared/camera'
 
 /**
- * Where a camera move waits for the tab, and the tab's report waits for the tool — per chat,
- * because each chat's tab has its own camera.
+ * Where a camera move waits for the tab, and the tab's report waits for the tool — per project,
+ * because each project's tab has its own camera.
  *
- * A camera that answers the agent seconds later is no camera, so the open tab follows the chat's
+ * A camera that answers the agent seconds later is no camera, so the open tab follows the project's
  * moves on the realtime socket (`ws-frames.ts`) and each one is pushed the moment it is sent. It
  * used to hold an HTTP request open for the next move and re-issue it after every answer and
  * every 20 s of silence. The last move is kept for a short while, so a tab the same call just
@@ -15,7 +15,7 @@ import type { CameraCommand, CameraMove, CameraReport } from '../shared/camera'
  */
 const KEEP_MS = 15_000
 
-interface Chat {
+interface Board {
   seq: number
   last?: { command: CameraCommand; at: number }
   followers: Set<(command: CameraCommand) => void>
@@ -23,38 +23,38 @@ interface Chat {
   reportWaiters: Map<number, (report: CameraReport) => void>
 }
 
-const chats = new Map<string, Chat>()
+const boards = new Map<string, Board>()
 
-function chat(sessionId: string): Chat {
-  let found = chats.get(sessionId)
+function board(projectId: string): Board {
+  let found = boards.get(projectId)
   if (!found) {
     found = { seq: 0, followers: new Set(), reports: new Map(), reportWaiters: new Map() }
-    chats.set(sessionId, found)
+    boards.set(projectId, found)
   }
   return found
 }
 
 export const cameraHub = {
-  /** Send a move to the chat's tab; answers its sequence number. */
-  send(sessionId: string, move: CameraMove): number {
-    const state = chat(sessionId)
+  /** Send a move to the project's tab; answers its sequence number. */
+  send(projectId: string, move: CameraMove): number {
+    const state = board(projectId)
     const command = { seq: ++state.seq, move }
     state.last = { command, at: Date.now() }
     for (const deliver of Array.from(state.followers)) deliver(command)
     return command.seq
   },
 
-  /** Whether a tab of this chat is following its moves right now. */
-  listening(sessionId: string): boolean {
-    return (chats.get(sessionId)?.followers.size ?? 0) > 0
+  /** Whether a tab of this project is following its moves right now. */
+  listening(projectId: string): boolean {
+    return (boards.get(projectId)?.followers.size ?? 0) > 0
   },
 
   /**
-   * Follow the chat's moves: the last one at once when it is still fresh, then each as it is
+   * Follow the project's moves: the last one at once when it is still fresh, then each as it is
    * sent. The tab skips a move it already took by its sequence number.
    */
-  follow(sessionId: string, deliver: (command: CameraCommand) => void): () => void {
-    const state = chat(sessionId)
+  follow(projectId: string, deliver: (command: CameraCommand) => void): () => void {
+    const state = board(projectId)
     const last = state.last
     if (last && Date.now() - last.at < KEEP_MS) deliver(last.command)
     state.followers.add(deliver)
@@ -63,8 +63,8 @@ export const cameraHub = {
     }
   },
 
-  report(sessionId: string, report: CameraReport): void {
-    const state = chat(sessionId)
+  report(projectId: string, report: CameraReport): void {
+    const state = board(projectId)
     const waiting = state.reportWaiters.get(report.seq)
     if (waiting) {
       state.reportWaiters.delete(report.seq)
@@ -77,8 +77,8 @@ export const cameraHub = {
   },
 
   /** The report of move `seq`, or null when the tab did not answer in time. */
-  awaitReport(sessionId: string, seq: number, timeoutMs: number): Promise<CameraReport | null> {
-    const state = chat(sessionId)
+  awaitReport(projectId: string, seq: number, timeoutMs: number): Promise<CameraReport | null> {
+    const state = board(projectId)
     const ready = state.reports.get(seq)
     if (ready) return Promise.resolve(ready)
     return new Promise((resolve) => {

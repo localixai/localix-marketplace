@@ -1,8 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test'
-import type { PublishedMessageContext } from '@localixai/mini-app-sdk/ui'
-import { bindMiniAppUiRuntime, type MiniAppUiRuntime } from '@localixai/mini-app-sdk/ui/runtime'
 import { bindMiniAppUiTransport } from '@localixai/mini-app-sdk/ui/transport'
-import { WorkItemSessionProvider } from '@localixai/mini-app-sdk/ui/work-item-session'
+import { WorkItemProjectProvider } from '@localixai/mini-app-sdk/ui/work-item-project'
 import { registerDom } from '@localixai/kit/testing'
 
 import { applyMove, newGame, type Game } from '../shared/game'
@@ -25,9 +23,7 @@ const AT = '2026-09-25T10:00:00.000Z'
 
 /**
  * A backend made of the real rules: a move from the view is played and records that the chat was
- * woken; `agentPlays` is the agent's tool landing between two polls. The ACTIVE session the
- * runtime reports is deliberately a different chat from the board's own: the board must never
- * address it.
+ * woken; `agentPlays` is the agent's tool landing between two polls.
  */
 function fakeBackend(failFirstRead = false, unreachable?: string) {
   let game: Game = newGame({ id: 'g1', you: 'white', now: AT })
@@ -42,9 +38,6 @@ function fakeBackend(failFirstRead = false, unreachable?: string) {
         readFailed = true
         throw new Error('Temporary read failure')
       }
-      if (path.startsWith('/rpc/checkers/game/opponent')) {
-        game = { ...game, opponent: (body as { opponent: Game['opponent'] }).opponent }
-      }
       if (path.startsWith('/rpc/checkers/game/move')) {
         const moved = applyMove(game, (body as { squares: number[] }).squares, 'you', AT)
         const since = new Date().toISOString()
@@ -58,40 +51,30 @@ function fakeBackend(failFirstRead = false, unreachable?: string) {
       return Response.json(game)
     },
   })
-  const unbindRuntime = bindMiniAppUiRuntime({
-    sessions: { list: () => [], subscribe: () => () => {} },
-  } as unknown as MiniAppUiRuntime)
   return {
     requests,
     agentPlays: (move: string) => {
       game = applyMove(game, parseSquares(move), 'agent', AT)
     },
-    unbind: () => {
-      unbindTransport()
-      unbindRuntime()
-    },
+    unbind: () => unbindTransport(),
   }
 }
 
-async function mount(sessionId: string | null, failFirstRead = false, unreachable?: string) {
+async function mount(projectId: string | null, failFirstRead = false, unreachable?: string) {
   const { act } = await import('react')
   const { createRoot } = await import('react-dom/client')
   const { Workspace } = await import('./Workspace')
   const backend = fakeBackend(failFirstRead, unreachable)
-  let context: PublishedMessageContext | null = null
-  const publish = (next: PublishedMessageContext | null) => {
-    context = next
-  }
   const host = document.createElement('div')
   document.body.append(host)
   const root = createRoot(host)
-  // The host wraps every mini app tab in the session it BELONGS to.
+  // The host wraps every mini app tab in the project it BELONGS to.
   const render = (active = true) =>
     act(async () =>
       root.render(
-        <WorkItemSessionProvider sessionId={sessionId}>
-          <Workspace active={active} publishMessageContext={publish} />
-        </WorkItemSessionProvider>,
+        <WorkItemProjectProvider projectId={projectId}>
+          <Workspace active={active} />
+        </WorkItemProjectProvider>,
       ),
     )
   await render()
@@ -103,7 +86,6 @@ async function mount(sessionId: string | null, failFirstRead = false, unreachabl
     backend,
     square,
     click: (name: string) => act(async () => square(name)!.click()),
-    context: () => context,
     /** Look again now — the next poll, without waiting for its interval. */
     poll: async () => {
       await render(false)
@@ -117,8 +99,8 @@ async function mount(sessionId: string | null, failFirstRead = false, unreachabl
   }
 }
 
-test('two clicks play a move, wake the board’s own chat, and the agent’s move lands on the next look', async () => {
-  const view = await mount('s1')
+test('two clicks play a move, wake the board’s own project, and the agent’s move lands on the next look', async () => {
+  const view = await mount('p1')
   try {
     expect(view.host.querySelector('h1')?.textContent).toBe('Checkers')
     expect(view.host.textContent).toContain('Your turn')
@@ -132,10 +114,10 @@ test('two clicks play a move, wake the board’s own chat, and the agent’s mov
     await view.click('d4')
 
     expect(view.backend.requests.filter(({ path }) => path.includes('/game/move'))).toEqual([
-      { path: '/rpc/checkers/game/move?sessionId=s1', body: { squares: parseSquares('c3-d4') } },
+      { path: '/rpc/checkers/game/move?projectId=p1', body: { squares: parseSquares('c3-d4') } },
     ])
-    // Every request names the board's chat, never the active one.
-    expect(view.backend.requests.every(({ path }) => path.endsWith('sessionId=s1'))).toBe(true)
+    // Every request names the board's own project.
+    expect(view.backend.requests.every(({ path }) => path.endsWith('projectId=p1'))).toBe(true)
     expect(view.host.textContent).toContain('Thinking')
     // While the agent owes a move no square takes a click.
     expect(view.square('e3')?.getAttribute('aria-disabled')).toBe('true')
@@ -151,17 +133,15 @@ test('two clicks play a move, wake the board’s own chat, and the agent’s mov
     // Only the man that must capture takes a click.
     expect(view.square('a3')?.getAttribute('aria-disabled')).toBe('true')
     expect(view.square('d4')?.getAttribute('aria-disabled')).toBe('false')
-    // What the agent reads beside the board is the board on screen.
-    expect(JSON.stringify(view.context())).toContain('The user’s turn (white).')
   } finally {
     await view.unmount()
   }
 })
 
-test('a board that belongs to no chat says so, and asks the server nothing', async () => {
+test('a board that belongs to no project says so, and asks the server nothing', async () => {
   const view = await mount(null)
   try {
-    expect(view.host.textContent).toContain('Open the board from a chat')
+    expect(view.host.textContent).toContain('Open the board in a project')
     expect(view.backend.requests).toEqual([])
   } finally {
     await view.unmount()
@@ -169,7 +149,7 @@ test('a board that belongs to no chat says so, and asks the server nothing', asy
 })
 
 test('an initial read failure offers a retry that restores the board', async () => {
-  const view = await mount('s1', true)
+  const view = await mount('p1', true)
   try {
     expect(view.host.textContent).toContain('The board is unavailable')
     const retry = Array.from(view.host.querySelectorAll('button')).find((button) =>
@@ -185,7 +165,7 @@ test('an initial read failure offers a retry that restores the board', async () 
 })
 
 test('the arrow keys walk the board and stop at its edges', async () => {
-  const view = await mount('s1')
+  const view = await mount('p1')
   try {
     view.square('a8')!.focus()
     const press = (key: string) =>
@@ -208,18 +188,17 @@ test('the arrow keys walk the board and stop at its edges', async () => {
   }
 })
 
-test('the control row says who plays the other colour, beside the new game', async () => {
-  const view = await mount('s1')
+test('the control row holds the new game beside the status', async () => {
+  const view = await mount('p1')
   try {
-    expect(view.host.querySelector('[aria-label="Opponent: Chat agent"]')).not.toBeNull()
     expect(view.host.querySelector('[aria-label="New game"]')).not.toBeNull()
   } finally {
     await view.unmount()
   }
 })
 
-test('an opponent that did not move says why over the board, without moving the control row', async () => {
-  const view = await mount('s1', false, 'This app cannot wake a chat.')
+test('an agent that did not move says why over the board, without moving the control row', async () => {
+  const view = await mount('p1', false, 'This app cannot wake a chat.')
   try {
     const row = view.host.querySelector('[data-slot="game-control-row"]')!
     await view.click('c3')
@@ -234,9 +213,8 @@ test('an opponent that did not move says why over the board, without moving the 
 
     const button = (label: string) =>
       Array.from(problem.querySelectorAll('button')).find((b) => b.textContent?.includes(label))
-    expect(button('Ask again')).toBeDefined()
-    await view.act(async () => button('Use the decision model')!.click())
-    expect(view.backend.requests.some(({ path }) => path.includes('/game/opponent'))).toBe(true)
+    await view.act(async () => button('Ask again')!.click())
+    expect(view.backend.requests.some(({ path }) => path.includes('/game/remind'))).toBe(true)
   } finally {
     await view.unmount()
   }

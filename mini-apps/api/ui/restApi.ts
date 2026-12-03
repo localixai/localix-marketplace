@@ -34,28 +34,28 @@ export { RestApiError }
  * "what can I ask the API mini app", not "which file is it written in" — and moving a verb between
  * halves must not be a breaking change for the twenty surfaces that call it.
  *
- * Every verb takes the chat it acts for FIRST — the session of the surface that calls it — because
- * the collection lives in that chat's project; see `restApi.transport`.
+ * Every verb takes the project it acts for FIRST — the one of the surface that calls it — because
+ * the collection lives in that project; see `restApi.transport`.
  */
 export const restApi = {
   ...environmentApi,
 
-  async list(sessionId: string, signal?: AbortSignal): Promise<RequestInfo[]> {
+  async list(projectId: string, signal?: AbortSignal): Promise<RequestInfo[]> {
     return (
-      await readOr<RequestsResponse>(await miniAppApiFetch(u(sessionId)`/requests`, { signal }))
+      await readOr<RequestsResponse>(await miniAppApiFetch(u(projectId)`/requests`, { signal }))
     ).requests
   },
 
-  async folders(sessionId: string, signal?: AbortSignal): Promise<string[]> {
+  async folders(projectId: string, signal?: AbortSignal): Promise<string[]> {
     return (
-      await readOr<{ folders: string[] }>(await miniAppApiFetch(u(sessionId)`/folders`, { signal }))
+      await readOr<{ folders: string[] }>(await miniAppApiFetch(u(projectId)`/folders`, { signal }))
     ).folders
   },
 
-  async createFolder(sessionId: string, name: string): Promise<string> {
+  async createFolder(projectId: string, name: string): Promise<string> {
     return (
       await readOr<{ folder: string }>(
-        await miniAppApiFetch(u(sessionId)`/folders`, {
+        await miniAppApiFetch(u(projectId)`/folders`, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ name }),
@@ -64,21 +64,21 @@ export const restApi = {
     ).folder
   },
 
-  async removeFolder(sessionId: string, name: string): Promise<void> {
+  async removeFolder(projectId: string, name: string): Promise<void> {
     await readOr<{ ok: true }>(
-      await miniAppApiFetch(u(sessionId)`/folders/${enc(name)}`, { method: 'DELETE' }),
+      await miniAppApiFetch(u(projectId)`/folders/${enc(name)}`, { method: 'DELETE' }),
     )
   },
 
   /** The request AND what it resolves to under the active environment — see ResolvedPreview. */
-  async get(sessionId: string, name: string): Promise<RequestResponse> {
-    return readOr<RequestResponse>(await miniAppApiFetch(u(sessionId)`/requests/${enc(name)}`))
+  async get(projectId: string, name: string): Promise<RequestResponse> {
+    return readOr<RequestResponse>(await miniAppApiFetch(u(projectId)`/requests/${enc(name)}`))
   },
 
   /** Mint a new request. A name collision surfaces as `code: 'name_taken'` (409). */
-  async create(sessionId: string, input: RequestCreate): Promise<RequestResponse> {
+  async create(projectId: string, input: RequestCreate): Promise<RequestResponse> {
     return readOr<RequestResponse>(
-      await miniAppApiFetch(u(sessionId)`/requests`, {
+      await miniAppApiFetch(u(projectId)`/requests`, {
         method: 'POST',
         // JSON content-type forces the cross-origin preflight CORS then denies — see routes.ts.
         headers: { 'content-type': 'application/json' },
@@ -88,9 +88,9 @@ export const restApi = {
   },
 
   /** Save the editable fields. `auth` goes through its own route — see `setAuth`. */
-  async update(sessionId: string, name: string, edit: RequestEdit): Promise<RequestResponse> {
+  async update(projectId: string, name: string, edit: RequestEdit): Promise<RequestResponse> {
     return readOr<RequestResponse>(
-      await miniAppApiFetch(u(sessionId)`/requests/${enc(name)}`, {
+      await miniAppApiFetch(u(projectId)`/requests/${enc(name)}`, {
         method: 'PUT',
         // The JSON content-type is what forces a cross-origin preflight, which CORS then denies.
         // Not cosmetic — see the schema comment in routes.ts.
@@ -101,9 +101,9 @@ export const restApi = {
   },
 
   /** Save the auth block. A secret field left as the mask (`••••••`) keeps the stored value. */
-  async setAuth(sessionId: string, name: string, auth: RequestAuth): Promise<RequestResponse> {
+  async setAuth(projectId: string, name: string, auth: RequestAuth): Promise<RequestResponse> {
     return readOr<RequestResponse>(
-      await miniAppApiFetch(u(sessionId)`/requests/${enc(name)}/auth`, {
+      await miniAppApiFetch(u(projectId)`/requests/${enc(name)}/auth`, {
         method: 'PUT',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ auth }),
@@ -111,17 +111,17 @@ export const restApi = {
     )
   },
 
-  async remove(sessionId: string, name: string): Promise<void> {
+  async remove(projectId: string, name: string): Promise<void> {
     await readOr<{ ok: true }>(
-      await miniAppApiFetch(u(sessionId)`/requests/${enc(name)}`, { method: 'DELETE' }),
+      await miniAppApiFetch(u(projectId)`/requests/${enc(name)}`, { method: 'DELETE' }),
     )
   },
 
   /** Rename keeps the spec, auth and history; a collision is `code: 'name_taken'` (409). */
-  async rename(sessionId: string, name: string, to: string): Promise<RequestInfo> {
+  async rename(projectId: string, name: string, to: string): Promise<RequestInfo> {
     return (
       await readOr<{ request: RequestInfo }>(
-        await miniAppApiFetch(u(sessionId)`/requests/${enc(name)}/rename`, {
+        await miniAppApiFetch(u(projectId)`/requests/${enc(name)}/rename`, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ to }),
@@ -131,34 +131,34 @@ export const restApi = {
   },
 
   /** Server-side copy under `<name>-copy[-N]` — auth included, without crossing the wire. */
-  async duplicate(sessionId: string, name: string): Promise<RequestInfo> {
+  async duplicate(projectId: string, name: string): Promise<RequestInfo> {
     return (
       await readOr<{ request: RequestInfo }>(
-        await miniAppApiFetch(u(sessionId)`/requests/${enc(name)}/duplicate`, { method: 'POST' }),
+        await miniAppApiFetch(u(projectId)`/requests/${enc(name)}/duplicate`, { method: 'POST' }),
       )
     ).request
   },
 
   /** Recent responses, newest first. In-memory on the server — restart empties it. */
-  async history(sessionId: string, name: string): Promise<HistoryEntryInfo[]> {
+  async history(projectId: string, name: string): Promise<HistoryEntryInfo[]> {
     return (
       await readOr<HistoryResponse>(
-        await miniAppApiFetch(u(sessionId)`/requests/${enc(name)}/history`),
+        await miniAppApiFetch(u(projectId)`/requests/${enc(name)}/history`),
       )
     ).entries
   },
 
   /** Clear a request's response history (the in-memory ring for this request only). */
-  async clearHistory(sessionId: string, name: string): Promise<void> {
+  async clearHistory(projectId: string, name: string): Promise<void> {
     await readOr<{ ok: true }>(
-      await miniAppApiFetch(u(sessionId)`/requests/${enc(name)}/history`, { method: 'DELETE' }),
+      await miniAppApiFetch(u(projectId)`/requests/${enc(name)}/history`, { method: 'DELETE' }),
     )
   },
 
   /** Send by NAME — the backend signs from the STORED spec, so a credential is never sent here. */
-  async send(sessionId: string, name: string, signal?: AbortSignal): Promise<SendResponse> {
+  async send(projectId: string, name: string, signal?: AbortSignal): Promise<SendResponse> {
     return readOr<SendResponse>(
-      await miniAppApiFetch(u(sessionId)`/requests/${enc(name)}/send`, { method: 'POST', signal }),
+      await miniAppApiFetch(u(projectId)`/requests/${enc(name)}/send`, { method: 'POST', signal }),
     )
   },
 
@@ -166,7 +166,7 @@ export const restApi = {
 
   /** Import from pasted text (cURL / OpenAPI / Postman / HAR). `save:false` previews. */
   async importSource(
-    sessionId: string,
+    projectId: string,
     body: {
       source: string
       save?: boolean
@@ -174,7 +174,7 @@ export const restApi = {
     },
   ): Promise<ImportResponse> {
     return readOr<ImportResponse>(
-      await miniAppApiFetch(u(sessionId)`/import`, {
+      await miniAppApiFetch(u(projectId)`/import`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(body),
@@ -183,8 +183,8 @@ export const restApi = {
   },
 
   /** The request as a cURL command — `${secret:KEY}` refs kept, literals masked. Plain text. */
-  async exportCurl(sessionId: string, name: string): Promise<string> {
-    const res = await miniAppApiFetch(u(sessionId)`/requests/${enc(name)}/export?format=curl`)
+  async exportCurl(projectId: string, name: string): Promise<string> {
+    const res = await miniAppApiFetch(u(projectId)`/requests/${enc(name)}/export?format=curl`)
     if (!res.ok) throw new RestApiError(`Export failed (${res.status})`)
     return res.text()
   },

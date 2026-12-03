@@ -1,5 +1,4 @@
 import { lazy } from 'react'
-import { FileText } from 'lucide-react'
 
 import {
   CSV_CONTENT_TYPE,
@@ -37,55 +36,19 @@ const DOCUMENT_EXTENSIONS = new Set(['docx', 'doc', 'odt', 'pptx'])
 const SPREADSHEET_EXTENSIONS = new Set(['xlsx', 'xls', 'xlsm', 'xlsb', 'csv'])
 
 /** Adapt the grid's FileEditorProps to the PDF viewer's props. */
-function PdfEditorBody({ path, mediaId, name, sessionId, publishMessageContext }: FileEditorProps) {
-  return (
-    <PdfFileTab
-      path={path}
-      mediaId={mediaId}
-      name={name}
-      sessionId={sessionId}
-      publishMessageContext={publishMessageContext}
-    />
-  )
+function PdfEditorBody({ path, mediaId, name, projectId }: FileEditorProps) {
+  return <PdfFileTab path={path} mediaId={mediaId} name={name} projectId={projectId} />
 }
 
 /** Adapt the grid's FileEditorProps to the office-document viewer's props. */
-function DocumentEditorBody({
-  path,
-  mediaId,
-  name,
-  sessionId,
-  publishMessageContext,
-}: FileEditorProps) {
-  return (
-    <DocumentFileTab
-      path={path}
-      mediaId={mediaId}
-      name={name}
-      sessionId={sessionId}
-      publishMessageContext={publishMessageContext}
-    />
-  )
+function DocumentEditorBody({ path, mediaId, name }: FileEditorProps) {
+  return <DocumentFileTab path={path} mediaId={mediaId} name={name} />
 }
 
 /** Adapt the grid's FileEditorProps to the spreadsheet-as-table viewer's props. */
-function SpreadsheetEditorBody({
-  path,
-  mediaId,
-  name,
-  sessionId,
-  title,
-  publishMessageContext,
-}: FileEditorProps) {
+function SpreadsheetEditorBody({ path, mediaId, name, projectId, title }: FileEditorProps) {
   return (
-    <TableFileTab
-      path={path}
-      mediaId={mediaId}
-      name={name}
-      sessionId={sessionId}
-      title={title}
-      publishMessageContext={publishMessageContext}
-    />
+    <TableFileTab path={path} mediaId={mediaId} name={name} projectId={projectId} title={title} />
   )
 }
 
@@ -169,7 +132,4 @@ export function registerUi(host: MiniAppUiHost): void {
     placement: 'titlebar',
     useItem: useDocumentsStatusItem,
   })
-
-  // Composer @-reference glyph for the `localix://resource/doc` resource provider's nodes.
-  host.resourceRefIcons.register({ doc: FileText })
 }

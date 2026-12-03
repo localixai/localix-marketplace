@@ -9,10 +9,6 @@ import { agentPlays, stopped, type Game } from '../../shared/game'
  * board can be in has a sentence a test can read.
  */
 
-/** Who plays an `agent` board, in the person's words. */
-export const playerName = (game: Pick<Game, 'opponent'>) =>
-  game.opponent === 'decision' ? 'The decision model' : 'The agent'
-
 /**
  * The headline beside the board — a word or two, because who plays is already in the control row
  * beside it. {@link spokenHeadline} is the full sentence a screen reader hears.
@@ -28,10 +24,10 @@ export function headline(game: Game): string {
 /** The headline as a sentence that names who plays. */
 export function spokenHeadline(game: Game): string {
   if (game.status === 'won')
-    return game.mode === 'agent' ? `${playerName(game)} reached 2048` : 'You reached 2048'
+    return game.mode === 'agent' ? 'The agent reached 2048' : 'You reached 2048'
   if (game.status === 'over' || game.mode === 'user') return headline(game)
-  if (game.waiting?.status === 'unreachable') return `${playerName(game)} could not be reached`
-  return `${playerName(game)} is playing`
+  if (game.waiting?.status === 'unreachable') return 'The agent could not be reached'
+  return 'The agent is playing'
 }
 
 /** "Score 1,204 · Best 2,380 · 96 moves" — the numbers under the headline. */
@@ -50,7 +46,7 @@ export function shortScoreLine(game: Game): string {
 /** What a screen reader hears when the board changes: the move just made, then the state. */
 export function announcement(game: Game): string {
   const steps = game.lastTurn?.steps ?? []
-  const who = game.mode === 'agent' ? playerName(game) : 'You'
+  const who = game.mode === 'agent' ? 'The agent' : 'You'
   const moved =
     steps.length === 0
       ? 'New game.'

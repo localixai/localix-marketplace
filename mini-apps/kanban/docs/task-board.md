@@ -1,12 +1,13 @@
 # Kanban board
 
-The Kanban board is a mini app that gives every chat its own passive task board: epics,
-tasks, dependencies, checklists, owners and blockers, kept by you and the agent in that chat. Use
+The Kanban board is a mini app that gives every project its own passive task board: epics,
+tasks, dependencies, checklists, owners and blockers, kept by you and the agent working in that
+project. Use
 this page to plan multi-part work so its state stays visible and durable.
 
 ![Release tasks arranged by status, with owners and labels](assets/board--2026-10-09.png)
 
-The 9 October capture uses four illustrative cards in an isolated demo chat. A real keyboard move
+The 9 October capture uses four illustrative cards in an isolated demo project. A real keyboard move
 placed **Write release notes** in Ready; the Done cards were seeded, not completed by an agent run.
 Empty columns are collapsed to keep the cards readable.
 
@@ -14,7 +15,7 @@ Empty columns are collapsed to keep the cards readable.
 
 | Term    | Meaning                                                                  | Boundary                                                           |
 | ------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------ |
-| Board   | The tasks of one chat, stored in that chat's mini app folder.            | There is no global or project board; deleting the chat deletes it. |
+| Board   | The tasks of one project, stored in that project's mini app folder.      | There is no global board; deleting the project deletes it.         |
 | Card    | One task or epic on the board, addressed as `LX-<n>`.                    | Numbers are per board; ordinary deletion does not reuse them.      |
 | Epic    | A card that groups tasks.                                                | An epic cannot be taken; take one of its tasks.                    |
 | Take    | The agent's act of claiming a card: it becomes the owner, `in_progress`. | Refused while a dependency is not `done`.                          |
@@ -25,30 +26,28 @@ Empty columns are collapsed to keep the cards readable.
 
 | Action                           | How                                                                         | Boundary                                                          |
 | -------------------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| Open the board                   | The **Board** rail button, a board link in the transcript, or search.       | The board follows the chat it belongs to.                         |
-| Add and edit cards               | The board's create dialog and task panel, or ask the agent.                 | A card's owner must be an enabled agent of the chat's scope.      |
+| Open the board                   | The **Board** rail button, a board link in the transcript, or search.       | The board follows the project it belongs to.                      |
+| Add and edit cards               | The board's create dialog and task panel, or ask the agent.                 | A card's owner is you or the agent, or nobody yet.                |
 | Move cards                       | Drag, keyboard moves or the card menu; a drag of many cards lands together. | You cannot cancel a card; only the agent closes one as cancelled. |
 | Approve a reviewed card          | **Approve** on a card in **Review**, or move it to **Done**.                | Moving it to **Ready** sends it back for more work.               |
 | Turn review comments into a card | **Task** beside **Send** in a comment batch.                                | The card lands in the backlog with the commented files attached.  |
-| Link a card into a message       | `@resource:` → **Board**, or drag the card into the composer.               | The agent receives the card's brief, not a live view.             |
-| Search cards                     | Global search, the **Tasks** group (`task:` prefix).                        | Searches only the board of the chat the search runs in.           |
+| Search cards                     | Global search, the **Tasks** group (`task:` prefix).                        | Searches only the board of the project the search runs in.        |
 
 ## How the agent works with it
 
-An agent allowed to use the mini app gets its `kanban` tool. Its actions are `list`, `search`,
-`create`, `update`, `take`, `complete`, `block`, `reorder`, `delete` and `detail`. While the board's
-tab is linked to the message, the tool is on the wire. Without the tab it is deferred like every
-mini app tool: the agent loads it once with `ToolSearch`, and the session remembers that.
+The agent working in the project (Claude Code, Codex or any ACP agent) reaches the board only
+through the mini app's `kanban` tool. Its actions are `list`, `search`, `create`, `update`, `take`,
+`complete`, `block`, `reorder`, `delete` and `detail`. The agent does not see the board on screen:
+it reads it with `list` and `detail`.
 
 1. The agent puts multi-part, durable work on the board; a small single deliverable needs no card. A
    `create` batch may wire dependencies to earlier entries by title. Its result offers the board,
    which the agent links when the person should see it.
-2. To do a card itself, the agent calls `take`. The host names the agent taking it, so a model
-   cannot take a card in someone else's name. `take` accepts tasks in `backlog`, `ready` or
-   `blocked`, with all dependencies `done`. If another agent owns the card, reassign it first or
-   hand it to a subagent.
-3. For a card another agent should do, or for isolated side work, the agent starts a subagent
-   (`Agent`) with the card's `detail` as the task. A child knows nothing about the board: the card
+2. To do a card itself, the agent calls `take`, which assigns the card to the agent (`@agent`).
+   `take` accepts tasks in `backlog`, `ready` or `blocked`, with all dependencies `done`, and never
+   a card assigned to you.
+3. For a card a subagent should do, or for isolated side work, the agent starts a subagent with the
+   card's `detail` as the task. A child knows nothing about the board: the card
    stays the parent's to complete or block after it reviews the report.
 4. While it works, the agent ticks checklist items with `update`: `items` is the whole list, and an
    entry written as `{ text, done }` sets that item's tick.
@@ -69,9 +68,9 @@ it back to `ready`, so its new owner can `take` it.
 
 ### Cards for you
 
-A card assigned to `user` (the agent passes `agent: "user"`) waits for you: the board shows it
-with a person icon and "you", and assigning it raises a mention notification (and the
-`onHumanAssigned` mini app hook). Agents cannot `take` or `complete` such a card; the tool answers
+A card has one of two owners: the agent (`agent: "agent"`) or you (`agent: "user"`). A card
+assigned to you waits for you: the board shows it with a person icon and "you". No notification is
+raised; the agent says so in its reply. Agents cannot `take` or `complete` such a card; the tool answers
 "LX-n is assigned to the person; it waits for them." Move your own cards on the board as usual.
 
 Each workflow move has one action. `update` changes a card's text, owner, epic, priority,
@@ -97,19 +96,18 @@ back to `ready` clears its blocker.
 
 ## How it works
 
-The board is stored as one JSON file per chat under that chat's mini app folder, which the host
-removes when the chat is deleted. Every write runs one at a time per board, validates its
+The board is stored as one JSON file per project under that project's mini app folder, which the
+host removes when the project is deleted. Every write runs one at a time per board, validates its
 dependencies and parent before it lands, and is announced to every open view only after it reached
 the disk. The agent's tool and the board's routes run in separate backend loads and still share one
 write queue.
 
 | Surface        | Mechanism                                                                             |
 | -------------- | ------------------------------------------------------------------------------------- |
-| Agent tool     | `kanban`, acting on the chat the call runs in.                                        |
-| View routes    | `/rpc/kanban/*`, served only for a chat the user owns.                                |
-| Live updates   | A mini app websocket stream (`b` frames) per chat, checked against the socket's user. |
-| Composer strip | The chat's open cards above the composer.                                             |
-| References     | A `kanban` resource provider and a `kanban:tasks` search provider.                    |
+| Agent tool     | `kanban`, acting on the project the call runs in.                                        |
+| View routes    | `/rpc/kanban/*`, served only for a project the user owns.                                |
+| Live updates   | A mini app websocket stream (`b` frames) per project, checked against the socket's user. |
+| Search         | A `kanban:tasks` search provider.                                                        |
 
 ## Configuration
 
@@ -134,10 +132,8 @@ rule differ.
   tasks on the board without that parent; it does not delete their work.
 - The board never runs anything. Nothing checks a `done` card; the agent's report and the chat are
   the record of what changed and how it was verified.
-- The volatile board digest the core prompt once carried is gone: the agent reads the board with
-  `list` when it needs it.
-- Card usage and cost are not attributed per card. Delegated runs are billed to their own sessions;
-  see [Cost tracking](https://localix.ai/docs/features--cost-tracking).
+- The agent reads the board with `list` when it needs it; nothing puts the board into its context.
+- Card usage and cost are not attributed per card.
 
 ## Related guides
 
@@ -153,8 +149,8 @@ rule differ.
 - [Board operations](../backend/operations.ts)
   and
   [workflow rules](../shared/rules.ts)
-- [Per-chat store](../backend/store.ts)
+- [Per-project store](../backend/store.ts)
   and [service](../backend/service.ts)
 - [Agent tool](../backend/tools.ts)
-- [Resource and search providers](../backend/references.ts)
+- [Search provider](../backend/references.ts)
 - [UI registration](../ui/register.tsx)

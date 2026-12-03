@@ -25,7 +25,7 @@ import type {
 } from '@localixai/mini-app-sdk/backend'
 import { bestFieldScore } from '@localixai/mini-app-sdk/backend'
 import { KubeError, mapKubeError, toErrorInfo } from './errors'
-import { podUri } from './resource-nodes'
+import { podUri } from './resource-uris'
 
 export interface KubeContextsResult {
   current: string

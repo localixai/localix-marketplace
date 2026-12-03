@@ -5,11 +5,12 @@ import { spaceOpsSchema } from '../shared/ops/contract'
 import { cameraHub } from './camera-hub'
 import { mayRead, resolveReference } from './paths'
 import { keepPastedFile, listFolder, referenceStates } from './references'
+import { selectionHub } from './selection'
 import { SpaceRefusal, spaceStore, type SpaceSnapshot } from './space-store'
 
 /**
- * The view's routes: a person's hand on the project's board. The board is the project the chat
- * works in — `c.env.cwd`, resolved by the host from the chat the view names — so a request
+ * The view's routes: a person's hand on the project's board. The board is the project's —
+ * `c.env.cwd`, resolved by the host from the project the view names — so a request
  * never names a path of its own for the board, only for the files the board references, and
  * those pass `mayRead` first.
  */
@@ -17,6 +18,7 @@ const PASTE_LIMIT = 25 * 1024 * 1024
 const TEXT_LIMIT = 64 * 1024
 
 const opsBody = z.object({ ops: spaceOpsSchema })
+const selectionBody = z.object({ ids: z.array(z.string().max(200)).max(2000) })
 const finite = z.number().refine(Number.isFinite)
 const reportBody = z.object({
   seq: z.number().int().positive(),
@@ -133,7 +135,12 @@ export function createSpaceRoutes({ liveUpdates = false }: { liveUpdates?: boole
       .get('/folder', (c) => answer(c, async () => listFolder(await readable(c))))
       // The tab's answer to the agent's camera move, pushed to it on its stream (`camera-hub.ts`).
       .post('/camera/report', jsonBody(reportBody), (c) => {
-        cameraHub.report(c.req.query('sessionId') ?? '', c.req.valid('json'))
+        cameraHub.report(c.req.query('projectId') ?? '', c.req.valid('json'))
+        return c.json({ ok: true })
+      })
+      // What the person selected on the open board, for `space_read`'s `selected` (`selection.ts`).
+      .post('/selection', jsonBody(selectionBody), (c) => {
+        selectionHub.set(c.env.projectId, c.req.valid('json').ids)
         return c.json({ ok: true })
       })
   )

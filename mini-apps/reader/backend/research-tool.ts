@@ -56,10 +56,9 @@ export function boundedReaderText(
 }
 
 /**
- * Read-only retrieval companion for Reader context bindings. It never discovers files: every
- * source must already be present in the user's explicit library. This lets an agent grounded on a
- * book/chapter link inspect the outline, fetch bounded chapter text, or search for corroborating
- * passages without asking the UI to paste source text into the user's message.
+ * The agent's one way into Reader: the library, a book's outline, bounded chapter text and passage
+ * search. It never discovers files: every source must already be present in the user's explicit
+ * library, so the agent reads what the person opened and nothing else on the machine.
  */
 export function createReaderResearchTool(ctx: MiniAppContext, service: ReaderService) {
   const source = ctx.z.union([
@@ -96,17 +95,15 @@ export function createReaderResearchTool(ctx: MiniAppContext, service: ReaderSer
   return ctx.defineTool({
     name: 'reader_research',
     label: 'Research book',
-    activeVerb: 'Reading linked book',
     description: [
       'Inspect books that the user explicitly opened in Reader.',
       'Use library to list allowed sources, outline for chapter identities, read for one bounded',
       'chapter chunk, and search to retrieve exact corroborating passages across a book.',
       'Continue a long chapter by passing each read result’s nextOffset back as offset until null.',
-      'Prefer the source from the attached Reader resource. Chapter indexes are zero-based.',
+      'Take sources from the library action. Chapter indexes are zero-based.',
       'This tool is read-only and never scans folders, imports books, or modifies source files.',
     ].join(' '),
     inputSchema,
-    executionMode: 'parallel',
     mutates: false,
     async execute(_toolCallId, input) {
       try {

@@ -169,9 +169,9 @@ export interface SourceControlStatus extends RepoStatus {
   /** Identifier of the backend that resolved the repo (e.g. `git`), or null. */
   vcs: string | null
   /**
-   * The session's directory is not known yet (the host has not bound it, e.g. during startup).
+   * The project's directory is not known yet (the host has not bound it, e.g. during startup).
    * `isRepo: false` alone read as "not a git repository" and stopped the panel's polling, so a
-   * session whose directory resolved a second later stayed "not a repo" until a remount.
+   * project whose directory resolved a second later stayed "not a repo" until a remount.
    */
   unresolved?: boolean
   /**
@@ -179,23 +179,6 @@ export interface SourceControlStatus extends RepoStatus {
    * read "Not a git repository" — a false statement about the directory, with no way out.
    */
   prerequisite?: Prerequisite
-}
-
-/**
- * Server-resolved context for completing a commit-message input. This never
- * crosses the public source-control HTTP API: the inline-completion adapter
- * turns it into a bounded prompt fragment on the server.
- */
-export interface CommitCompletionContext {
-  branch: string | null
-  /** Complete file inventory for the exact change set the next commit will contain. */
-  files: RepoFileChange[]
-  /** Complete tracked stat when Git can provide it; untracked scope remains in `files`. */
-  stat: string
-  /** Complete for ordinary patches, bounded representative evidence for very large ones. */
-  diff: string
-  staged: boolean
-  recentMessages: string[]
 }
 
 /**
@@ -209,7 +192,7 @@ export interface RepoWithStatus {
   root: string
   /** Display name — repo path relative to the container (or its basename). */
   name: string
-  /** The repo the session's base cwd resolves to today (the default active repo). */
+  /** The repo the project's base cwd resolves to today (the default active repo). */
   isPrimary: boolean
   /** Full working-tree status of this repo (same envelope as `getStatus`). */
   status: SourceControlStatus
@@ -237,7 +220,7 @@ export interface SourceControlBranches {
  * Served together, the active repo's status is the one discovery already read.
  */
 export interface SourceControlWorkspace {
-  /** Every repo discovered under the session's container dir, each with status. */
+  /** Every repo discovered under the project's container dir, each with status. */
   repos: RepoWithStatus[]
   /** The repo the detail below describes — the requested one when it still exists. */
   activeRepo: string | null

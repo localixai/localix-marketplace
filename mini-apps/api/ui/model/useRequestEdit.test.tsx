@@ -110,8 +110,8 @@ describe('request edit lifecycle', () => {
     const original = restApi.update.bind(restApi)
     const initial = request('https://api.test/old')
     const savedIn: string[] = []
-    restApi.update = async (sessionId): Promise<RequestResponse> => {
-      savedIn.push(sessionId)
+    restApi.update = async (projectId): Promise<RequestResponse> => {
+      savedIn.push(projectId)
       return { request: request('https://api.test/normalized') }
     }
     let state!: ReturnType<typeof useRequestEdit>

@@ -1,9 +1,6 @@
 /**
- * The trading titlebar lists only ITS chat's charts.
- *
- * It used to read every chart tab in the workspace snapshot, which holds every chat's tabs: chat
- * A's titlebar listed — and featured the price of — chat B's markets. The list now comes from the
- * chart-state store's entries for the item's own chat.
+ * The trading titlebar lists only ITS project's charts: the chart-state store's entries for the
+ * item's own project, never another project's markets.
  */
 
 import { afterEach, expect, test } from 'bun:test'
@@ -16,13 +13,13 @@ import { useTradingStatusItem } from './statusItem'
 
 afterEach(() => chartStateStore._clear())
 
-function itemFor(sessionId: string | null): StatusItemState | null {
+function itemFor(projectId: string | null): StatusItemState | null {
   let seen: StatusItemState | null = null
   const capture = (item: StatusItemState | null) => {
     seen = item
   }
   function Harness({ onItem }: { onItem: (item: StatusItemState | null) => void }) {
-    onItem(useTradingStatusItem(sessionId))
+    onItem(useTradingStatusItem(projectId))
     return null
   }
   renderToStaticMarkup(<Harness onItem={capture} />)
@@ -31,21 +28,21 @@ function itemFor(sessionId: string | null): StatusItemState | null {
 
 const market = (symbol: string) => ({ connectionId: 'public:hyperliquid', symbol })
 
-test("a chat's titlebar lists its own charts and never another chat's", () => {
-  chartStateStore.patch('chat-a', 'btc', { mounted: true, market: market('BTC') })
-  chartStateStore.patch('chat-b', 'eth', { mounted: true, market: market('ETH') })
-  // A closed chart of this chat is last-known state, not an open chart.
-  chartStateStore.patch('chat-a', 'sol', { mounted: false, market: market('SOL') })
+test("a project's titlebar lists its own charts and never another project's", () => {
+  chartStateStore.patch('project-a', 'btc', { mounted: true, market: market('BTC') })
+  chartStateStore.patch('project-b', 'eth', { mounted: true, market: market('ETH') })
+  // A closed chart of this project is last-known state, not an open chart.
+  chartStateStore.patch('project-a', 'sol', { mounted: false, market: market('SOL') })
 
-  expect(itemFor('chat-a')?.text).toBe('BTC')
-  const labels = JSON.stringify(itemFor('chat-a')?.menu)
+  expect(itemFor('project-a')?.text).toBe('BTC')
+  const labels = JSON.stringify(itemFor('project-a')?.menu)
   expect(labels).toContain('"BTC"')
   expect(labels).not.toContain('"ETH"')
   expect(labels).not.toContain('"SOL"')
 })
 
-test('a chat with no chart of its own, or no chat at all, has no item', () => {
-  chartStateStore.patch('chat-b', 'eth', { mounted: true, market: market('ETH') })
-  expect(itemFor('chat-a')).toBeNull()
+test('a project with no chart of its own, or no project at all, has no item', () => {
+  chartStateStore.patch('project-b', 'eth', { mounted: true, market: market('ETH') })
+  expect(itemFor('project-a')).toBeNull()
   expect(itemFor(null)).toBeNull()
 })

@@ -1,5 +1,4 @@
 import { agentWaitSchema, type AgentWait } from '@localixai/mini-app-sdk/agent-wait'
-import { OPPONENTS, opponentSchema, type Opponent } from '@localixai/mini-app-sdk/opponent'
 import {
   revealSealed,
   sealedSchema,
@@ -13,13 +12,13 @@ import { z } from 'zod'
  * The game both halves agree on: what the backend keeps, what each player may SEE of it, and the
  * rules — pure, so the routes, the tools and the view cannot disagree about who won.
  *
- * One table per chat: the person against the agent in that chat. A round is two sealed moves. The
+ * One table per project: the person against the agent working in it. A round is two sealed moves. The
  * side that moves first commits a {@link Sealed} move the other cannot read — only its digest —
  * and the round reveals both once the second has moved, so neither side can answer what it saw.
  * Who opens alternates from round to round.
  *
  * The whole {@link Game} holds both moves in the clear and never leaves the backend. Everything
- * else — every route answer, every tool result, the wake, the chat context — is built from
+ * else — every route answer, every tool result, the wake — is built from
  * {@link viewFor}, the one place that decides what a player may see.
  */
 
@@ -31,13 +30,6 @@ export const PLAYERS = ['you', 'agent'] as const
 export type Player = (typeof PLAYERS)[number]
 
 export { agentWaitSchema, type AgentWait }
-
-/**
- * Who fills the `agent` side at this table (`@localixai/mini-app-sdk/opponent`): the agent in the
- * chat, or the host's decision model. The side — its sealed move, its side of the score — is the
- * same either way; only who chooses differs.
- */
-export { OPPONENTS, type Opponent }
 
 /** From the person's side, like the score. */
 export const outcomeSchema = z.enum(['won', 'lost', 'draw'])
@@ -75,8 +67,6 @@ export const gameSchema = z.object({
   history: z.array(roundSchema).max(HISTORY_LIMIT),
   waiting: agentWaitSchema.nullable(),
   record: recordSchema,
-  /** Who plays the other side; carried from round to round; null until the table settles it. */
-  opponent: opponentSchema,
   startedAt: z.string(),
 })
 export type Game = z.infer<typeof gameSchema>
@@ -101,7 +91,6 @@ export const playerViewSchema = z.object({
   waiting: agentWaitSchema.nullable(),
   /** From the person's side, whoever is looking. */
   record: recordSchema,
-  opponent: opponentSchema,
 })
 export type PlayerView = z.infer<typeof playerViewSchema>
 
@@ -131,7 +120,6 @@ export function newGame(input: {
   roundId: string
   first: Player
   now: string
-  opponent?: Opponent | null
 }): Game {
   return {
     id: input.id,
@@ -139,7 +127,6 @@ export function newGame(input: {
     history: [],
     waiting: null,
     record: EMPTY_RECORD,
-    opponent: input.opponent ?? null,
     startedAt: input.now,
   }
 }
@@ -237,7 +224,6 @@ export function viewFor(game: Game, viewer: Player): PlayerView {
     history: game.history.map((round) => roundFor(round, viewer)),
     waiting: game.waiting,
     record: game.record,
-    opponent: game.opponent,
   }
 }
 

@@ -21,13 +21,8 @@
  * menu can still open a request in its own grid tab for side-by-side response comparison.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 
-import {
-  snippetMessageBindingDraft,
-  type PublishedMessageContext,
-  type PublishMessageContext,
-} from '@localixai/mini-app-sdk/ui'
 import { WorkbenchSash } from '@localixai/kit/button'
 import { EmptyHint } from '@localixai/kit/empty-hint'
 import { usePaneResize } from '@localixai/kit/pane-resize'
@@ -36,8 +31,6 @@ import { RestApiSidebar } from './RestApiSidebar'
 import { useEnvironments } from './model/useEnvironments'
 import { EnvironmentEditor } from './ui/EnvironmentEditor'
 import { useApiProblem } from './problems'
-import type { RequestsState } from './model/useRequests'
-import { apiWorkspaceAgentStateContent } from './model/workspaceAgentContext'
 
 /** The navigator's width. Wide enough for `POST` + a readable name, narrow enough to stay out
  *  of the way; the user's own width wins after the first drag. */
@@ -46,15 +39,13 @@ const SIDEBAR = { initial: 228, min: 196, max: 340 }
 const BODY_RESERVE = 360
 
 export function RestApiWorkspace({
-  sessionId,
+  projectId,
   requestedName,
-  publishMessageContext,
 }: {
-  /** The chat this workspace belongs to; its project holds the collection shown. */
-  sessionId: string
+  /** The project this workspace belongs to; it holds the collection shown. */
+  projectId: string
   /** A request named by the anchor that opened this workspace, if any. */
   requestedName?: string
-  publishMessageContext?: PublishMessageContext
 }) {
   const [selected, setSelected] = useState<string | undefined>(requestedName)
   const [managingEnvironments, setManagingEnvironments] = useState(false)
@@ -67,56 +58,12 @@ export function RestApiWorkspace({
     message: managingEnvironments ? environmentError : null,
   })
   const container = useRef<HTMLDivElement>(null)
-  const environments = useEnvironments(sessionId)
-  const [requestsState, setRequestsState] = useState<RequestsState>({
-    requests: [],
-    folders: [],
-    loading: true,
-    error: null,
-  })
-  const [requestContext, setRequestContext] = useState<PublishedMessageContext | null>(null)
+  const environments = useEnvironments(projectId)
 
-  const onRequestsStateChange = useCallback((state: RequestsState) => setRequestsState(state), [])
-
-  // What the previous request (or the environment editor) published is not about the next one.
-  // Reset while rendering, when either changes, so nothing the new surface publishes is wiped.
-  const [contextFor, setContextFor] = useState({ selected, managingEnvironments })
-  if (
-    contextFor.selected !== selected ||
-    contextFor.managingEnvironments !== managingEnvironments
-  ) {
-    setContextFor({ selected, managingEnvironments })
-    setRequestContext(null)
-  }
-
-  const workspaceContext = useMemo(() => {
-    return snippetMessageBindingDraft({
-      label: 'API Client workspace state',
-      content: apiWorkspaceAgentStateContent({
-        requestsLoading: requestsState.loading,
-        requestsError: requestsState.error,
-        requestCount: requestsState.requests.length,
-        managingEnvironments,
-        environmentsLoading: environments.loading,
-        ...(selected ? { selectedRequest: selected } : {}),
-        ...(environments.active ? { activeEnvironment: environments.active.name } : {}),
-      }),
-      language: 'text',
-    })
-  }, [environments.active, environments.loading, managingEnvironments, requestsState, selected])
-
-  useEffect(() => {
-    if (!publishMessageContext) return
-    publishMessageContext({
-      strategy: 'replace',
-      bindings: [...(requestContext?.bindings.slice(0, 4) ?? []), workspaceContext],
-    })
-  }, [publishMessageContext, requestContext, workspaceContext])
-
-  // The workspace is a SINGLETON tab, so a second "open this request" — from a search hit, an
-  // `@`-ref, or the agent's own button — arrives as a new payload on the tab that is already
-  // mounted. Without this the link would focus the workspace and leave the previous request on
-  // screen, which reads as the link having done nothing.
+  // The workspace is a SINGLETON tab, so a second "open this request" — from a search hit or the
+  // agent's own link — arrives as a new payload on the tab that is already mounted. Without this
+  // the link would focus the workspace and leave the previous request on screen, which reads as
+  // the link having done nothing.
   const [seenRequestedName, setSeenRequestedName] = useState(requestedName)
   if (requestedName !== seenRequestedName) {
     setSeenRequestedName(requestedName)
@@ -144,11 +91,10 @@ export function RestApiWorkspace({
     <div ref={container} className="@container flex h-full min-h-0">
       <div className="flex min-h-0 shrink-0 flex-col" style={{ width: sidebar.size }}>
         <RestApiSidebar
-          sessionId={sessionId}
+          projectId={projectId}
           activeName={selected}
           environments={environments}
           onManageEnvironments={() => setManagingEnvironments(true)}
-          onRequestsStateChange={onRequestsStateChange}
           onSelect={(name) => {
             setSelected(name)
             setManagingEnvironments(false)
@@ -187,12 +133,7 @@ export function RestApiWorkspace({
         ) : selected ? (
           // Keyed by name so switching requests remounts the panes — the editor holds a draft per
           // request, and a draft must never follow the selection onto a different request.
-          <RequestTab
-            key={selected}
-            sessionId={sessionId}
-            name={selected}
-            publishMessageContext={setRequestContext}
-          />
+          <RequestTab key={selected} projectId={projectId} name={selected} />
         ) : (
           <EmptyHint>Select or create a request.</EmptyHint>
         )}

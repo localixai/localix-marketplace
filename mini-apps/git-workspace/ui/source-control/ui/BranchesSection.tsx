@@ -45,7 +45,7 @@ const REMOTE_PREVIEW = 5
  * matter — a branch held by another worktree cannot be checked out or deleted, the current branch
  * cannot be deleted, an unmerged delete offers a forced retry — and this file only asks.
  */
-export function BranchesSection({ sessionId }: { sessionId: string | null }) {
+export function BranchesSection({ projectId }: { projectId: string | null }) {
   const feedback = useActionFeedback()
   const {
     list,
@@ -60,7 +60,7 @@ export function BranchesSection({ sessionId }: { sessionId: string | null }) {
     onDelete,
     onMerge,
     onCheckoutRemote,
-  } = useBranchSwitcher(sessionId, feedback)
+  } = useBranchSwitcher(projectId, feedback)
   const [creating, setCreating] = useState(false)
   const [renaming, setRenaming] = useState<string | null>(null)
   const [draft, setDraft] = useState('')

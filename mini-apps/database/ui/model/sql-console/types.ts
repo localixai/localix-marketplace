@@ -27,7 +27,7 @@ export interface RunMeta {
 export interface SqlConsoleState {
   /**
    * The connection this console runs on. Exposed because surfaces built AROUND the console
-   * need to name it — e.g. as `@resource:localix://resource/db/<id>` — and threading the same
+   * need to name it — e.g. as `localix://resource/db/<id>` — and threading the same
    * id through every intermediate component would just duplicate what the console holds.
    */
   connectionId: string

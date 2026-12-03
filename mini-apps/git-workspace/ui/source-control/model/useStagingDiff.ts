@@ -62,12 +62,12 @@ export function changeKeys(doc: DiffDocument, start = 0, end = doc.lines.length)
  * after an op the new stamp is recorded as already seen before the one reload.
  */
 export function useStagingDiff(input: {
-  sessionId: string
+  projectId: string
   path: string
   mode: LineStageMode
   repoRoot?: string
 }) {
-  const { sessionId, path, mode, repoRoot } = input
+  const { projectId, path, mode, repoRoot } = input
   const visible = useWorkItemVisible()
   const [data, setData] = useState<FileDiffLines | null>(null)
   const [loading, setLoading] = useState(true)
@@ -76,11 +76,11 @@ export function useStagingDiff(input: {
   const stampSeen = useRef<string | null>(null)
   const stampOf = useCallback(
     () =>
-      sourceControlFileStamp(useSourceControlStore.getState().bySession[sessionId], path, repoRoot),
-    [sessionId, path, repoRoot],
+      sourceControlFileStamp(useSourceControlStore.getState().byProject[projectId], path, repoRoot),
+    [projectId, path, repoRoot],
   )
   const fileStamp = useSourceControlStore((s) =>
-    sourceControlFileStamp(s.bySession[sessionId], path, repoRoot),
+    sourceControlFileStamp(s.byProject[projectId], path, repoRoot),
   )
 
   // Returns a cancel: a superseded or unmounted request must not land. The generation
@@ -90,7 +90,7 @@ export function useStagingDiff(input: {
     let cancelled = false
     const current = () => !cancelled && id === request.current
     sourceControlApi
-      .getFileDiffLines(sessionId, path, mode, repoRoot)
+      .getFileDiffLines(projectId, path, mode, repoRoot)
       .then((next) => {
         if (!current()) return
         setData(next)
@@ -105,7 +105,7 @@ export function useStagingDiff(input: {
     return () => {
       cancelled = true
     }
-  }, [sessionId, path, mode, repoRoot])
+  }, [projectId, path, mode, repoRoot])
 
   useEffect(() => {
     if (!visible) {
@@ -132,10 +132,10 @@ export function useStagingDiff(input: {
       try {
         const call =
           op === 'stage'
-            ? store.stageLines(sessionId, path, lines, data.diffId, repoRoot)
+            ? store.stageLines(projectId, path, lines, data.diffId, repoRoot)
             : op === 'unstage'
-              ? store.unstageLines(sessionId, path, lines, data.diffId, repoRoot)
-              : store.discardLines(sessionId, path, lines, data.diffId, repoRoot)
+              ? store.unstageLines(projectId, path, lines, data.diffId, repoRoot)
+              : store.discardLines(projectId, path, lines, data.diffId, repoRoot)
         await call
       } catch (err) {
         // A 409 stale-diff rejection is recoverable only with a fresh diffId, so the
@@ -147,7 +147,7 @@ export function useStagingDiff(input: {
         setBusy(false)
       }
     },
-    [data, busy, sessionId, path, repoRoot, stampOf, load],
+    [data, busy, projectId, path, repoRoot, stampOf, load],
   )
 
   return { data, doc, loading, busy, run }

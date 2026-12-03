@@ -39,21 +39,20 @@ function consolePayload(
 }
 
 /*
- * Every opener names the chat its tab opens in. A console runs edit prediction for its chat, and
- * the browser, table and diagram tabs open consoles, so every database tab is a session kind: the
- * host refuses one without a chat, and a tab the host placed by guessing would predict, and open
- * its consoles, for whichever chat happened to be on screen. The caller passes its own session —
- * the tab it sits in, or the status item's chat.
+ * Every opener names the project its tab opens in. The browser, table and diagram tabs open
+ * consoles, so every database tab is a project kind: the host refuses one without a project, and a
+ * tab the host placed by guessing would open its consoles for whichever project happened to be on
+ * screen. The caller passes its own project — the tab it sits in, or the status item's project.
  */
 
 /** Open or focus the stable schema-browser tab owned by one connection. */
-export function openDbConnection(sessionId: string, connection: DbConnectionInfo): void {
+export function openDbConnection(projectId: string, connection: DbConnectionInfo): void {
   const title = connectionDisplayName(connection)
   miniAppWorkspace.openWorkItem({
     workKind: DB_CONNECTION_KIND,
     id: connectionWorkItemId(connection.id),
     title,
-    scope: sessionId,
+    scope: projectId,
     payload: {
       connectionId: connection.id,
       connectionName: title,
@@ -67,7 +66,7 @@ export function openDbConnection(sessionId: string, connection: DbConnectionInfo
 
 /** Open (or focus) a connection's PRIMARY console (one tab per connection). */
 export function openDbConsole(
-  sessionId: string,
+  projectId: string,
   connectionId: string,
   name: string,
   dialect: DbDialect,
@@ -78,7 +77,7 @@ export function openDbConsole(
     workKind: DB_CONSOLE_KIND,
     id: consolePrefix(connectionId),
     title: name,
-    scope: sessionId,
+    scope: projectId,
     payload: consolePayload(connectionId, dialect, readonly, color),
   })
 }
@@ -86,7 +85,7 @@ export function openDbConsole(
 /** Open an ADDITIONAL, independent console for a connection (its own editor draft), minting
  *  a unique id so several coexist; the grid numbers them ("app", "app 2", …). */
 export function newDbConsole(
-  sessionId: string,
+  projectId: string,
   connectionId: string,
   name: string,
   dialect: DbDialect,
@@ -98,7 +97,7 @@ export function newDbConsole(
     workKind: DB_CONSOLE_KIND,
     id: `${consolePrefix(connectionId)}:${rand}`,
     title: name,
-    scope: sessionId,
+    scope: projectId,
     payload: consolePayload(connectionId, dialect, readonly, color),
   })
 }
@@ -108,7 +107,7 @@ export function newDbConsole(
  * reopening a table refreshes the user's existing work context instead of creating copies.
  */
 export function openDbTable(opts: {
-  sessionId: string
+  projectId: string
   connectionId: string
   connectionName: string
   dialect: DbDialect
@@ -122,7 +121,7 @@ export function openDbTable(opts: {
     workKind: DB_TABLE_KIND,
     id: tableWorkItemId(opts.connectionId, opts.table, opts.schema),
     title: opts.table,
-    scope: opts.sessionId,
+    scope: opts.projectId,
     payload: {
       connectionId: opts.connectionId,
       connectionName: opts.connectionName,
@@ -143,13 +142,13 @@ export function openDbTable(opts: {
 }
 
 /** Open or focus a connection's relationship diagram as a first-class editor tab. */
-export function openDbDiagram(sessionId: string, connection: DbConnectionInfo): void {
+export function openDbDiagram(projectId: string, connection: DbConnectionInfo): void {
   const title = connectionDisplayName(connection)
   miniAppWorkspace.openWorkItem({
     workKind: DB_DIAGRAM_KIND,
     id: diagramWorkItemId(connection.id),
     title: `${title} relationships`,
-    scope: sessionId,
+    scope: projectId,
     payload: {
       connectionId: connection.id,
       connectionName: title,
@@ -162,15 +161,15 @@ export function openDbDiagram(sessionId: string, connection: DbConnectionInfo): 
 }
 
 /**
- * Close every browser, query and table work item a removed connection owns — in EVERY chat. The
+ * Close every browser, query and table work item a removed connection owns — in EVERY project. The
  * connection is app-wide, so its tabs are gone wherever they were opened; closing only the
- * removing chat's left the others pointing at a connection that no longer exists. These are
- * session tabs whose grid ids carry their chat, so the close says it reaches every chat.
+ * removing project's left the others pointing at a connection that no longer exists. These are
+ * project tabs whose grid ids carry their project, so the close says it reaches every project.
  */
 export function closeDbConnectionWorkItems(connectionId: string): void {
-  const everyChat = { everyChat: true }
-  miniAppWorkspace.closeWorkItems(connectionWorkItemId(connectionId), everyChat)
-  miniAppWorkspace.closeWorkItems(consolePrefix(connectionId), everyChat)
-  miniAppWorkspace.closeWorkItems(tablePrefix(connectionId), everyChat)
-  miniAppWorkspace.closeWorkItems(diagramWorkItemId(connectionId), everyChat)
+  const everyProject = { everyProject: true }
+  miniAppWorkspace.closeWorkItems(connectionWorkItemId(connectionId), everyProject)
+  miniAppWorkspace.closeWorkItems(consolePrefix(connectionId), everyProject)
+  miniAppWorkspace.closeWorkItems(tablePrefix(connectionId), everyProject)
+  miniAppWorkspace.closeWorkItems(diagramWorkItemId(connectionId), everyProject)
 }

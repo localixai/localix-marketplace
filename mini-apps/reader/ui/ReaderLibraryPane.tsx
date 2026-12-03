@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { BookMarked, NotebookPen } from 'lucide-react'
-import { createMessageBindingDraft, runMiniAppAction, toast } from '@localixai/mini-app-sdk/ui'
-import { miniAppFiles, miniAppNavigation } from '@localixai/mini-app-sdk/ui/runtime'
+import { runMiniAppAction } from '@localixai/mini-app-sdk/ui'
+import { miniAppFiles, miniAppWorkspace } from '@localixai/mini-app-sdk/ui/runtime'
 import { loadJSON, saveJSON } from '@localixai/mini-app-sdk/ui/storage'
 
 import { Button } from '@localixai/kit/button'
@@ -11,7 +11,7 @@ import { StateNotice } from '@localixai/kit/state-notice'
 import { WorkbenchStatusBar, WorkbenchStatusItem } from '@localixai/kit/workbench-statusbar'
 
 import type { ReaderBookSummary, ReaderSource } from '../shared/contracts'
-import { READER_EXTENSIONS, readerFileName, readerUnsupportedReason } from '../shared/formats'
+import { READER_EXTENSIONS, readerUnsupportedReason } from '../shared/formats'
 import {
   normalizeReaderSavedQuote,
   sortReaderBooks,
@@ -51,11 +51,11 @@ import './reader.css'
  * hooks; the toolbars, gallery and selection bar are sibling components.
  */
 export function LibraryPane({
-  sessionId,
+  projectId,
   onOpen,
 }: {
-  /** The chat the Reader tab belongs to — where a file Reader cannot read is opened instead. */
-  sessionId: string
+  /** The project the Reader tab belongs to — where a file Reader cannot read is opened instead. */
+  projectId: string
   onOpen: (source: ReaderSource, chapter?: number, highlight?: ReaderTextTarget) => void
 }) {
   const [query, setQuery] = useState('')
@@ -100,29 +100,19 @@ export function LibraryPane({
   // could only fail. Judge the pick here, and when it is not a book let the host
   // open it in whatever viewer owns that type instead of dead-ending in Reader.
   //
-  // The viewer opening IS the confirmation, so a handed-off pick posts nothing; only a pick that
-  // nothing can open says so. A picker or navigation that throws is reported too, instead of the
-  // button silently doing nothing.
+  // The viewer opening IS the confirmation, so a handed-off pick posts nothing. A picker or a
+  // host that throws is reported, instead of the button silently doing nothing.
   const chooseBook = useCallback(() => {
     runMiniAppAction(async () => {
       const [path] = await miniAppFiles.pickFiles({ extensions: READER_EXTENSIONS })
       if (!path) return
-      const reason = readerUnsupportedReason({ path })
-      if (!reason) {
+      if (!readerUnsupportedReason({ path })) {
         onOpen({ path })
         return
       }
-      const name = readerFileName({ path })
-      if (
-        await miniAppNavigation.openBinding(
-          createMessageBindingDraft('file', path, name),
-          sessionId,
-        )
-      )
-        return
-      toast.error(`Could not open “${name}”`, { description: reason })
+      miniAppWorkspace.openFile({ projectId, path })
     }, 'Could not open a book')
-  }, [onOpen, sessionId])
+  }, [onOpen, projectId])
 
   const visibleBooks = useMemo(
     () =>

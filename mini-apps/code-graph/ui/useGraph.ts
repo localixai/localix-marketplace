@@ -9,7 +9,7 @@ import {
 } from 'react'
 import { useMiniAppWorkspaceChanges } from '@localixai/mini-app-sdk/ui/runtime-hooks'
 import { miniAppApiFetch } from '@localixai/mini-app-sdk/ui/transport'
-import { useWorkItemSessionId } from '@localixai/mini-app-sdk/ui/work-item-session'
+import { useWorkItemProjectId } from '@localixai/mini-app-sdk/ui/work-item-project'
 import { touchesProject } from '../shared/changes'
 import { MAX_TRAIL } from '../shared/lens'
 import { EDGE_KINDS, type EdgeKind } from '../shared/model'
@@ -39,7 +39,7 @@ const CHANGE_WINDOW_MS = 1500
  * it carries a revision, applied once, after which the person is free to wander.
  */
 export function useGraph(active: boolean) {
-  const sessionId = useWorkItemSessionId()
+  const projectId = useWorkItemProjectId()
   const [history, setHistory] = useState(initialHistory)
   const { scope, selected, trail } = currentLocation(history)
   const [query, setQuery] = useState('')
@@ -57,22 +57,22 @@ export function useGraph(active: boolean) {
   const back = useCallback(() => setHistory((current) => moveHistory(current, -1)), [])
   const forward = useCallback(() => setHistory((current) => moveHistory(current, 1)), [])
 
-  // Files changed under the chat: tell the index, which refreshes in the background and announces
+  // Files changed in the project: tell the index, which refreshes in the background and announces
   // the result as a `revision` frame. A change heard while the tab is not active is remembered and
   // told when it is, so a hidden map neither re-indexes on every save nor comes back stale.
   const root = useRef<string | null>(null)
   const missed = useRef(false)
   const notifyChanged = useCallback(() => {
-    if (!sessionId) return
-    void miniAppApiFetch(`${ROUTE_PATH}/changed?${new URLSearchParams({ sessionId })}`, {
+    if (!projectId) return
+    void miniAppApiFetch(`${ROUTE_PATH}/changed?${new URLSearchParams({ projectId })}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: '{}',
       signal: AbortSignal.timeout(5000),
     }).catch(() => undefined)
-  }, [sessionId])
+  }, [projectId])
   const live = useMiniAppWorkspaceChanges(
-    sessionId,
+    projectId,
     ({ paths }) => {
       if (root.current && !touchesProject(root.current, paths)) return
       if (active) notifyChanged()
@@ -88,7 +88,7 @@ export function useGraph(active: boolean) {
 
   const params = useMemo(() => {
     const search = new URLSearchParams()
-    if (sessionId) search.set('sessionId', sessionId)
+    if (projectId) search.set('projectId', projectId)
     search.set('scope', scope)
     if (selected) search.set('node', selected)
     if (deferredQuery) search.set('q', deferredQuery)
@@ -96,13 +96,13 @@ export function useGraph(active: boolean) {
     if (trail.length > 0) search.set('trail', trail.join(','))
     if (live) search.set('live', '1')
     return `?${search.toString()}`
-  }, [sessionId, scope, selected, deferredQuery, external, trail, live])
+  }, [projectId, scope, selected, deferredQuery, external, trail, live])
 
   // The stream's callbacks are built before the snapshot they refresh exists, so they reach the
   // latest `refresh` and `indexing` through refs, published when each render commits.
   const refreshRef = useRef<() => void>(() => {})
   const indexingRef = useRef(indexing)
-  const streamLive = useGraphStream(sessionId, active, {
+  const streamLive = useGraphStream(projectId, active, {
     revision: () => refreshRef.current(),
     // A build's progress matters to a tab showing it; a background refresh of a ready map stays
     // quiet until its `revision`.
@@ -115,7 +115,7 @@ export function useGraph(active: boolean) {
     path: `${ROUTE_PATH}/view${params}`,
     schema: graphSnapshotSchema,
     intervalMs: snapshotPollMs({ indexing, streamLive, changesLive: live === true }),
-    active: active && sessionId !== null,
+    active: active && projectId !== null,
     failureMessage: 'The code map could not be loaded.',
   })
   const projectRoot = polled.snapshot?.root ?? null
@@ -127,7 +127,7 @@ export function useGraph(active: boolean) {
     refreshRef.current = polled.refresh
     indexingRef.current = indexing
   })
-  const request = useAgentRequests(active, sessionId)
+  const request = useAgentRequests(active, projectId)
   const snapshot = useMemo(() => {
     if (!polled.snapshot || !request || request.revision <= (polled.snapshot.agent?.revision ?? 0))
       return polled.snapshot
@@ -247,7 +247,7 @@ export function useGraph(active: boolean) {
   return {
     ...polled,
     snapshot,
-    sessionId,
+    projectId,
     scope,
     selected,
     query,

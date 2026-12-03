@@ -84,19 +84,19 @@ export function fileChangeStamp(
     : ''
 }
 
-export function useFileDirtyDiff(sessionId: string | null, editPath: string | null): FileDirtyDiff {
+export function useFileDirtyDiff(projectId: string | null, editPath: string | null): FileDirtyDiff {
   const workItemVisible = useWorkItemVisible()
   // This file's change fingerprint, selected as a PRIMITIVE: the editor re-renders only when THIS
   // file's entry moves, not whenever any other file in the repo changed (the whole-slice read made
   // every open editor re-render on every poll that touched the status).
   const stamp = useSourceControlStore((s) =>
-    fileChangeStamp(sessionId ? (s.bySession[sessionId]?.status ?? null) : null, editPath),
+    fileChangeStamp(projectId ? (s.byProject[projectId]?.status ?? null) : null, editPath),
   )
 
   // Fetch identity: the path + the change fingerprint (status + line counts + staging split), so
   // an unrelated status re-poll doesn't refetch, but a real content change, a stage/unstage, or a
   // switch to another file does.
-  const key = sessionId && editPath && stamp ? `${sessionId} ${editPath} ${stamp}` : ''
+  const key = projectId && editPath && stamp ? `${projectId} ${editPath} ${stamp}` : ''
   const untracked = stamp.startsWith('untracked:')
 
   // Keyed result so a stale feed from a previous file is never shown while the
@@ -105,13 +105,13 @@ export function useFileDirtyDiff(sessionId: string | null, editPath: string | nu
   const [result, setResult] = useState<{ key: string; feed: DirtyDiffFeed | undefined }>()
 
   useEffect(() => {
-    if (!workItemVisible || !sessionId || !editPath || !key) return
+    if (!workItemVisible || !projectId || !editPath || !key) return
     let cancelled = false
 
     const build = async (): Promise<DirtyDiffFeed | undefined> => {
       // Untracked: no index entry — the whole file is a new, unstaged addition.
       if (untracked) {
-        const { diff, binary } = await sourceControlApi.getFileDiff(sessionId, editPath, {
+        const { diff, binary } = await sourceControlApi.getFileDiff(projectId, editPath, {
           untracked: true,
         })
         if (binary || !diff) return undefined
@@ -121,8 +121,8 @@ export function useFileDirtyDiff(sessionId: string | null, editPath: string | nu
         }
       }
       const [staged, unstaged] = await Promise.all([
-        sourceControlApi.getFileDiffLines(sessionId, editPath, 'staged'),
-        sourceControlApi.getFileDiffLines(sessionId, editPath, 'unstaged'),
+        sourceControlApi.getFileDiffLines(projectId, editPath, 'staged'),
+        sourceControlApi.getFileDiffLines(projectId, editPath, 'unstaged'),
       ])
       if (staged.binary || unstaged.binary) return undefined
       const stagedText = linesToUnified(staged.lines)
@@ -150,30 +150,30 @@ export function useFileDirtyDiff(sessionId: string | null, editPath: string | nu
     return () => {
       cancelled = true
     }
-  }, [workItemVisible, sessionId, editPath, key, untracked])
+  }, [workItemVisible, projectId, editPath, key, untracked])
 
   const hunkSource = useCallback(
     async (line: number): Promise<EditorHunk | null> => {
-      if (!sessionId || !editPath) return null
-      const hunks = await sourceControlApi.getFileHunks(sessionId, editPath).catch(() => [])
+      if (!projectId || !editPath) return null
+      const hunks = await sourceControlApi.getFileHunks(projectId, editPath).catch(() => [])
       return hunks.find((h) => line >= h.modifiedStart && line <= h.modifiedEnd) ?? null
     },
-    [sessionId, editPath],
+    [projectId, editPath],
   )
 
   const revertHunk = useCallback(
     async (hunk: EditorHunk) => {
-      if (!sessionId || !editPath) return
-      await sourceControlApi.revertHunk(sessionId, editPath, hunk.index, hunk.header)
+      if (!projectId || !editPath) return
+      await sourceControlApi.revertHunk(projectId, editPath, hunk.index, hunk.header)
     },
-    [sessionId, editPath],
+    [projectId, editPath],
   )
 
   const onHunkReverted = useCallback(() => {
     if (editPath) miniAppFiles.announceReloaded([editPath])
     // No success row: the reverted lines vanish from the editor the person is looking at.
-    if (sessionId) void useSourceControlStore.getState().refresh(sessionId)
-  }, [sessionId, editPath])
+    if (projectId) void useSourceControlStore.getState().refresh(projectId)
+  }, [projectId, editPath])
 
   return {
     feed: key && result?.key === key ? result.feed : undefined,

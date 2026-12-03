@@ -154,11 +154,11 @@ const sameRows = (a: readonly DbConnectionInfo[], b: readonly DbConnectionInfo[]
  *
  * The `database_client` tool connects, disconnects and removes on the server, and a list that only
  * re-read on the UI's own calls kept showing the empty "choose a database" screen after the agent
- * said it had added one. That change now arrives as a push: the tool emits `{ type: 'connections' }`
- * on the session stream (`shared/database-changes.ts`), a roster frame every chat's stream carries
- * and a reconnect replays, and `databaseChanges.ts` re-reads the list at once. Polling every 4 s on
- * top of it re-read the list ~900 times an hour per open workbench to learn nothing. What no frame
- * announces — another app window's own edit — is caught within this window.
+ * said it had added one. That change now arrives as a push: the tool sends `{ type: 'connections'
+ * }` on the mini app's changes stream (`shared/database-changes.ts`), and `databaseChanges.ts`
+ * re-reads the list at once. Polling every 4 s on top of it re-read the list ~900 times an hour per
+ * open workbench to learn nothing. What no frame announces — another app window's own edit — is
+ * caught within this window.
  */
 export const CONNECTIONS_POLL_MS = 60_000
 let lastReadAt = 0

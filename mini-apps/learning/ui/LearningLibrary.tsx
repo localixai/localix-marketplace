@@ -20,16 +20,16 @@ import { openLearningCourse } from './model/openCourse'
 import { useCourseChanges } from './model/courseChanges'
 
 /**
- * The course library of ONE chat — the one its tab belongs to (`sessionId`).
+ * The course library of ONE project — the one its tab belongs to (`projectId`).
  *
- * It read the chat in front once: kept mounted after the person switched chats, the library then
- * listed, imported into and exported from the other chat while sitting in this one's tab.
+ * It read the project in front once: kept mounted after the person switched projects, the library
+ * then listed, imported into and exported from the other project while sitting in this one's tab.
  */
 export function LearningLibrary({
-  sessionId,
+  projectId,
   visible = true,
 }: {
-  sessionId: string
+  projectId: string
   visible?: boolean
 }) {
   const [courses, setCourses] = useState<CourseSummary[] | null>(null)
@@ -59,7 +59,7 @@ export function LearningLibrary({
   const refresh = useCallback(() => {
     const sequence = ++request.current
     return learningApi
-      .list(sessionId)
+      .list(projectId)
       .then((next) => {
         if (sequence !== request.current) return
         setCourses(next)
@@ -69,12 +69,12 @@ export function LearningLibrary({
         if (sequence !== request.current) return
         setFailure(cause)
       })
-  }, [sessionId])
+  }, [projectId])
 
-  // Another chat starts from an empty library: reset while rendering, not in an effect afterwards.
-  const [listedSession, setListedSession] = useState(sessionId)
-  if (listedSession !== sessionId) {
-    setListedSession(sessionId)
+  // Another project starts from an empty library: reset while rendering, not in a later effect.
+  const [listedProject, setListedProject] = useState(projectId)
+  if (listedProject !== projectId) {
+    setListedProject(projectId)
     setCourses(null)
     setError(null)
   }
@@ -83,12 +83,12 @@ export function LearningLibrary({
     void refresh()
   }, [refresh])
 
-  useCourseChanges(sessionId, visible, refresh)
+  useCourseChanges(projectId, visible, refresh)
 
   const exportCourse = async (course: CourseSummary) => {
     setExportingId(course.id)
     try {
-      const { blob, filename } = await learningApi.exportCourse(sessionId, course.id)
+      const { blob, filename } = await learningApi.exportCourse(projectId, course.id)
       await miniAppFiles.saveBlob(filename, blob)
     } catch (cause) {
       toast.error(`Could not export “${course.title}”`, {
@@ -102,10 +102,10 @@ export function LearningLibrary({
   const importCourse = async (file: File) => {
     setImporting(true)
     try {
-      const course = await learningApi.importCourse(sessionId, file)
+      const course = await learningApi.importCourse(projectId, file)
       await refresh()
       // Opening the imported course is the confirmation; a success row would only repeat it.
-      openLearningCourse(course.sessionId, course.id, course.title)
+      openLearningCourse(course.projectId, course.id, course.title)
     } catch (cause) {
       toast.error(`Could not import “${file.name}”`, {
         description: errorMessage(cause, '') || undefined,
@@ -161,9 +161,8 @@ export function LearningLibrary({
               Import
             </Button>
             <ComposerCommandButton
-              command="/learning:create"
-              insertText="/learning:create "
-              sessionId={sessionId}
+              command="/mcp__localix-studio__learning__create"
+              insertText="/mcp__localix-studio__learning__create "
             />
           </>
         }
@@ -181,9 +180,8 @@ export function LearningLibrary({
             <span className="inline-flex flex-wrap items-center justify-center gap-1">
               Build a file-authored course with
               <ComposerCommandButton
-                command="/learning:create"
-                insertText="/learning:create "
-                sessionId={sessionId}
+                command="/mcp__localix-studio__learning__create"
+                insertText="/mcp__localix-studio__learning__create "
               />
             </span>
           }
@@ -207,7 +205,7 @@ export function LearningLibrary({
                     type="button"
                     variant="ghost"
                     className="h-auto min-w-0 flex-1 items-start justify-start gap-3 self-stretch whitespace-normal p-4 text-left"
-                    onClick={() => openLearningCourse(course.sessionId, course.id, course.title)}
+                    onClick={() => openLearningCourse(course.projectId, course.id, course.title)}
                   >
                     <BookOpen className="mt-0.5 size-4 shrink-0 text-text-faint" />
                     <span className="min-w-0 flex-1">

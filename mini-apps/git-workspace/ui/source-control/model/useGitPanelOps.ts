@@ -29,7 +29,7 @@ import { useReadWhenStale } from './useReadWhenStale'
  * The nuke *dialog* state (open + "remove untracked" checkbox) stays in the
  * component; this hook exposes the effectful `nuke(removeUntracked)`.
  */
-export function useGitPanelOps(sessionId: string | null, repoRoot?: string) {
+export function useGitPanelOps(projectId: string | null, repoRoot?: string) {
   const workItemVisible = useWorkItemVisible()
   // Actions only — read the stable action set once instead of subscribing to the
   // whole store (which re-rendered on every git poll). Zustand action identities
@@ -41,7 +41,7 @@ export function useGitPanelOps(sessionId: string | null, repoRoot?: string) {
   // Recent commit messages (newest first) for the composer's ↑/↓ recall.
   const [recentMessages, setRecentMessages] = useState<string[]>([])
   const [loadedScope, setLoadedScope] = useState('')
-  const scopeKey = `${sessionId ?? ''}\u0000${repoRoot ?? ''}`
+  const scopeKey = `${projectId ?? ''}\u0000${repoRoot ?? ''}`
 
   const [pushing, setPushing] = useState(false)
   const [pulling, setPulling] = useState(false)
@@ -65,7 +65,7 @@ export function useGitPanelOps(sessionId: string | null, repoRoot?: string) {
     // outlive its render. It must not invalidate the current repo's HEAD read.
     if (currentScope.current !== scopeKey) return false
     const request = ++headRequest.current
-    if (!sessionId) {
+    if (!projectId) {
       setHeadMessage(null)
       setRecentMessages([])
       setLoadedScope(scopeKey)
@@ -73,8 +73,8 @@ export function useGitPanelOps(sessionId: string | null, repoRoot?: string) {
     }
     try {
       const [head, recent] = await Promise.all([
-        sourceControlApi.getHeadCommitMessage(sessionId, repoRoot),
-        sourceControlApi.getRecentCommitMessages(sessionId, undefined, repoRoot).catch(() => []),
+        sourceControlApi.getHeadCommitMessage(projectId, repoRoot),
+        sourceControlApi.getRecentCommitMessages(projectId, undefined, repoRoot).catch(() => []),
       ])
       if (request !== headRequest.current || currentScope.current !== scopeKey) return false
       setHeadMessage(head)
@@ -86,12 +86,12 @@ export function useGitPanelOps(sessionId: string | null, repoRoot?: string) {
     }
     setLoadedScope(scopeKey)
     return true
-  }, [repoRoot, scopeKey, sessionId])
+  }, [repoRoot, scopeKey, projectId])
 
   // HEAD's message backs the amend prefill + recall list. It is re-read when the scope or HEAD
   // moves — a commit, amend, rebase or bisect step bumps the store's `logVersion`, which is in the
   // stamp — and NOT on a mere re-show of the tab, which used to cost two git reads every time.
-  const stamp = useHeadStamp(sessionId)
+  const stamp = useHeadStamp(projectId)
   const readHead = useCallback(
     (done: () => void) => {
       void refreshHead().then((applied) => applied && done())
@@ -120,10 +120,10 @@ export function useGitPanelOps(sessionId: string | null, repoRoot?: string) {
    * No success row: the header's "Push N" button disappears, which is the answer.
    */
   const runPush = async (force: boolean) => {
-    if (!sessionId) return
+    if (!projectId) return
     setPushing(true)
     try {
-      await store.push(sessionId, force)
+      await store.push(projectId, force)
     } catch (err) {
       if (!force && err instanceof MiniAppApiError && err.code === 'git_push_rejected') {
         toast.warning('The remote rejected this push', {
@@ -143,10 +143,10 @@ export function useGitPanelOps(sessionId: string | null, repoRoot?: string) {
 
   // No success row: the header's "Pull N" button disappears and the log gains the commits.
   const pull = async () => {
-    if (!sessionId) return
+    if (!projectId) return
     setPulling(true)
     try {
-      await store.pull(sessionId)
+      await store.pull(projectId)
     } catch (err) {
       gitFailed('Could not pull', err)
     } finally {
@@ -155,10 +155,10 @@ export function useGitPanelOps(sessionId: string | null, repoRoot?: string) {
   }
 
   const fetch = async () => {
-    if (!sessionId) return
+    if (!projectId) return
     setFetching(true)
     try {
-      await store.fetch(sessionId)
+      await store.fetch(projectId)
     } catch (err) {
       gitFailed('Could not fetch', err)
     } finally {
@@ -168,10 +168,10 @@ export function useGitPanelOps(sessionId: string | null, repoRoot?: string) {
 
   // No success row: the Changes list empties and the stash appears under Stashes.
   const stashAll = async () => {
-    if (!sessionId) return
+    if (!projectId) return
     setStashing(true)
     try {
-      await store.createStash(sessionId, { includeUntracked: true })
+      await store.createStash(projectId, { includeUntracked: true })
     } catch (err) {
       gitFailed('Could not stash the changes', err)
     } finally {
@@ -181,10 +181,10 @@ export function useGitPanelOps(sessionId: string | null, repoRoot?: string) {
 
   // No success row: the Changes list empties, which is what was asked for.
   const nuke = async (removeUntracked: boolean) => {
-    if (!sessionId) return
+    if (!projectId) return
     setNuking(true)
     try {
-      await store.nuke(sessionId, removeUntracked)
+      await store.nuke(projectId, removeUntracked)
     } catch (err) {
       gitFailed('Could not discard the changes', err)
     } finally {
@@ -198,7 +198,7 @@ export function useGitPanelOps(sessionId: string | null, repoRoot?: string) {
    * error.
    */
   const rebaseStep = async (fn: () => Promise<void>, failure: string) => {
-    if (!sessionId) return
+    if (!projectId) return
     setRebaseBusy(true)
     try {
       await fn()
@@ -220,7 +220,7 @@ export function useGitPanelOps(sessionId: string | null, repoRoot?: string) {
    * names the next commit to test, or the first bad one.
    */
   const bisectStep = async (fn: () => Promise<void>, failure: string) => {
-    if (!sessionId) return
+    if (!projectId) return
     setBisectBusy(true)
     try {
       await fn()

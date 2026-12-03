@@ -9,7 +9,7 @@ import {
 
 /**
  * The "new task" row — title input and the add / full-form actions. A card created here lands in
- * the backlog of the chat this board belongs to; there is no other place it could go.
+ * the backlog of the project this board belongs to; there is no other place it could go.
  */
 export function KanbanCreateRow({
   draft,

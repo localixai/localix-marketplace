@@ -1,15 +1,16 @@
 import { afterAll, afterEach, beforeAll, beforeEach } from "bun:test";
 import { formatChordText } from "@localixai/kit/keybindings";
 import { registerDom } from "@localixai/kit/testing";
-import type { PublishedMessageContext } from "@localixai/mini-app-sdk/ui";
 import {
   bindMiniAppUiRuntime,
-  type MiniAppComposerInsert,
   type MiniAppUiRuntime,
   type MiniAppWorkItemRequest,
 } from "@localixai/mini-app-sdk/ui/runtime";
 import { bindMiniAppUiTestDoubles } from "@localixai/mini-app-sdk/ui/testing";
 import { bindMiniAppUiTransport } from "@localixai/mini-app-sdk/ui/transport";
+
+/** The project the Anki file tab is opened in. */
+const TEST_PROJECT = "test-project";
 import { API_BASE, api, type RouteName } from "../shared/api";
 import type { Review } from "../shared/model";
 import type {
@@ -152,8 +153,7 @@ export interface Fake {
   hold: Promise<void> | null;
   becameHard: boolean;
   undo?: StudyCard;
-  /** What the screen put in the chat composer, and the files it saved. */
-  composer: MiniAppComposerInsert[];
+  /** The files the screen saved. */
   saved: string[];
   /** Every request, and the writes among them. */
   calls: Call[];
@@ -170,7 +170,6 @@ const routes = (Object.keys(api) as RouteName[]).map((name) => ({
   re: new RegExp(`^${api[name].path.replace(/:\w+/g, "([^/]+)")}$`),
 }));
 
-const NO_SESSIONS: never[] = [];
 const ASKS: RouteName[] = ["similar", "placement", "studyCheck", "importPreview", "importFilePreview"];
 const json = (status: number, body: unknown) => Response.json(body, { status });
 const review = (card: StudyCard, rating: 1 | 2 | 3 | 4): Review => ({
@@ -242,7 +241,6 @@ export function bindBackend(init: Partial<Fake> = {}): Fake {
     opened: [],
     hold: null,
     becameHard: false,
-    composer: [],
     saved: [],
     calls: [],
     writes: [],
@@ -356,8 +354,6 @@ export function bindBackend(init: Partial<Fake> = {}): Fake {
     deckRemove: (_c, p) => ({ removed: p[0]!, moved: 1, deleted: 0 }),
   };
   const unbindRuntime = bindMiniAppUiRuntime({
-    composer: { insert: (request: MiniAppComposerInsert) => void fake.composer.push(request) },
-    sessions: { list: () => NO_SESSIONS, subscribe: () => () => {} },
     files: { saveBlob: (name: string) => void fake.saved.push(name) },
     workspace: { openWorkItem: (request: MiniAppWorkItemRequest) => void fake.opened.push(request) },
   } as unknown as MiniAppUiRuntime);
@@ -400,7 +396,6 @@ export function bindBackend(init: Partial<Fake> = {}): Fake {
 export interface Mounted {
   container: HTMLElement;
   fake: Fake;
-  contexts: (PublishedMessageContext | null)[];
   act: (callback: () => unknown) => Promise<void>;
   settle: () => Promise<void>;
   unmount: () => Promise<void>;
@@ -500,7 +495,6 @@ export async function mount(
     // a DOM without storage starts clean anyway
   }
   const fake = bindBackend(init);
-  const contexts: Mounted["contexts"] = [];
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
@@ -528,13 +522,9 @@ export async function mount(
     act(async () =>
       root.render(
         options.file ? (
-          <AnkiFileTab
-            sessionId="s1"
-            path={options.file}
-            publishMessageContext={(context) => contexts.push(context)}
-          />
+          <AnkiFileTab projectId={TEST_PROJECT} path={options.file} />
         ) : (
-          <App active publishMessageContext={(context) => contexts.push(context)} />
+          <App active />
         ),
       ),
     ),
@@ -544,7 +534,6 @@ export async function mount(
   return {
     container,
     fake,
-    contexts,
     act: (callback) =>
       within(
         act(async () => void (await callback())),

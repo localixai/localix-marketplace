@@ -7,13 +7,13 @@ import { APP } from '../shared/model'
 const App = lazy(() => import('./App').then((module) => ({ default: module.App })))
 
 /**
- * The screen's registration. `scope: 'chat'` gives every chat its own tab, because the board is the
- * chat's (the collections are `scope: 'chat'` too). The agent is told what is on the board while
- * the tab is open, and which tools change it.
+ * The screen's registration. `scope: 'project'` gives every project its own tab, because the
+ * board is the project's (the collections are `scope: 'project'` too). The agent is told which
+ * tools read and change it.
  */
 export const registerUi = screenUi({
   app: APP,
-  scope: 'chat',
+  scope: 'project',
   title: 'Canvas Board',
   label: 'Canvas Board — notes and links you and the agent arrange together',
   keywords: ['whiteboard', 'canvas', 'notes', 'diagram', 'mind map'],
@@ -22,7 +22,7 @@ export const registerUi = screenUi({
   loading: <LoadingHint>Opening Canvas Board…</LoadingHint>,
   agentContext: {
     description:
-      'Canvas Board: this chat’s whiteboard, each note with its id, tone and position, and the links between them.',
+      'Canvas Board: this project’s whiteboard, each note with its id, tone and position, and the links between them.',
     tools: [
       'canvas_board_add_note',
       'canvas_board_update_note',
@@ -34,7 +34,8 @@ export const registerUi = screenUi({
       'canvas_board_list',
     ],
     nextSteps: [
-      'To change the board, call the matching tool with the ids from the published board.',
+      'Read the board with canvas_board_list first; it gives every note’s and link’s id.',
+      'To change the board, call the matching tool with those ids.',
       'To point the person at something, call canvas_board_look: their open board pans to it.',
     ],
   },

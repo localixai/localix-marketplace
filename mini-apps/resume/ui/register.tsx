@@ -1,41 +1,26 @@
 import { lazy, Suspense } from 'react'
 import { FileText } from 'lucide-react'
-import { useWorkItemSessionId } from '@localixai/mini-app-sdk/ui/work-item-session'
+import { useWorkItemProjectId } from '@localixai/mini-app-sdk/ui/work-item-project'
 import { EmptyHint, LoadingHint } from '@localixai/kit/empty-hint'
-import {
-  resourceMessageBindingDraft,
-  type MiniAppUiHost,
-  type PublishMessageContext,
-  type WorkItemLike,
-} from '@localixai/mini-app-sdk/ui'
-import { parseResumeUri, resumeUri } from '../shared/resource-uri'
+import type { MiniAppUiHost, WorkItemLike } from '@localixai/mini-app-sdk/ui'
+import { parseResumeUri } from '../shared/resource-uri'
 import { idSchema } from '../shared/schema'
 
 const Workspace = lazy(() =>
   import('./Workspace').then((module) => ({ default: module.Workspace })),
 )
-function ResumeBody({
-  item,
-  visible,
-  publishMessageContext,
-}: {
-  item: WorkItemLike
-  visible: boolean
-  publishMessageContext: PublishMessageContext
-}) {
-  const sessionId = useWorkItemSessionId()
-  if (!sessionId)
-    return <EmptyHint>Reopen Resumes from a conversation to use its workspace.</EmptyHint>
+function ResumeBody({ item, visible }: { item: WorkItemLike; visible: boolean }) {
+  const projectId = useWorkItemProjectId()
+  if (!projectId) return <EmptyHint>Open Resumes in a project to use its workspace.</EmptyHint>
   const id = idSchema.safeParse(item.payload?.resumeId)
   const section = idSchema.safeParse(item.payload?.sectionId)
   return (
     <Suspense fallback={<LoadingHint>Opening resumes…</LoadingHint>}>
       <Workspace
         active={visible}
-        sessionId={sessionId}
+        projectId={projectId}
         initialId={id.success ? id.data : undefined}
         initialSectionId={section.success ? section.data : undefined}
-        publishMessageContext={publishMessageContext}
       />
     </Suspense>
   )
@@ -49,32 +34,22 @@ export function registerUi(host: MiniAppUiHost): void {
     Component: ResumeBody,
     Icon: FileText,
     restorable: true,
-    scope: 'session',
-    toMessageBinding: (item) => {
-      const id = idSchema.safeParse(item.payload?.resumeId)
-      const section = idSchema.safeParse(item.payload?.sectionId)
-      return id.success
-        ? resourceMessageBindingDraft({
-            uri: resumeUri(id.data, section.success ? section.data : undefined),
-            label: item.title,
-          })
-        : null
-    },
+    scope: 'project',
     agentContext: {
       description:
-        'Structured resume editor with a saved revision and explicitly labeled unsaved draft context. Identity, sections and role context share one core model.',
+        'Structured resume editor over saved files in this project. Read a resume with resume get; the editor’s unsaved draft is not visible to you.',
       tools: ['resume'],
       nextSteps: [
         'Create with one resume init carrying the whole content as document; to edit an existing resume, get its ids and revision, then update.',
         'Use duplicate for an independent role variant; update only intended fields and preserve intervening changes.',
-        'Read source files with existing tools. Draft snapshots are evidence; do not invent qualifications or overwrite saved state from a stale draft.',
+        'Read source files with existing tools. Do not invent qualifications, and re-read the revision before you update a resume the user may be editing.',
       ],
     },
   })
   host.railViewlets.register({
     kind: 'resume:workspace',
     title: 'Resumes',
-    label: 'Resumes — structured editor and agent context',
+    label: 'Resumes — structured editor',
     defaultArea: 'overflow',
     keywords: ['resume', 'cv', 'career', 'experience'],
     Icon: FileText,

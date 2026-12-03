@@ -35,9 +35,9 @@ export interface CameraCommand {
   move: CameraMove
 }
 
-/** A move pushed to the chat's board tab on the space stream's tag (`backend/ws-frames.ts`). */
+/** A move pushed to the project's board tab on the space stream's tag (`backend/ws-frames.ts`). */
 export interface CameraFrame {
-  sessionId: string
+  projectId: string
   camera: CameraCommand
 }
 

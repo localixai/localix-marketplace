@@ -7,7 +7,7 @@ import { searchHitsOf } from '@localixai/mini-app-sdk/backend'
 
 import { describe, expect, test } from 'bun:test'
 import { createRestSearchProvider, requestSubtitle } from './search-provider'
-import type { ResourceRequestPort } from './resource-provider'
+import type { ResourceRequestPort } from './request-port'
 import type { RequestSpec } from './request-spec'
 import type { CollectionRequest } from './collection/store'
 
@@ -38,20 +38,20 @@ describe('provider shape', () => {
     expect(createRestSearchProvider(port([])).tier).toBe('eager')
   })
 
-  test('search reads the active session collection', async () => {
-    let sessionId: string | undefined
+  test('search reads the collection of the project it runs in', async () => {
+    let projectId: string | null | undefined
     const scoped: ResourceRequestPort = {
       list: async (_userId, scope) => {
-        sessionId = scope?.sessionId
+        projectId = scope?.projectId
         return [saved('only-here')]
       },
       get: async () => null,
     }
     await createRestSearchProvider(scoped).search('u', {
       text: 'only',
-      sessionId: 'session-a',
+      projectId: 'project-a',
     })
-    expect(sessionId).toBe('session-a')
+    expect(projectId).toBe('project-a')
   })
 })
 

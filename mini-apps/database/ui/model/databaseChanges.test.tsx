@@ -33,32 +33,18 @@ const connection = (id: string): DbConnectionInfo => ({
   createdAt: 1,
 })
 
-let seq = 0
-/** What the stream router does with the tool's `emitCommand`, from a chat that is NOT on screen. */
-async function frameFromBackgroundChat(payload: unknown) {
-  const { miniAppCommandBus } = await import('@localixai/mini-app-sdk/ui/commands')
-  const { initDatabaseChanges } = await import('./databaseChanges')
-  initDatabaseChanges()
-  seq += 1
-  miniAppCommandBus.publish(
-    {
-      sessionId: 'background',
-      miniApp: 'database',
-      channel: 'changes',
-      payload,
-      commandId: `c${seq}`,
-      seq,
-    },
-    false,
-  )
+/** A change the agent's tool made, as a frame of the changes stream delivers it. */
+async function frameFromAgent(payload: unknown) {
+  const { applyDatabaseChangeFrame } = await import('./databaseChanges')
+  applyDatabaseChangeFrame(JSON.stringify(payload))
 }
 
 describe('the agent’s writes reach the workbench without a reload', () => {
-  test('a connection change re-reads the list, from any chat', async () => {
+  test('a connection change re-reads the list, from any project', async () => {
     const { DATABASE_CONNECTIONS } = await import('./topics')
     const heard: Array<string | null> = []
     const unsubscribe = DATABASE_CONNECTIONS.subscribe((key) => heard.push(key))
-    await frameFromBackgroundChat({ type: 'connections' })
+    await frameFromAgent({ type: 'connections' })
     unsubscribe()
     expect(heard).toEqual([null])
   })
@@ -77,9 +63,9 @@ describe('the agent’s writes reach the workbench without a reload', () => {
     const invalidated: string[] = []
     schemaStore.invalidate = (id: string) => void invalidated.push(id)
     try {
-      await frameFromBackgroundChat({ type: 'schema', connectionId: 'a' })
+      await frameFromAgent({ type: 'schema', connectionId: 'a' })
       updateConnections(() => [connection('a'), connection('b')])
-      await frameFromBackgroundChat({ type: 'schema' })
+      await frameFromAgent({ type: 'schema' })
       expect(invalidated).toEqual(['a', 'a', 'b'])
     } finally {
       schemaStore.invalidate = original
@@ -107,13 +93,13 @@ describe('the agent’s writes reach the workbench without a reload', () => {
     try {
       await act(async () => root.render(<Page visible />))
       expect(reads).toBe(1)
-      await act(async () => frameFromBackgroundChat({ type: 'data', connectionId: 'b' }))
+      await act(async () => frameFromAgent({ type: 'data', connectionId: 'b' }))
       expect(reads).toBe(1)
-      await act(async () => frameFromBackgroundChat({ type: 'data', connectionId: 'a' }))
+      await act(async () => frameFromAgent({ type: 'data', connectionId: 'a' }))
       expect(reads).toBe(2)
       // A hidden page does not read now; it reads the moved rows when shown.
       await act(async () => root.render(<Page visible={false} />))
-      await act(async () => frameFromBackgroundChat({ type: 'data' }))
+      await act(async () => frameFromAgent({ type: 'data' }))
       expect(reads).toBe(2)
       await act(async () => root.render(<Page visible />))
       expect(reads).toBe(3)

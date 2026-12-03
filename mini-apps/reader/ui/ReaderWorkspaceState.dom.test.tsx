@@ -37,8 +37,6 @@ function bindHostComponents(): () => void {
   return bindMiniAppUiComponents({
     FileTab: Empty,
     TableGrid: Empty,
-    ContextBindingIcon: Empty,
-    ContextBindingPreview: Empty,
     Input: ({ size: _size, ...props }) => <input {...props} />,
     Textarea: (props) => <textarea {...props} />,
     ProblemLine: Problem,
@@ -85,8 +83,8 @@ describe('ReaderWorkspace tab state', () => {
     const { act } = React
     const { createRoot } = await import('react-dom/client')
     const { ReaderWorkspace } = await import('./ReaderWorkspace')
-    const sessionId = 'reader-remount-test'
-    const storageKey = readerWorkspaceSelectionKey(sessionId)
+    const projectId = 'reader-remount-test'
+    const storageKey = readerWorkspaceSelectionKey(projectId)
     localStorage.removeItem(storageKey)
     const requests: string[] = []
     const unbindTransport = bindMiniAppUiTransport({
@@ -129,7 +127,7 @@ describe('ReaderWorkspace tab state', () => {
 
     try {
       await act(async () => {
-        root.render(<ReaderWorkspace sessionId={sessionId} />)
+        root.render(<ReaderWorkspace projectId={projectId} />)
         await new Promise((resolve) => setTimeout(resolve, 0))
       })
       const cover = host.querySelector<HTMLButtonElement>('[data-reader-book-key]')
@@ -150,7 +148,7 @@ describe('ReaderWorkspace tab state', () => {
       root = createRoot(host)
 
       await act(async () => {
-        root.render(<ReaderWorkspace sessionId={sessionId} />)
+        root.render(<ReaderWorkspace projectId={projectId} />)
         await new Promise((resolve) => setTimeout(resolve, 0))
       })
       expect(
@@ -205,8 +203,8 @@ describe('ReaderWorkspace tab state', () => {
     const { act } = React
     const { createRoot } = await import('react-dom/client')
     const { ReaderWorkspace } = await import('./ReaderWorkspace')
-    const sessionId = 'reader-unsupported-test'
-    const storageKey = readerWorkspaceSelectionKey(sessionId)
+    const projectId = 'reader-unsupported-test'
+    const storageKey = readerWorkspaceSelectionKey(projectId)
     localStorage.removeItem(storageKey)
     const requests: string[] = []
     const unbindTransport = bindMiniAppUiTransport({
@@ -224,7 +222,7 @@ describe('ReaderWorkspace tab state', () => {
     try {
       await act(async () => {
         root.render(
-          <ReaderWorkspace sessionId={sessionId} initialPath="/pictures/screenshot.png" />,
+          <ReaderWorkspace projectId={projectId} initialPath="/pictures/screenshot.png" />,
         )
         await new Promise((resolve) => setTimeout(resolve, 0))
       })

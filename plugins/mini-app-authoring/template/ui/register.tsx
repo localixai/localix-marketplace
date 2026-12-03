@@ -19,7 +19,7 @@ export const registerUi = screenUi({
   Screen: App,
   loading: <LoadingHint>Opening Starter…</LoadingHint>,
   agentContext: {
-    description: 'Starter: the list on screen, each item with its id and whether it is done.',
+    description: 'Starter: a list of items, each with its id and whether it is done.',
     tools: [
       'template_add_item',
       'template_list_items',
@@ -28,8 +28,8 @@ export const registerUi = screenUi({
       'template_find_items',
     ],
     nextSteps: [
-      'When the person asks to add, change or remove something, call the matching tool with the id from the published list.',
-      'Answer questions about the list from the published context; call template_list_items for a fresh read.',
+      'When the person asks to add, change or remove something, read the ids with template_list_items, then call the matching tool.',
+      'Answer questions about the list from template_list_items: you do not see the screen.',
     ],
   },
 })

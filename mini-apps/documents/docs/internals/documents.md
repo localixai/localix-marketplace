@@ -9,12 +9,13 @@ The mini app registers two SDK `BackendSubsystem` values:
 
 | Contribution | Surface                                                                |
 | ------------ | ---------------------------------------------------------------------- |
-| `documents`  | `/rpc/documents`, `document.extract`, and `localix://resource/doc`     |
+| `documents`  | `/rpc/documents`, `document.extract`, and the `documents_read` tool    |
 | `table`      | `/rpc/table` spreadsheet ingestion, paging, export, and native opening |
 
-It contributes no agent tools. Core consumes only the capability-shaped `DocumentExtractPort`; it
+Its one agent tool, `documents_read`, renders the extraction for the model. Core consumes only the
+capability-shaped `DocumentExtractPort`; it
 does not import the mini app, know its routes, or own a mini-app-specific adapter. The host injects
-generic media, data-directory, session-storage, desktop-file, user, and request-scope services via
+generic media, data-directory, project-storage, desktop-file, user, and request-scope services via
 the mini app SDK.
 
 ## Extraction pipeline

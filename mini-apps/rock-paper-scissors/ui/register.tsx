@@ -1,16 +1,16 @@
 import { lazy } from 'react'
 import { Hand } from 'lucide-react'
-import { sessionGameUi } from '@localixai/mini-app-sdk/ui/session-game'
+import { projectGameUi } from '@localixai/mini-app-sdk/ui/project-game'
 import { LoadingHint } from '@localixai/kit/empty-hint'
 
-import { GAME_KIND, sessionOfGameUri } from '../shared/resource'
+import { GAME_KIND, isGameUri } from '../shared/resource'
 
 const Workspace = lazy(() =>
   import('./Workspace').then((module) => ({ default: module.Workspace })),
 )
 
-/** One board per chat, its launcher and the anchor its tool opens (`sessionGameUi`). */
-export const registerUi = sessionGameUi({
+/** One board per project, its launcher and the anchor its tool opens (`projectGameUi`). */
+export const registerUi = projectGameUi({
   miniApp: 'rock-paper-scissors',
   kind: GAME_KIND,
   title: 'Rock Paper Scissors',
@@ -21,7 +21,7 @@ export const registerUi = sessionGameUi({
   loading: <LoadingHint>Opening Rock Paper Scissors…</LoadingHint>,
   agentContext: {
     description:
-      'This chat’s Rock Paper Scissors table. Each round is two sealed moves; when you owe one, the table wakes this chat.',
+      'This project’s Rock Paper Scissors table. Each round is two sealed moves; when you owe one, the table wakes the chat open in this project.',
     tools: ['rock_paper_scissors'],
     nextSteps: [
       'On your turn, play with rock_paper_scissors action "play" — the move is sealed; never name it in text.',
@@ -29,5 +29,5 @@ export const registerUi = sessionGameUi({
       'When the user asks to play, call rock_paper_scissors action "next_round".',
     ],
   },
-  sessionOf: sessionOfGameUri,
+  isBoardUri: isGameUri,
 })

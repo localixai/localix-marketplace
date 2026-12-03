@@ -42,7 +42,7 @@ export function navigateTimeScale(
 
 interface ChartAgentCommandTargets {
   controlKey: string | undefined
-  controlSessionId: string | undefined
+  controlProjectId: string | undefined
   /** The canvas's runtime: the chart to navigate and the candles to navigate over. */
   runtime: ChartRuntime
   setIndicatorItems: Dispatch<SetStateAction<IndicatorPrefRecord[]>>
@@ -52,13 +52,13 @@ interface ChartAgentCommandTargets {
 }
 
 /**
- * Agent commands (manage_chart → chartControlBus, keyed by this chat and chart tab). The canvas
+ * Agent commands (manage_chart → chartControlBus, keyed by this project and chart tab). The canvas
  * owns indicators, chart type and the viewport; the timeframe command is the TAB's (it owns that
  * state) — both subscribe under the same key and each handles its own concern.
  */
 export function useChartAgentCommands({
   controlKey,
-  controlSessionId,
+  controlProjectId,
   runtime,
   setIndicatorItems,
   setScaleMode,
@@ -66,8 +66,8 @@ export function useChartAgentCommands({
   setDrawings,
 }: ChartAgentCommandTargets): void {
   useEffect(() => {
-    if (!controlKey || !controlSessionId) return
-    return chartControlBus.subscribe(controlSessionId, controlKey, (command) => {
+    if (!controlKey || !controlProjectId) return
+    return chartControlBus.subscribe(controlProjectId, controlKey, (command) => {
       switch (command.type) {
         case 'set_indicators':
           return setIndicatorItems((prev) =>
@@ -95,5 +95,5 @@ export function useChartAgentCommands({
     })
     // The setters are stable and the refs are read at call time.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [controlKey, controlSessionId])
+  }, [controlKey, controlProjectId])
 }

@@ -1,13 +1,13 @@
 {
   "name": "api",
   "displayName": "API Client",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Build, save, import, parameterize, and send HTTP requests with vault-backed secret references.",
   "author": {
     "name": "Localix"
   },
   "license": "MIT",
-  "apiVersion": 1,
+  "apiVersion": 3,
   "category": "development",
   "tags": ["http", "rest", "requests", "collections", "environments"],
   "icon": "./icon.svg",

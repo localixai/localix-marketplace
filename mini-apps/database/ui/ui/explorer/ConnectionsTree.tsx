@@ -166,7 +166,7 @@ export function ConnectionsTree({ s }: { s: ExplorerState }) {
           onOpenChange={(open) => {
             if (!open) tree.closeCreate()
           }}
-          onOpenSql={(sql) => openConsoleFor(s.sessionId, tree.createTarget!.connection, sql)}
+          onOpenSql={(sql) => openConsoleFor(s.projectId, tree.createTarget!.connection, sql)}
         />
       )}
     </div>

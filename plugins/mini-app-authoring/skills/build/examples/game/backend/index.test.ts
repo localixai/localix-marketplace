@@ -2,13 +2,13 @@ import { describe, expect, test } from 'bun:test'
 import type { MiniAppWakeRequest } from '@localixai/mini-app-sdk/backend'
 import { callTool, requestRoute, testMiniAppContext } from '@localixai/mini-app-sdk/backend/testing'
 import { gameSchema, type Game } from '../shared/game'
-import { gameUri } from '../shared/resource'
+import { GAME_URI } from '../shared/resource'
 import { ANSWER_TOOLS } from './ask'
 import { register } from './index'
 
 /**
  * The backend tested through what a person and the agent do: the screen's routes and the agent's
- * tool, on one board per chat. The wake is the host's `ctx.host.wake`, faked to record its
+ * tool, on one board per project. The wake is the host's `ctx.host.wake`, faked to record its
  * requests; the game lives in the test context's own folders.
  */
 async function table() {
@@ -20,15 +20,15 @@ async function table() {
   // The test context has no `ui`; a tool that offers a view needs the one method it calls.
   Object.assign(ctx, { ui: { offer: (destination: unknown) => destination } })
   const app = register(ctx)
-  const drop = (column: number, sessionId = 's1') =>
-    requestRoute(app, 'POST', '/game/drop', { column }, { sessionId })
-  const game = async (sessionId = 's1') =>
-    gameSchema.parse((await requestRoute(app, 'GET', '/game', undefined, { sessionId })).json)
+  const drop = (column: number, projectId = 'p1') =>
+    requestRoute(app, 'POST', '/game/drop', { column }, { projectId })
+  const game = async (projectId = 'p1') =>
+    gameSchema.parse((await requestRoute(app, 'GET', '/game', undefined, { projectId })).json)
   return { app, woke, drop, game, [Symbol.asyncDispose]: () => ctx[Symbol.asyncDispose]() }
 }
 
 describe('a person plays, the agent answers', () => {
-  test('a drop shows at once, wakes the chat the board belongs to, and the agent’s tool answers it', async () => {
+  test('a drop shows at once, wakes the project the board belongs to, and the agent’s tool answers it', async () => {
     await using t = await table()
     const moved = await t.drop(3)
     expect(moved.status).toBe(200)
@@ -36,9 +36,9 @@ describe('a person plays, the agent answers', () => {
     expect(after.board[38]).toBe('you')
     expect(after.waiting).toMatchObject({ status: 'thinking' })
 
-    // The wake names the chat, the one tool that answers it, and the position to answer.
+    // The wake names the project, the one tool that answers it, and the position to answer.
     expect(t.woke).toHaveLength(1)
-    expect(t.woke[0]).toMatchObject({ sessionId: 's1', tools: ANSWER_TOOLS })
+    expect(t.woke[0]).toMatchObject({ projectId: 'p1', tools: ANSWER_TOOLS })
     expect(t.woke[0]!.message).toContain('The user dropped X into column 4. Your move as O.')
     expect(t.woke[0]!.message).toContain('Call example_game with action "drop"')
 
@@ -46,7 +46,7 @@ describe('a person plays, the agent answers', () => {
       t.app,
       'example_game',
       { action: 'drop', column: 4 },
-      { sessionId: 's1' },
+      { projectId: 'p1' },
     )
     expect(answer.isError).toBe(false)
     expect(answer.text).toContain('You dropped O into column 4.')
@@ -58,10 +58,10 @@ describe('a person plays, the agent answers', () => {
     expect(t.woke).toHaveLength(1)
   })
 
-  test('“Ask again” wakes the chat again under the same key, so the host can dedupe it', async () => {
+  test('“Ask again” wakes the project’s chat again under the same key, so the host can dedupe it', async () => {
     await using t = await table()
     await t.drop(3)
-    await requestRoute(t.app, 'POST', '/game/remind', {}, { sessionId: 's1' })
+    await requestRoute(t.app, 'POST', '/game/remind', {}, { projectId: 'p1' })
     expect(t.woke).toHaveLength(2)
     expect(new Set(t.woke.map((request) => request.key)).size).toBe(1)
   })
@@ -73,7 +73,7 @@ describe('a person plays, the agent answers', () => {
       t.app,
       'example_game',
       { action: 'drop', column: 1 },
-      { sessionId: 's1' },
+      { projectId: 'p1' },
     )
     expect(early.isError).toBe(true)
     expect(early.text).toContain('It is the user’s turn')
@@ -85,36 +85,36 @@ describe('a person plays, the agent answers', () => {
       'POST',
       '/game/drop',
       { column: 0 },
-      { sessionId: 's1' },
+      { projectId: 'p1' },
     )
     expect(refused.status).toBe(409)
   })
 })
 
-describe('one board per chat', () => {
-  test('another chat has its own game, and a call with no chat is refused', async () => {
+describe('one board per project', () => {
+  test('another project has its own game, and a request outside a project is refused', async () => {
     await using t = await table()
-    await t.drop(3, 's1')
-    expect((await t.game('s2')).moves).toHaveLength(0)
-    const none = await requestRoute(t.app, 'GET', '/game')
+    await t.drop(3, 'p1')
+    expect((await t.game('p2')).moves).toHaveLength(0)
+    const none = await requestRoute(t.app, 'GET', '/game', undefined, { projectId: '' })
     expect(none.status).toBe(404)
   })
 
-  test('a new game offers the board in the chat it runs in', async () => {
+  test('a new game offers the project’s board', async () => {
     await using t = await table()
     // `callTool` answers text only; the offered link is in the result's `details`.
     const tool = t.app.tools!.find((each) => each.name === 'example_game')!
     const result = await tool.execute('call', { action: 'new_game' }, undefined, undefined, {
-      session: { id: 's9', scratchDir: '/tmp' },
-    } as never)
+      project: { id: 'p9' },
+    })
     expect(result.content).toContain('The user moves first')
-    expect(JSON.stringify(result.details)).toContain(gameUri('s9'))
+    expect(JSON.stringify(result.details)).toContain(GAME_URI)
   })
 
   test('the agent can read the board without changing it', async () => {
     await using t = await table()
     await t.drop(2)
-    const read = await callTool(t.app, 'example_game', { action: 'state' }, { sessionId: 's1' })
+    const read = await callTool(t.app, 'example_game', { action: 'state' }, { projectId: 'p1' })
     expect(read.text).toContain('The user dropped X into column 3.')
     expect((await t.game()).moves).toHaveLength(1)
   })

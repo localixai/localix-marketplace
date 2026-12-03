@@ -64,8 +64,8 @@ export function createTableRoutes(service: TableService) {
     .get('/open-targets', (c) => c.json({ targets: service.openTargets() }))
     // Open a spreadsheet file as a persisted table (server extracts + saves).
     .post('/ingest', validated('json', ingestBodySchema), async (c) => {
-      const { sessionId, path, mediaId, name, format } = c.req.valid('json')
-      const res = await service.ingest(c.env.userId, sessionId, { path, mediaId, name, format })
+      const { projectId, path, mediaId, name, format } = c.req.valid('json')
+      const res = await service.ingest(c.env.userId, projectId, { path, mediaId, name, format })
       if ('error' in res) {
         // A CODE in the `error` field is not a message: read through `unwrap` it is `undefined`,
         // and the person was told "Request failed with status 400" — the same defect the 404 above

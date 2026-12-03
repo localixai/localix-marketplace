@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 
 import { describeGame, drawBoard, recordLine, statusLine, threatLine } from './describe'
 import { MoveRefused, applyMove, newGame, type Game } from './game'
-import { gameUri, sessionOfGameUri } from './resource'
+import { GAME_URI, isGameUri } from './resource'
 
 const AT = '2026-09-25T10:00:00.000Z'
 const fresh = (overrides: Partial<Game> = {}): Game => ({
@@ -119,10 +119,11 @@ describe('the game as text', () => {
 })
 
 describe('a board’s address', () => {
-  test('a chat’s board URI names the chat, both ways; the bare one names none', () => {
-    expect(sessionOfGameUri(gameUri('S/1 a'))).toBe('S/1 a')
-    expect(sessionOfGameUri('localix://resource/tic-tac-toe/game')).toBeNull()
-    expect(sessionOfGameUri('localix://resource/tic-tac-toe/other')).toBeUndefined()
-    expect(sessionOfGameUri('localix://resource/tic-tac-toe/game/a/b')).toBeUndefined()
+  test('the board URI is the game’s own; another app’s, a longer one or another word is not', () => {
+    expect(GAME_URI).toBe('localix://resource/tic-tac-toe/game')
+    expect(isGameUri(GAME_URI)).toBe(true)
+    expect(isGameUri('localix://resource/tic-tac-toe/other')).toBe(false)
+    expect(isGameUri('localix://resource/tic-tac-toe/game/a/b')).toBe(false)
+    expect(isGameUri('localix://resource/chess/game')).toBe(false)
   })
 })

@@ -31,7 +31,7 @@ const ASPECT_TOLERANCE = 0.01
  */
 function ImageView({
   props,
-  sessionId,
+  projectId,
   stamp,
   missing,
   width,
@@ -48,7 +48,7 @@ function ImageView({
   }
   return (
     <img
-      src={props.url ?? spaceApi.rawUrl(sessionId, props.path ?? '', String(stamp))}
+      src={props.url ?? spaceApi.rawUrl(projectId, props.path ?? '', String(stamp))}
       alt={props.alt || baseName(props.path ?? props.url ?? '')}
       draggable={false}
       decoding="async"
@@ -65,7 +65,7 @@ type DocumentProps = { path: string }
 
 function DocumentView({
   props,
-  sessionId,
+  projectId,
   stamp,
   missing,
   editing,
@@ -85,7 +85,7 @@ function DocumentView({
       ) : pdf ? (
         <iframe
           title={baseName(props.path)}
-          src={spaceApi.rawUrl(sessionId, props.path, String(stamp))}
+          src={spaceApi.rawUrl(projectId, props.path, String(stamp))}
           // Scrolled only once entered (double-click); at rest the wheel moves the board.
           className={cn(
             'min-h-0 w-full flex-1 border-0',
@@ -172,9 +172,9 @@ export const mediaViews = [
     chrome: 'bare',
     keepAspect: (props: ImageProps) => props.fit === 'contain',
     controls: [imageFitControl],
-    open: (props: ImageProps, sessionId: string) => {
+    open: (props: ImageProps, projectId: string) => {
       if (props.url) void miniAppExternal.open(props.url)
-      else if (props.path) miniAppWorkspace.openFile({ sessionId, path: props.path })
+      else if (props.path) miniAppWorkspace.openFile({ projectId, path: props.path })
     },
   }),
   defineView({
@@ -184,8 +184,8 @@ export const mediaViews = [
     chrome: 'card',
     // Double-click lets a PDF take the pointer, to scroll and select in it.
     editable: true,
-    open: (props: DocumentProps, sessionId: string) =>
-      miniAppWorkspace.openFile({ sessionId, path: props.path }),
+    open: (props: DocumentProps, projectId: string) =>
+      miniAppWorkspace.openFile({ projectId, path: props.path }),
   }),
   defineView({
     type: 'link',

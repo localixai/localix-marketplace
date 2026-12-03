@@ -11,17 +11,10 @@ import {
 
 /**
  * THE GAME AS TEXT for the agent: tool results, the wake that asks for its move, and the context
- * the screen publishes. One module, so all three describe the same position in the same words.
+ * the view publishes. One module, so all three describe the same position in the same words.
  *
- * Written from the agent's side. It plays O and the user plays X, unless the table's opponent is
- * the decision model: that model then plays O and the agent only watches.
+ * Written from the agent's side: it plays O and the user plays X.
  */
-
-/** Who the other side is, from the agent's side. */
-const oSide = (game: Pick<Game, 'opponent'>) =>
-  game.opponent === 'decision'
-    ? { who: 'The decision model', whose: 'The decision model’s' }
-    : { who: 'You', whose: 'Your' }
 
 const MARK: Record<NonNullable<Cell>, string> = { you: 'X', agent: 'O' }
 
@@ -46,16 +39,16 @@ export function columnList(columns: readonly number[]): string {
 /** One sentence: who moves next, or how the game ended. */
 export function statusLine(game: Game): string {
   if (game.status === 'won') return 'The user won with four in a row.'
-  if (game.status === 'lost') return `${oSide(game).who} won with four in a row.`
+  if (game.status === 'lost') return 'You won with four in a row.'
   if (game.status === 'draw') return 'Draw: the board is full.'
-  return game.turn === 'you' ? 'The user’s turn (X).' : `${oSide(game).whose} turn (O).`
+  return game.turn === 'you' ? 'The user’s turn (X).' : 'Your turn (O).'
 }
 
 /** The last move as a sentence: "The user dropped X into column 4." */
 export function lastMoveLine(game: Game): string | null {
   const move: Move | undefined = game.moves.at(-1)
   if (!move) return null
-  const who = move.by === 'you' ? 'The user' : oSide(game).who
+  const who = move.by === 'you' ? 'The user' : 'You'
   return `${who} dropped ${MARK[move.by]} into column ${move.column + 1}.`
 }
 
@@ -81,7 +74,7 @@ export function threatLine(game: Game): string | null {
 /** The whole game for the agent, as the `state` action and the screen's context show it. */
 export function describeGame(game: Game): string {
   return [
-    `Connect Four: the user is X (red), ${game.opponent === 'decision' ? 'the decision model plays' : 'you play'} O (amber). Four in a row (${RUN}) wins.`,
+    `Connect Four: the user is X (red), you play O (amber). Four in a row (${RUN}) wins.`,
     statusLine(game),
     lastMoveLine(game),
     '',

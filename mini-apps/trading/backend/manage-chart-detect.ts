@@ -57,7 +57,7 @@ export async function runChartDetect(
   port: ChartDetectPort,
   target: Pick<MarketDataConnection, 'id' | 'name'>,
   input: ManageChartInput,
-  session: DetectCommandSink | undefined,
+  chart: DetectCommandSink | undefined,
 ) {
   if (!port.ohlcv) {
     return {
@@ -257,14 +257,17 @@ export async function runChartDetect(
     })
     const payloads = prioritized.slice(0, MAX_AUTO_DRAW)
     const omitted = prioritized.length - payloads.length
-    if (!session?.emitCommand) {
+    if (!chart?.emitCommand) {
       lines.push(
         '(auto_draw skipped: no UI command channel in this run — the numbers above are complete)',
       )
     } else if (payloads.length === 0) {
       lines.push('(nothing drawable found — no drawings were added)')
+    } else if (
+      payloads.map((p) => chart.emitCommand!(TRADING_MINI_APP, TRADING_CHART_CHANNEL, p)).includes(false)
+    ) {
+      lines.push('(auto_draw skipped: no Localix window shows this project — the numbers above are complete)')
     } else {
-      for (const p of payloads) session.emitCommand(TRADING_MINI_APP, TRADING_CHART_CHANNEL, p)
       lines.push(
         `Drawn on the chart: ${payloads.length} overlay(s), ids ${payloads
           .map((p) => p.drawing!.id!)
@@ -277,7 +280,5 @@ export async function runChartDetect(
   return {
     content: lines.join('\n'),
     details: { connection: target.id, symbol: input.symbol, action: 'detect' },
-    // A live-market read: a newer scan of the same market supersedes the older one.
-    supersedeKey: `trading-detect:${target.id}:${input.symbol}`,
   }
 }

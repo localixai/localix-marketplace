@@ -14,21 +14,14 @@ afterEach(() => {
 })
 
 /** The routes over fresh storage, called the way the host calls them: the scope as `c.env`. */
-function routes(sessionId: string | null = 's1') {
+function routes(projectId: string | null = 'p1') {
   const root = mkdtempSync(join(tmpdir(), 'kanban-routes-'))
   roots.push(root)
-  const agents = { list: async () => [{ id: 'builtin:qa', name: 'qa' }] }
   const app = createBoardRoutes(
-    createBoardService({ resolveDir: async (_user, session) => join(root, session), agents }),
-    agents,
+    createBoardService({ resolveDir: async (_user, id) => join(root, id) }),
   )
-  // The host puts a session here only once it checked the user owns it.
-  const scope: MiniAppRouteScope = {
-    userId: 'u1',
-    ...(sessionId ? { sessionId } : {}),
-    projectId: '',
-    cwd: '/',
-  }
+  // The host puts a project here only once it checked the user owns it, else ''.
+  const scope: MiniAppRouteScope = { userId: 'u1', projectId: projectId ?? '', cwd: '/' }
   const send = (method: string, path: string, body?: unknown) =>
     app.request(
       path,
@@ -44,7 +37,7 @@ function routes(sessionId: string | null = 's1') {
 }
 
 describe('board routes', () => {
-  test('refuse a request without an owned chat before touching any board', async () => {
+  test('refuse a request without an owned project before touching any board', async () => {
     const response = await routes(null).send('GET', '/board')
     expect(response.status).toBe(404)
     expect(((await response.json()) as { error: { code: string } }).error.code).toBe('no_board')
@@ -52,12 +45,12 @@ describe('board routes', () => {
 
   test('a person’s card is recorded as the user’s', async () => {
     const { send } = routes()
-    const created = await send('POST', '/tasks', { title: 'Write docs', agent: 'qa' })
+    const created = await send('POST', '/tasks', { title: 'Write docs', agent: 'agent' })
     expect(created.status).toBe(201)
     expect((await created.json()) as KanbanTask).toMatchObject({
       id: 'LX-1',
       origin: 'user',
-      agentId: 'builtin:qa',
+      agentId: 'agent',
     })
     const board = (await (await send('GET', '/board')).json()) as KanbanBoard
     expect(board.tasks.map((task) => task.title)).toEqual(['Write docs'])
@@ -89,10 +82,5 @@ describe('board routes', () => {
     await send('POST', '/tasks', { title: 'x' })
     expect((await send('DELETE', '/tasks/LX-1')).status).toBe(204)
     expect((await send('GET', '/tasks/LX-1')).status).toBe(404)
-  })
-
-  test('lists the agents a card may be assigned to', async () => {
-    const response = await routes().send('GET', '/agents')
-    expect(await response.json()).toEqual({ agents: [{ id: 'builtin:qa', name: 'qa' }] })
   })
 })

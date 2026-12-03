@@ -1,4 +1,4 @@
-import { askAgentForTurn, type ChatRef, type Wake } from '@localixai/mini-app-sdk/backend'
+import { askAgentForTurn, type TableRef, type Wake } from '@localixai/mini-app-sdk/backend'
 
 import { describeGame } from '../shared/describe'
 import { MAX_MOVES, type AgentWait, type Game } from '../shared/game'
@@ -6,18 +6,19 @@ import { MAX_MOVES, type AgentWait, type Game } from '../shared/game'
 /**
  * HOW THE BOARD HANDS ITSELF TO THE AGENT — the mini app's side of the host's wake contract.
  *
- * The agent plays in the chat the board BELONGS to. When the person hands it the board (switches
- * to "Watch" with the chat agent as the player, starts an agent game, or asks it to continue), the
- * mini app wakes that session with the position and the tool that answers it, and the agent plays
- * through `game_2048`. Nothing here waits for the moves: the wake only says whether the chat will
- * take the turn, and the view shows the answer — playing, or why it could not be reached.
+ * The agent plays in the project the board BELONGS to. When the person hands it the board
+ * (switches to "Watch" with the chat agent as the player, starts an agent game, or asks it to
+ * continue), the mini app wakes the chat open in that project with the position and the tool that
+ * answers it, and the agent plays through `game_2048`. Nothing here waits for the moves: the wake
+ * only says whether a chat will take the turn, and the view shows the answer — playing, or why it
+ * could not be reached.
  *
  * Only a person's action wakes the chat. The agent's own moves never do (the host's contract: a
  * tool that woke the agent would wake it again after every call), so the message asks for the
  * whole game in this one turn.
  */
 
-export type { ChatRef, Wake }
+export type { TableRef, Wake }
 
 /** The one tool a woken turn answers with — the host puts it on the wire before it starts. */
 export const ANSWER_TOOLS = ['game_2048']
@@ -44,10 +45,10 @@ export const positionKey = (game: Game) => `${game.id}:${game.moves}`
 /** The wait the view shows after asking — or the reason nobody was asked. */
 export async function askAgent(
   wake: Wake | undefined,
-  chat: ChatRef,
+  table: TableRef,
   game: Game,
   now: string,
 ): Promise<AgentWait> {
   const turn = { message: askToPlay(game), tools: ANSWER_TOOLS, key: positionKey(game) }
-  return askAgentForTurn(wake, chat, turn, now)
+  return askAgentForTurn(wake, table, turn, now)
 }

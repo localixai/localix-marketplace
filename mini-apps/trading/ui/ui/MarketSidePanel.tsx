@@ -1,12 +1,6 @@
-import { memo, useCallback, useMemo, useState } from 'react'
+import { memo, useMemo, useState } from 'react'
 import type { Market, PrecisionMode } from '../../backend/contracts'
-import { buildTradeUri } from '../../backend/uri'
 import { TabPanel, TabStrip, useTabPanelIds, type StripTabItem } from '@localixai/kit/tabs'
-import {
-  createMessageBindingDraft,
-  setMessageBindingDrag,
-} from '@localixai/mini-app-sdk/ui/message-binding-drag'
-import { marketTabLabel, marketTabLeaf } from '../model/tradeRefs'
 import { OrderBook } from './OrderBook'
 import { TradesTape } from './TradesTape'
 
@@ -50,29 +44,12 @@ export const MarketSidePanel = memo(function MarketSidePanel({
     [tabIds],
   )
 
-  // Drag a tab into the composer to link what it shows — always the live address of this
-  // market's leaf, never a snapshot.
-  const onTabDragStart = useCallback(
-    (id: SidePanelTab, e: React.DragEvent) => {
-      setMessageBindingDrag(
-        e.dataTransfer,
-        createMessageBindingDraft(
-          'resource',
-          buildTradeUri({ kind: 'marketLeaf', connectionId, symbol, leaf: marketTabLeaf(id) }),
-          marketTabLabel(id, symbol),
-        ),
-      )
-    },
-    [connectionId, symbol],
-  )
-
   return (
     <div className="flex h-full min-h-0 flex-col">
       <TabStrip
         items={tabItems}
         activeId={activeTab}
         onChange={setTab}
-        onItemDragStart={onTabDragStart}
         variant="compact"
         aria-label="Market data"
       />

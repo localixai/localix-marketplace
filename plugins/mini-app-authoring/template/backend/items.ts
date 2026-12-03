@@ -19,7 +19,7 @@ export const itemsSpec = defineCollection({
     done: input.done ?? false,
     createdAt: now.toISOString(),
   }),
-  // One list for the whole app. `scope: 'chat'` keeps one per chat instead (a game, a board).
+  // One list for the whole app. `scope: 'project'` keeps one per project instead (a game, a board).
   scope: 'app',
   limit: 5000,
   // What the embedding model reads to find an item by meaning (`template_find_items`).

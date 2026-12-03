@@ -7,14 +7,14 @@ Read this first when you design a mini app: what it is, who does what, and where
 - A mini app and the chat beside it
 - The parts and where code goes
 - `register(ctx)` runs many times
-- Scopes: app, chat, project
+- Scopes: app, project, project files
 - Pick the shape
 - Order of work
 - What the toolchain allows you to import
 
 ## A mini app and the chat beside it
 
-A mini app is never used alone. Next to its screen is the chat with the agent: you, when you build it, and the same agent when the person uses it. The agent reads photos, screenshots, PDFs and files the person attaches, understands free text in any language, knows the world and calls every enabled mini app's tools.
+A mini app is never used alone. Next to its screen is the project's chat with the person's own coding agent (Claude Code, Codex or another ACP agent, through localixd): an agent like you. It reads photos, screenshots, PDFs and files the person attaches, understands free text in any language, knows the world and calls every enabled mini app's tools, which Localix serves to it over MCP.
 
 So the work divides:
 
@@ -27,7 +27,7 @@ So the work divides:
 
 A meal photo becomes `log_meal({ items: [{ name, grams, kcal, protein, fat, carbs }] })`. The app has no upload, vision, OCR, parser or API key. Never stop to ask how the app should reach a model or an image: you are that model when you build it, and the chat agent is when it runs.
 
-**Never build an own chat, an own message box that talks to a model, or own model calls for conversation.** Conversation happens in the Localix chat. The screen's way to talk to the agent is to put text in the composer or hand the agent a moment (see `agent.md`). Its empty state tells the person what to say or attach in the chat ("attach a photo of your meal and ask to log it").
+**Never build an own chat, an own message box that talks to a model, or own model calls for conversation.** Conversation happens in the project's chat, with the person's own agent (Claude Code, Codex or another ACP agent). The screen's one way to start the agent is to hand it a moment with `askAgent` (see `agent.md`); the agent reads the app only through its tools. Its empty state tells the person what to say or attach in the chat ("attach a photo of your meal and ask to log it").
 
 A mini app is not a Claude Code plugin; the two share nothing. Never put `.claude-plugin/`, `skills/` or hooks in a mini app, and never put `.localix-mini-app/` in a plugin. A folder with both loads nothing.
 
@@ -70,29 +70,29 @@ Every contributed id is namespaced `<name>:` (`my-app:screen`); tool names are `
 
 The host calls `register(ctx)` once for the boot-time backend (routes, feeds, providers) and again for each run's tools, and reuses the module. Consequences:
 
-- **Nothing a person creates lives in a variable.** It lives in a collection (`defineCollection`), `openJsonStore`, or a file under `ctx.dataDir` or the chat's folder.
-- **Process-wide coordination may live at module scope**, keyed by what it belongs to (`project-space`'s per-chat hub of camera moves, the JSON-store write queue). It is rebuilt on restart, so it must never be the only copy of anything.
-- **Host services exist on one load only.** `ctx.host` is present on the boot-time backend load and absent on a run's load; `ctx.sessionStorage`, `ctx.agents` and `ctx.decisions` are on both. A singleton that needs `ctx.host` keeps the one it was given (`workspaceScope = ctx.host?.workspaceScope ?? workspaceScope`, as `project-space` does).
+- **Nothing a person creates lives in a variable.** It lives in a collection (`defineCollection`), `openJsonStore`, or a file under `ctx.dataDir` or the project's data folder.
+- **Process-wide coordination may live at module scope**, keyed by what it belongs to (`project-space`'s per-project hub of camera moves, the JSON-store write queue). It is rebuilt on restart, so it must never be the only copy of anything.
+- **Host services exist on one load only.** `ctx.host` is present on the boot-time backend load and absent on a run's load; `ctx.projectStorage` is on both. A singleton that needs `ctx.host` keeps the one it was given (`workspaceScope = ctx.host?.workspaceScope ?? workspaceScope`, as `project-space` does).
 - Do not call `Bun.spawnSync`, `execSync` or a synchronous read: the backend runs inside Localix and a sync call freezes every request. Use `Bun.spawn` with `readProcessOutputWithTimeout`.
 - Files that change under the app are watched with `ctx.watchPath`, never `node:fs.watch`.
 
-## Scopes: app, chat, project
+## Scopes: app, project, project files
 
-| Scope | Data lives | Collection | Screen | The chat id comes from |
+| Scope | Data lives | Collection | Screen | The project id comes from |
 | --- | --- | --- | --- | --- |
-| **App** | `ctx.dataDir`, one set for the app, across chats | `scope: 'app'` (default) | `screenUi({ scope: 'app' })` (default): one tab, `useWorkItemSessionId()` is `null` | not needed |
-| **Chat** | One folder per chat, deleted with the chat and the sessions beneath it | `scope: 'chat'` | `screenUi({ scope: 'chat' })`: every chat gets its own tab | route: `c.env.sessionId` (set only after the host checked the user owns it); tool: `context.session.id`; screen: `useWorkItemSessionId()` |
-| **Project** | Files in the project folder, e.g. `<root>/.localix/<app>/…`, so they travel with the repository | none: read and write files with your own store | a session screen, with a stable path reference per project | `ctx.host.workspaceScope.resolveSessionRoot(userId, sessionId)` gives the root |
+| **App** | `ctx.dataDir`, one set for the app, across projects | `scope: 'app'` (default) | `screenUi({ scope: 'app' })` (default): one tab, `useWorkItemProjectId()` is `null` | not needed |
+| **Project** | The app's own folder for each project, outside the repository | `scope: 'project'` | `screenUi({ scope: 'project' })`: every open project gets its own tab | route: `c.env.projectId` (set only after the host checked the user owns it, `''` outside a project); tool: `context.project.id`; screen: `useWorkItemProjectId()` |
+| **Project files** | Files in the project folder, e.g. `<root>/.localix/<app>/…`, so they travel with the repository | none: read and write files with your own store | a project screen | route: `c.env.cwd`; elsewhere `ctx.host.workspaceScope.resolveProjectRoot(userId, projectId)` |
 
-Use **chat** scope for a game, a draft, a board for one conversation. Use **app** scope for a personal list. Use **project** scope when the data describes a repository (a code map, a whiteboard of the project).
+Use **project** scope for a game, a draft, a board that belongs to one piece of work. Use **app** scope for a personal list. Use **project files** when the data describes the repository (a code map, a whiteboard of the project) and should travel with it.
 
 Details that matter:
 
-- A chat-scoped surface sends the chat in every request. `useWorkItemSessionId()` is the tab's own chat; the SDK has no "active session". A route called without a verified chat answers 400 ("Open this in a chat."): refuse before touching any data.
-- Every open names its chat: `miniAppWorkspace.openWorkItem({ …, scope })`, `openFile({ sessionId })`, `composer.insert({ sessionId })`. The host refuses a session tab that names none.
-- A tool opens a chat's tab by putting the session in the URI it offers (`ctx.ui.offer`).
+- A project-scoped surface sends the project in every request. `useWorkItemProjectId()` is the tab's own project; the SDK has no "active project". A route called without a project answers 400 ("Open this in a project."): refuse before touching any data.
+- Every open names its project: `miniAppWorkspace.openWorkItem({ …, scope })`, `openFile({ projectId })`, `miniAppTerminal.spawnCommand({ projectId })`.
+- A tool's offered URI (`ctx.ui.offer`) names no project: a project-scoped tab opens in the project the link is followed from.
 - Folder of the installed app (project or personal) is a different "scope": a personal app sees every project; on a name collision the personal one wins. Nothing in the code depends on it.
-- A per-chat directory outside a collection: `await ctx.sessionStorage.resolveDataDir(userId, sessionId)`; it rejects a session that no longer exists rather than recreating it.
+- A per-project directory outside a collection: `await ctx.projectStorage.resolveDataDir(userId, projectId)`; it rejects a project the user does not own rather than recreating it.
 
 ## Pick the shape
 
@@ -101,11 +101,11 @@ Take the closest example under `examples/` and change its domain; keep its struc
 | The app is… | Start from |
 | --- | --- |
 | A list the person and the agent keep: items, a form, a table, a detail pane | `examples/tracker/` |
-| One board per chat with columns, drag and drop and agent moves that show live | `examples/board/` |
+| One board per project with columns, drag and drop and agent moves that show live | `examples/board/` |
 | A summary of numbers with charts | `examples/dashboard/` |
 | A whiteboard or graph on the kit canvas, the agent moving the camera | `examples/canvas-board/` |
 | A turn game against the agent, with its own look | `examples/game/` |
-| Files, tool cards, the composer, terminals, resource pickers | `examples/workspace/` |
+| Files, a breadcrumb badge, content actions, terminals | `examples/workspace/` |
 
 **Default:** one collection per kind of item, tools that mirror the screen, one screen. **Escape hatch:** when state is not a list (a document, a graph, a live feed), keep it in `openJsonStore` or files and add your own routes and `wsFrames`; the tools and the screen still call the same shared functions.
 

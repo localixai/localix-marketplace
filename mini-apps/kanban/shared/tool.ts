@@ -40,8 +40,8 @@ export const slimTask = (task: KanbanTask): KanbanCardTask => ({
 })
 
 export interface KanbanToolDetails {
-  /** The chat whose board the call acted on — what the card's links open. */
-  sessionId: string
+  /** The project whose board the call acted on — what the card's links open. */
+  projectId: string
   task?: KanbanTask
   tasks?: KanbanCardTask[]
   /** The board, offered after the agent put new work on it; the agent links it when the person should see it. */

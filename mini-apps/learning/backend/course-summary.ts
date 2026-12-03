@@ -7,7 +7,7 @@ export function courseSummary(course: LearningCourse): CourseSummary {
     id: course.id,
     title: course.title,
     description: course.description,
-    sessionId: course.sessionId,
+    projectId: course.projectId,
     level: course.level,
     language: course.language,
     estimatedMinutes: course.estimatedMinutes,

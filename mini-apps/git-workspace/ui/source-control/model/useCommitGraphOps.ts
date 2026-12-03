@@ -27,7 +27,7 @@ interface CommitOpNotice {
  * HEAD and a started bisect — and it REPLACES the success row rather than joining it: the old
  * shape posted a success and an info for the same click, two rows for one fact.
  */
-export function useCommitGraphOps(sessionId: string, branch: string | null, reload: () => void) {
+export function useCommitGraphOps(projectId: string, branch: string | null, reload: () => void) {
   const [busy, setBusy] = useState(false)
   const store = useSourceControlStore.getState()
 
@@ -75,35 +75,35 @@ export function useCommitGraphOps(sessionId: string, branch: string | null, relo
   )
 
   const doCheckout = (c: RepoCommit) =>
-    void run(() => store.checkoutCommit(sessionId, c.hash), `Could not check out ${c.shortHash}`, {
+    void run(() => store.checkoutCommit(projectId, c.hash), `Could not check out ${c.shortHash}`, {
       title: `HEAD is now detached at ${c.shortHash}`,
       description: 'Create a branch here to keep new work.',
     })
 
   const doRevert = (c: RepoCommit) =>
-    void run(() => store.revertCommit(sessionId, c.hash), `Could not revert ${c.shortHash}`)
+    void run(() => store.revertCommit(projectId, c.hash), `Could not revert ${c.shortHash}`)
 
   const doCherryPick = (c: RepoCommit) =>
-    void run(() => store.cherryPick(sessionId, c.hash), `Could not cherry-pick ${c.shortHash}`)
+    void run(() => store.cherryPick(projectId, c.hash), `Could not cherry-pick ${c.shortHash}`)
 
   const doReset = (c: RepoCommit, mode: ResetMode) =>
     void run(
-      () => store.resetToCommit(sessionId, c.hash, mode),
+      () => store.resetToCommit(projectId, c.hash, mode),
       `Could not reset to ${c.shortHash}`,
     )
 
   const doFixup = (c: RepoCommit) =>
-    void run(() => store.fixupInto(sessionId, c.hash), `Could not fix up into ${c.shortHash}`)
+    void run(() => store.fixupInto(projectId, c.hash), `Could not fix up into ${c.shortHash}`)
 
   const doRebaseOnto = (c: RepoCommit) =>
     void run(
-      () => store.rebaseOnto(sessionId, c.hash),
+      () => store.rebaseOnto(projectId, c.hash),
       `Could not rebase ${branch ?? 'the branch'} onto ${c.shortHash}`,
     )
 
   const doBisectStart = (c: RepoCommit) =>
     void run(
-      () => store.bisectStart(sessionId, c.hash),
+      () => store.bisectStart(projectId, c.hash),
       `Could not start a bisect at ${c.shortHash}`,
       {
         title: `Bisect started at ${c.shortHash}`,
@@ -113,14 +113,14 @@ export function useCommitGraphOps(sessionId: string, branch: string | null, relo
 
   const doBisectMark = (c: RepoCommit, term: BisectTerm) =>
     void run(
-      () => store.bisectMark(sessionId, term),
+      () => store.bisectMark(projectId, term),
       term === 'skip'
         ? `Could not skip ${c.shortHash} in the bisect`
         : `Could not mark ${c.shortHash} ${BISECT_MARK_LABEL[term]}`,
     )
 
   const applyRebase = (fromHash: string, entries: Parameters<typeof store.interactiveRebase>[2]) =>
-    void run(() => store.interactiveRebase(sessionId, fromHash, entries), 'Could not rebase')
+    void run(() => store.interactiveRebase(projectId, fromHash, entries), 'Could not rebase')
 
   return {
     busy,

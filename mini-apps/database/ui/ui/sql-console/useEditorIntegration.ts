@@ -1,8 +1,7 @@
-/** CodeEditor integration for the SQL console: the ready-API ref, the ephemeral AI
- *  next-edit hunks, and the mount-only editor extensions (statement highlight,
- *  ⌘/Ctrl-click table links, column tint) fed through latest boxes. */
+/** CodeEditor integration for the SQL console: the ready-API ref and the mount-only editor
+ *  extensions (statement highlight, ⌘/Ctrl-click table links, column tint) fed through latest
+ *  boxes. */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { EditorSuggestion } from '@localixai/kit/code-editor'
 import type { DbDialect } from '../../../shared/driver-catalog'
 import { useLatest } from '@localixai/mini-app-sdk/ui/runtime-hooks'
 import type { SqlCatalog } from '../../model/sql-diagnostics/catalog'
@@ -24,7 +23,6 @@ export type EditorApi = {
   getSelectedText: () => string
   getCursorOffset: () => number
   formatDocument: () => Promise<void>
-  acceptNextEdit: (hunk?: EditorSuggestion) => void
 }
 
 export function useEditorIntegration(opts: {
@@ -54,23 +52,6 @@ export function useEditorIntegration(opts: {
   const editorApiRef = useRef<EditorApi | null>(null)
   const onEditorReady = (api: EditorApi) => {
     editorApiRef.current = api
-  }
-  // Ephemeral AI edit-prediction hunks for the query buffer — rendered through the
-  // SAME inline mini-diff decoration as review suggestions, one per hunk. Apply
-  // routes THAT hunk to the editor's acceptNextEdit (Tab cascades the same way);
-  // Reject drops just that hunk.
-  const [nextEdits, setNextEdits] = useState<EditorSuggestion[] | null>(null)
-  const onApplyNextEdit = (id: string) => {
-    if (!id.startsWith('next-edit')) return
-    const hunk = nextEdits?.find((s) => s.id === id)
-    editorApiRef.current?.acceptNextEdit(hunk)
-  }
-  const onRejectNextEdit = (id: string) => {
-    if (!id.startsWith('next-edit')) return
-    setNextEdits((prev) => {
-      const rest = (prev ?? []).filter((s) => s.id !== id)
-      return rest.length > 0 ? rest : null
-    })
   }
   // Latest boxes so the mount-only editor extensions read the current table set + handler at
   // interaction time (after commit). Each box is updated in a layout effect, never during render.
@@ -126,10 +107,6 @@ export function useEditorIntegration(opts: {
   return {
     editorApiRef,
     onEditorReady,
-    nextEdits,
-    setNextEdits,
-    onApplyNextEdit,
-    onRejectNextEdit,
     editorExtensions,
     problems,
     revealFirstProblem: diagnostics.revealFirst,

@@ -1,5 +1,13 @@
-export const API_MINI_APP = 'api'
-export const API_WORKSPACE_CHANNEL = 'workspace'
+/**
+ * What the agent's `api_client` calls change, streamed to the open workbenches of the project the
+ * call ran in (`workspace-stream.ts`). One contract both sides import, so the names and the shape
+ * cannot drift apart.
+ */
+
+/** The stream's frame tag: one lowercase letter that is not one of core's own (`r n w c x d`). */
+export const API_WORKSPACE_FRAME_TAG = 'h'
+export const API_WORKSPACE_SUBSCRIBE = 'api:workspace.subscribe'
+export const API_WORKSPACE_UNSUBSCRIBE = 'api:workspace.unsubscribe'
 
 export interface ApiCollectionChangedCommand {
   type: 'collection_changed'
@@ -40,4 +48,19 @@ export function parseApiWorkspaceCommand(value: unknown): ApiWorkspaceCommand | 
   )
     return null
   return { type: 'collection_changed', target: command.target, action: command.action }
+}
+
+/** One frame of the stream: a command and the project whose agent issued it. */
+export interface ApiWorkspaceFrame {
+  projectId: string
+  command: ApiWorkspaceCommand
+}
+
+/** A frame as the UI receives it, or null — anything malformed is ignored. */
+export function parseApiWorkspaceFrame(value: unknown): ApiWorkspaceFrame | null {
+  if (!value || typeof value !== 'object') return null
+  const { projectId, command } = value as { projectId?: unknown; command?: unknown }
+  if (typeof projectId !== 'string' || !projectId) return null
+  const parsed = parseApiWorkspaceCommand(command)
+  return parsed ? { projectId, command: parsed } : null
 }

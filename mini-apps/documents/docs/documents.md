@@ -7,14 +7,13 @@ CSV, and workbooks. It is enabled by default and can be disabled independently o
 
 | Capability                 | Mechanism                                                                                  | Boundary                                                                            |
 | -------------------------- | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
-| Read binary documents      | The mini app implements the standard `document.extract` SDK port used by core `Read`.      | When the mini app is disabled, `Read` says that document extraction is unavailable. |
+| Read binary documents      | The agent's `documents_read` tool runs the file through the `document.extract` port.       | Read-only; a long result pages with `byte_offset`.                                  |
 | View PDFs and office files | Mini app file associations select PDF, Markdown, or table viewers.                         | Viewers do not edit the source.                                                     |
 | Inspect spreadsheets       | CSV and workbook files are ingested into the mini app's paged table pipeline.              | Sort, filter, chart, and export operate on a mini-app-owned copy.                   |
-| Mention extracted content  | `localix://resource/doc/<cache-id>` expands a bounded cached extraction.                   | The resource contains extracted text/rows, not the original binary.                 |
 | Generate via HTTP          | `/rpc/documents/generate` produces DOCX, PDF, or XLSX and may store it through host media. | This is an application route, not an agent tool.                                    |
 
-The mini app contributes no model-facing tools. Agents use the generic core `Read`, `Write`, and
-shell capabilities; the mini app augments `Read` through a typed extension port.
+The mini app contributes one model-facing tool, `documents_read`: an agent's own `Read` sees an
+office file as binary, so the extraction the viewers use is its way into the text.
 
 ![Release checks opened in the Documents table viewer, with typed columns and their current results](assets/viewer--2026-10-08.png)
 
@@ -54,10 +53,10 @@ Markdown characters or 10,000 table rows, after parsing; the cache retains the f
 These response limits do not bound parser memory or cached output size. Spreadsheet ingestion uses
 that full cached table, so its viewer can page beyond the extraction response’s 10,000-row window.
 
-Core `Read` delegates the supported binary formats through the capability registry; CSV and Markdown
-continue through normal text reading unless opened in the Documents viewer. Its `pages` input
-(`"3"`, `"1-5"`, `"10-"`) narrows a PDF or PPTX extraction, and `sheet` selects a workbook sheet by
-name.
+`documents_read` takes a path (absolute, or relative to the project folder). Its `pages` input
+(`"3"`, `"1-5"`, `"10-"`) narrows a PDF or PPTX extraction, `sheet` selects a workbook sheet by
+name or index, and `byte_offset` continues a long result. CSV and Markdown need no extraction: the
+agent reads them as text.
 
 ## Generated output
 
@@ -73,10 +72,10 @@ table-copy edits, or export read-only operations.
 
 Registration returns generic `BackendSubsystem` contributions from the mini app SDK:
 
-- `/rpc/documents`, the `document.extract` capability, and the document resource provider;
+- `/rpc/documents`, the `document.extract` capability, and the `documents_read` tool;
 - `/rpc/table`, which owns spreadsheet ingestion, paging, export, and native opening.
 
-The host injects `userId`, `dataDir`, media access, session storage, and desktop file intents
+The host injects `userId`, `dataDir`, media access, project storage, and desktop file intents
 through `MiniAppContext`. The mini app never imports `apps/api` internals or computes host storage
 paths.
 
@@ -93,4 +92,4 @@ paths.
 - [Full table ingestion](../backend/singleton.ts)
 - [Generation responses](../backend/documents/routes.ts)
 - [Generation input contract](../backend/documents/generate-contracts.ts)
-- [Bounded resource expansion](../backend/resource-provider.ts)
+- [The agent's read tool](../backend/read-tool.ts)

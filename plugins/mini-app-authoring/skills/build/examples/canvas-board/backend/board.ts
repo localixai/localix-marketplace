@@ -10,14 +10,15 @@ import {
 } from '../shared/model'
 import type { linksSpec, looksSpec, notesSpec } from './collections'
 
-type Where = { userId: string; sessionId: string }
+type Where = { userId: string; projectId: string }
 type Notes = Collection<Note, (typeof notesSpec)['input']['shape']>
 type Links = Collection<Link, (typeof linksSpec)['input']['shape']>
 type Looks = Collection<Look, (typeof looksSpec)['input']['shape']>
 
 /**
  * THE BOARD'S OPERATIONS — what the agent's tools do, apart from how they are announced. Every
- * call names its chat (`where`): the collections are per chat, and the tool's context says which.
+ * call names its project (`where`): the collections are per project, and the call's context says
+ * which.
  * Keeping the rules here leaves `tools.ts` as wording and schemas only.
  */
 export function createBoard(notes: Notes, links: Links, looks: Looks) {

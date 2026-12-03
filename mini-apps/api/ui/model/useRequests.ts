@@ -3,11 +3,12 @@
  *
  * The list changes underneath us: the AGENT saves and imports requests during a chat turn, in this
  * same window, with no focus change to notice. It hears those changes rather than polling for
- * them — the `api_client` tool's `collection_changed` command, and the workspace watcher for a
- * collection file rewritten on disk (`useFileResourceSync`) — and re-reads at once.
+ * them — the `api_client` tool's `collection_changed` command on the workspace stream, and the
+ * workspace watcher for a collection file rewritten on disk (`useFileResourceSync`) — and
+ * re-reads at once.
  *
  * The poll is the backstop for a missed event: slow while the watcher is live, at the old 15 s
- * while it is not (a remote chat, a failed watcher), plus `refreshOnFocus` for coming back to the
+ * while it is not (a remote host, a failed watcher), plus `refreshOnFocus` for coming back to the
  * window; the visibility gate means a hidden tab costs nothing either way.
  */
 
@@ -27,7 +28,7 @@ export interface RequestsState {
   error: string | null
 }
 
-export function useRequests(sessionId: string) {
+export function useRequests(projectId: string) {
   const [state, setState] = useState<RequestsState>({
     requests: [],
     folders: [],
@@ -36,13 +37,13 @@ export function useRequests(sessionId: string) {
   })
 
   const { refresh } = useFileResourceSync({
-    sessionId,
+    projectId,
     prefix: '.localix/api',
     fallbackMs: POLL_MS,
     read: async (signal) => {
       const [requests, folders] = await Promise.all([
-        restApi.list(sessionId, signal),
-        restApi.folders(sessionId, signal),
+        restApi.list(projectId, signal),
+        restApi.folders(projectId, signal),
       ])
       return { requests, folders }
     },

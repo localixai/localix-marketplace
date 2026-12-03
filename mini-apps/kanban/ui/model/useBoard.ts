@@ -11,11 +11,11 @@ import {
 } from './boardStore'
 
 /**
- * The React side of the per-chat board mirror (`boardStore.ts`).
+ * The React side of the per-project board mirror (`boardStore.ts`).
  *
  * A hidden surface stays attached to nothing: it keeps rendering the cached cards (better than a
- * skeleton) but neither reads nor holds the stream open. A surface that belongs to no chat
- * (`sessionId` null) has no board at all and reads the empty state.
+ * skeleton) but neither reads nor holds the stream open. A surface that belongs to no project
+ * (`projectId` null) has no board at all and reads the empty state.
  */
 
 const NO_BOARD: BoardState = Object.freeze({ tasks: [], error: null, settled: true }) as BoardState
@@ -31,23 +31,23 @@ export interface BoardTasks {
 }
 
 /** The whole board. Re-renders on every card change — the board itself, not a task tab. */
-export function useBoardTasks(sessionId: string | null): BoardTasks {
+export function useBoardTasks(projectId: string | null): BoardTasks {
   const visible = useWorkItemVisible()
   const subscribe = useCallback(
-    (onChange: () => void) => (sessionId && visible ? subscribeBoard(sessionId, onChange) : noop),
-    [sessionId, visible],
+    (onChange: () => void) => (projectId && visible ? subscribeBoard(projectId, onChange) : noop),
+    [projectId, visible],
   )
-  const read = useCallback(() => (sessionId ? getBoardState(sessionId) : NO_BOARD), [sessionId])
+  const read = useCallback(() => (projectId ? getBoardState(projectId) : NO_BOARD), [projectId])
   const state = useSyncExternalStore(subscribe, read, read)
   const setTasks = useCallback<BoardTasks['setTasks']>(
     (update) => {
-      if (sessionId) setBoardTasks(sessionId, update)
+      if (projectId) setBoardTasks(projectId, update)
     },
-    [sessionId],
+    [projectId],
   )
   const reconcile = useCallback(
-    () => (sessionId ? reconcileBoard(sessionId) : Promise.resolve()),
-    [sessionId],
+    () => (projectId ? reconcileBoard(projectId) : Promise.resolve()),
+    [projectId],
   )
   return { tasks: state.tasks, error: state.error, loading: !state.settled, setTasks, reconcile }
 }
@@ -59,7 +59,7 @@ export function useBoardTasks(sessionId: string | null): BoardTasks {
  * that compares contents.
  */
 export function useBoardSlice<T>(
-  sessionId: string | null,
+  projectId: string | null,
   select: (state: BoardState) => T,
   isEqual: (a: T, b: T) => boolean = Object.is,
 ): T {
@@ -70,23 +70,23 @@ export function useBoardSlice<T>(
     selectRef.current = select
     isEqualRef.current = isEqual
   })
-  const [slice, setSlice] = useState(() => select(sessionId ? getBoardState(sessionId) : NO_BOARD))
+  const [slice, setSlice] = useState(() => select(projectId ? getBoardState(projectId) : NO_BOARD))
   const sliceRef = useRef(slice)
 
   useEffect(() => {
-    if (!sessionId || !visible) return
+    if (!projectId || !visible) return
     const read = () => {
-      const next = selectRef.current(getBoardState(sessionId))
+      const next = selectRef.current(getBoardState(projectId))
       if (isEqualRef.current(sliceRef.current, next)) return
       sliceRef.current = next
       setSlice(next)
     }
-    const release = subscribeBoard(sessionId, read)
+    const release = subscribeBoard(projectId, read)
     // The mirror may already hold the board (another surface read it), or it landed between the
     // first render and this subscribe.
     read()
     return release
-  }, [sessionId, visible, select])
+  }, [projectId, visible, select])
 
   return slice
 }
@@ -95,26 +95,26 @@ const sameCards = (a: readonly KanbanTask[], b: readonly KanbanTask[]): boolean 
   a.length === b.length && a.every((task, index) => task === b[index])
 
 /** One card of a board, by id — `undefined` until the board is read, or when it is gone. */
-export function useBoardTask(sessionId: string | null, id: string | null | undefined) {
+export function useBoardTask(projectId: string | null, id: string | null | undefined) {
   const select = useCallback(
     (state: BoardState) => (id ? state.tasks.find((task) => task.id === id) : undefined),
     [id],
   )
-  return useBoardSlice(sessionId, select)
+  return useBoardSlice(projectId, select)
 }
 
 /** An epic's tasks, in board order. */
-export function useBoardChildren(sessionId: string | null, epicId: string | null | undefined) {
+export function useBoardChildren(projectId: string | null, epicId: string | null | undefined) {
   const select = useCallback(
     (state: BoardState) =>
       epicId ? state.tasks.filter((task) => task.parentTaskId === epicId) : [],
     [epicId],
   )
-  return useBoardSlice(sessionId, select, sameCards)
+  return useBoardSlice(projectId, select, sameCards)
 }
 
 /** The cards behind a list of ids, in the order asked for, skipping ids the board lacks. */
-export function useBoardTasksByIds(sessionId: string | null, ids: readonly string[]) {
+export function useBoardTasksByIds(projectId: string | null, ids: readonly string[]) {
   const key = ids.join(',')
   const select = useCallback(
     (state: BoardState) =>
@@ -124,11 +124,11 @@ export function useBoardTasksByIds(sessionId: string | null, ids: readonly strin
       }),
     [key],
   )
-  return useBoardSlice(sessionId, select, sameCards)
+  return useBoardSlice(projectId, select, sameCards)
 }
 
 /** Which of `ids` are `done`; the set changes only when one of those cards actually flips. */
-export function useBoardDoneIds(sessionId: string | null, ids: readonly string[]) {
+export function useBoardDoneIds(projectId: string | null, ids: readonly string[]) {
   const key = [...ids].sort().join(',')
   const select = useCallback(
     (state: BoardState) => {
@@ -142,7 +142,7 @@ export function useBoardDoneIds(sessionId: string | null, ids: readonly string[]
     [key],
   )
   return useBoardSlice(
-    sessionId,
+    projectId,
     select,
     (a, b) => a.size === b.size && [...a].every((id) => b.has(id)),
   )
@@ -163,6 +163,6 @@ const sameStrings = (a: readonly string[], b: readonly string[]) =>
 
 const selectLabels = (state: BoardState) => boardLabels(state.tasks)
 
-export function useBoardLabels(sessionId: string | null): string[] {
-  return useBoardSlice(sessionId, selectLabels, sameStrings)
+export function useBoardLabels(projectId: string | null): string[] {
+  return useBoardSlice(projectId, selectLabels, sameStrings)
 }

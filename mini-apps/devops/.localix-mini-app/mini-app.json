@@ -1,13 +1,13 @@
 {
   "name": "devops",
   "displayName": "DevOps",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Inspect local containers and Kubernetes resources through a shared operations workspace.",
   "author": {
     "name": "Localix"
   },
   "license": "MIT",
-  "apiVersion": 1,
+  "apiVersion": 3,
   "category": "development",
   "tags": ["docker", "kubernetes", "containers", "logs"],
   "icon": "./icon.svg",

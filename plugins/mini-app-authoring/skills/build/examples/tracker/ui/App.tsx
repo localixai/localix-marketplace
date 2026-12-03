@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { useAgentContext, useScreenProblem, type ScreenProps } from '@localixai/mini-app-sdk/ui/app'
+import { useScreenProblem, type ScreenProps } from '@localixai/mini-app-sdk/ui/app'
 import { ProblemLine } from '@localixai/mini-app-sdk/ui/components'
 import { useNow } from '@localixai/mini-app-sdk/ui/now'
 import { miniAppApiFetch, assertMiniAppResponse } from '@localixai/mini-app-sdk/ui/transport'
@@ -16,7 +16,7 @@ import {
   type Company,
   type CompanyInput,
 } from '../shared/model'
-import { countOf, describeForAgent } from '../shared/report'
+import { countOf } from '../shared/report'
 import { ApplicationDialog } from './application-form'
 import { CompanyDialog } from './company-form'
 import { useApplications, useCompanies } from './data'
@@ -34,12 +34,12 @@ type Editor = { kind: 'application'; id: string | null } | { kind: 'company' }
 type Confirm = { kind: 'applications'; ids: string[] } | { kind: 'company'; company: Company }
 
 /**
- * The screen. It reads the two collections, tells the agent exactly what it shows, and writes
- * through the same collections the agent's tools use, so a change from either side shows on the
- * other at once. This file owns the state and the writes; the views (list, table), the dialogs and
- * the states are their own files and take plain props.
+ * The screen. It reads the two collections and writes through the same collections the agent's
+ * tools use, so a change from either side shows on the other at once. This file owns the state and
+ * the writes; the views (list, table), the dialogs and the states are their own files and take
+ * plain props.
  */
-export function App({ active, publishMessageContext }: ScreenProps) {
+export function App({ active }: ScreenProps) {
   const companies = useCompanies(active)
   const applications = useApplications(active)
   // Re-render each minute, so "5m ago" stays true with the screen open.
@@ -57,17 +57,6 @@ export function App({ active, publishMessageContext }: ScreenProps) {
   const loading = companies.loading || applications.loading
   const live = applications.items.filter((a) => LIVE_STATUSES.includes(a.status)).length
 
-  useAgentContext(
-    publishMessageContext,
-    active && !loading,
-    useMemo(
-      () => ({
-        label: 'Job search',
-        content: describeForAgent(companies.items, applications.items, new Date(now)),
-      }),
-      [companies.items, applications.items, now],
-    ),
-  )
   const failure = companies.error ?? applications.error
   // Nothing to show and a failure: the whole body says so (with a retry), so the line stays quiet.
   const blocked = failure !== null && applications.items.length === 0

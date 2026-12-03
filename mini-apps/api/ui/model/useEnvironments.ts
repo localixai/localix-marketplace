@@ -19,16 +19,16 @@ import { toast } from '@localixai/mini-app-sdk/ui'
 
 const POLL_MS = 15_000
 
-export function useEnvironments(sessionId: string) {
+export function useEnvironments(projectId: string) {
   const [environments, setEnvironments] = useState<EnvironmentInfo[]>([])
   const [loading, setLoading] = useState(true)
 
   const switching = useRef(0)
   const { refresh, supersede } = useFileResourceSync({
-    sessionId,
+    projectId,
     prefix: '.localix/api',
     fallbackMs: POLL_MS,
-    read: (signal) => restApi.environments(sessionId, signal),
+    read: (signal) => restApi.environments(projectId, signal),
     apply: (value) => {
       if (switching.current) return
       setEnvironments(value)
@@ -52,7 +52,7 @@ export function useEnvironments(sessionId: string) {
       supersede()
       setEnvironments((all) => all.map((e) => ({ ...e, active: e.name === name })))
       try {
-        await restApi.useEnvironment(sessionId, name)
+        await restApi.useEnvironment(projectId, name)
       } catch (err) {
         // Worded as the titlebar item words it, so the same failure reads the same from both.
         toast.error(
@@ -66,7 +66,7 @@ export function useEnvironments(sessionId: string) {
         await refresh()
       }
     },
-    [sessionId, refresh, supersede],
+    [projectId, refresh, supersede],
   )
 
   // The management verbs the editor drives. Each rethrows the typed RestApiError so the editor can
@@ -75,56 +75,56 @@ export function useEnvironments(sessionId: string) {
   const create = useCallback(
     async (input: EnvironmentCreate): Promise<EnvironmentInfo> => {
       try {
-        return await restApi.createEnvironment(sessionId, input)
+        return await restApi.createEnvironment(projectId, input)
       } finally {
         await refresh()
       }
     },
-    [sessionId, refresh],
+    [projectId, refresh],
   )
 
   const update = useCallback(
     async (name: string, edit: EnvironmentEdit): Promise<EnvironmentInfo> => {
       try {
-        return await restApi.updateEnvironment(sessionId, name, edit)
+        return await restApi.updateEnvironment(projectId, name, edit)
       } finally {
         await refresh()
       }
     },
-    [sessionId, refresh],
+    [projectId, refresh],
   )
 
   const remove = useCallback(
     async (name: string): Promise<void> => {
       try {
-        await restApi.removeEnvironment(sessionId, name)
+        await restApi.removeEnvironment(projectId, name)
       } finally {
         await refresh()
       }
     },
-    [sessionId, refresh],
+    [projectId, refresh],
   )
 
   const rename = useCallback(
     async (name: string, to: string): Promise<EnvironmentInfo> => {
       try {
-        return await restApi.renameEnvironment(sessionId, name, to)
+        return await restApi.renameEnvironment(projectId, name, to)
       } finally {
         await refresh()
       }
     },
-    [sessionId, refresh],
+    [projectId, refresh],
   )
 
   const duplicate = useCallback(
     async (name: string): Promise<EnvironmentInfo> => {
       try {
-        return await restApi.duplicateEnvironment(sessionId, name)
+        return await restApi.duplicateEnvironment(projectId, name)
       } finally {
         await refresh()
       }
     },
-    [sessionId, refresh],
+    [projectId, refresh],
   )
 
   const active = environments.find((e) => e.active) ?? null

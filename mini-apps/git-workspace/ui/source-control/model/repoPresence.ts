@@ -1,9 +1,9 @@
 import type { SourceControlStatus } from '../../../backend/source-control/contracts'
 
 /**
- * Whether a session has a repository, as the panel and the poller must read it.
+ * Whether a project has a repository, as the panel and the poller must read it.
  *
- * `isRepo: false` used to be taken as a verdict on its own. At startup the session's directory is
+ * `isRepo: false` used to be taken as a verdict on its own. At startup the project's directory is
  * often not bound yet, so the first status answered `isRepo: false` for a directory nobody had
  * looked at: the panel said "Not a git repository" and the poller stopped its interval, leaving
  * the verdict in place until a focus change or a remount re-probed. An answer the backend marks

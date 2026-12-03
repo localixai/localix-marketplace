@@ -10,15 +10,15 @@ import { GIT_WORKSPACE_KIND } from './workItemKinds'
  * chip and every toast action opened an empty tab. One function means the kind, the id and the
  * title can only ever be the ones the mini app actually registered.
  *
- * The tab belongs to a chat (`sessionId`): a repository is a chat's working directory, and the tab
- * used to be app-level and follow whichever chat was in front — so a Git tab opened from one chat's
- * branch pill showed, staged and committed in another chat's tree after a switch.
+ * The tab belongs to a project (`projectId`): a repository is a project's working directory, and
+ * the tab used to be app-level and follow whichever project was in front — so a Git tab opened
+ * from one project's branch pill showed, staged and committed in another project's tree.
  */
-export function openGitWorkspace(sessionId: string): void {
+export function openGitWorkspace(projectId: string): void {
   miniAppWorkspace.openWorkItem({
     workKind: GIT_WORKSPACE_KIND,
     id: GIT_WORKSPACE_KIND,
     title: 'Git',
-    scope: sessionId,
+    scope: projectId,
   })
 }

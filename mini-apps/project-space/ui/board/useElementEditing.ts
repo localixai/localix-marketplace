@@ -34,7 +34,7 @@ export function useElementEditing(root: RefObject<HTMLElement | null>) {
 
 /** Stable node actions avoid redrawing every node when only selection or editing changes. */
 export function useElementActions({
-  sessionId,
+  projectId,
   apply,
   grow,
   focus,
@@ -43,7 +43,7 @@ export function useElementActions({
   selected,
   space,
 }: {
-  sessionId: string
+  projectId: string
   apply: BoardActions['apply']
   grow: BoardActions['grow']
   focus: BoardActions['focus']
@@ -62,14 +62,14 @@ export function useElementActions({
   useLayoutEffect(() => flags.set({ editing, single }), [flags, editing, single])
   const actions = useMemo<BoardActions>(
     () => ({
-      sessionId,
+      projectId,
       apply,
       setEditing,
       grow: (id, side) => growRef.current(id, side),
       focus: (id) => focusRef.current(id),
       flags,
     }),
-    [sessionId, apply, setEditing, flags, growRef, focusRef],
+    [projectId, apply, setEditing, flags, growRef, focusRef],
   )
   return { actions, selectedElements: elements, selectedEdge }
 }

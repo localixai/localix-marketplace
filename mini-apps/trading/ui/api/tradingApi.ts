@@ -95,6 +95,9 @@ function qs(params: Record<string, string | number | undefined>): string {
     : ''
 }
 
+/** How a request to the project's agent went: `delivered`, or why not (`missed`: no chat open). */
+export type AskOutcome = { status: 'delivered' } | { status: 'failed' | 'missed' | 'refused'; reason: string }
+
 export const tradingApi = {
   /** The venue catalog: `{id, name, requiredCredentials}` per venue. NOT `ExchangeInfo`,
    *  which describes a LIVE source and needs one to exist. */
@@ -168,6 +171,17 @@ export const tradingApi = {
     return (
       await get<TradingResponses['funding']>(`/connections/${enc(id)}/funding${qs({ symbol })}`)
     ).funding
+  },
+  /** Wake the agent of `projectId`'s chat with `message` (the Analyze menu's "Ask agent"). */
+  async ask(projectId: string, message: string): Promise<AskOutcome> {
+    return (await jsonPost<{ outcome: AskOutcome }>(`/ask${qs({ projectId })}`, { message })).outcome
+  },
+  /** A window's answer to a `manage_chart` snapshot, matched by the command's id. */
+  async answerChart(
+    commandId: string,
+    reply: { ok: boolean; result?: unknown; error?: string },
+  ): Promise<void> {
+    await jsonPost(`/chart/reply`, { commandId, ...reply })
   },
   async openInterest(id: string, symbol: string): Promise<OpenInterest | null> {
     return (

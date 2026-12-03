@@ -15,18 +15,15 @@ import { createDocumentsService, type DocumentsService } from './documents/servi
 import { createDocumentStore, type DocumentStore } from './documents/store'
 import { createTableService, type TableService } from './table/service'
 import { createTableStore, type TableStore } from './table/store'
-import { createRecentsIndex, type RecentsIndex } from './recents'
 
 /** Structural mirror of the host media seam (`ctx.host.media`). */
-export type DocumentsHost = Pick<MiniAppHostServices, 'files' | 'media' | 'sessionStorage'>
+export type DocumentsHost = Pick<MiniAppHostServices, 'files' | 'media' | 'projectStorage'>
 
 export interface DocumentsServices {
   documentsService: DocumentsService
   tableService: TableService
   tableStore: TableStore
   documentStore: DocumentStore
-  /** Recent-extraction index behind the `localix://resource/doc` resource tree. */
-  recents: RecentsIndex
   /** The media seam captured at build time (undefined on a host-less build). */
   media?: NonNullable<MiniAppHostServices['media']>
   hostFiles?: NonNullable<MiniAppHostServices['files']>
@@ -47,39 +44,21 @@ function build(dataDir: string, host?: DocumentsHost): DocumentsServices {
   // service never imports the media store).
   const documentsDir = path.join(dataDir, 'extractions')
   const documentStore = createDocumentStore({ dir: documentsDir })
-  const recents = createRecentsIndex({ dir: documentsDir })
-  const inner = createDocumentsService({
+  const documentsService = createDocumentsService({
     store: documentStore,
     loadMediaBytes: async (id) => {
       const bytes = await host?.media?.getBytes(id)
       return bytes ? Buffer.from(bytes) : null
     },
   })
-  // Decorate extract with the recents index (the `localix://resource/doc` tree's memory): every
-  // successful extraction — tool, route, ingest — lands there. Best-effort by
-  // construction (record never throws), so an unwritable index can't fail a read.
-  const documentsService: DocumentsService = {
-    ...inner,
-    extract: async (input) => {
-      const res = await inner.extract(input)
-      await recents.record({
-        id: res.id,
-        source: input.path ? path.basename(input.path) : (input.mediaId ?? 'document'),
-        format: res.document.metadata.format,
-        title: res.document.metadata.title,
-        at: Date.now(),
-      })
-      return res
-    },
-  }
   // Filesystem table store + service — backs the inspector Table tab
   // (lazy paged rows, CSV/XLSX export, open in native app).
   // The ingest port lets a csv/xlsx file-open become a table via the documents
   // service (format auto-detected from the path); non-tabular files return null.
   const tableStore = createTableStore({ dir: path.join(dataDir, 'tables') })
   const tableService = createTableService(tableStore, {
-    resolveSessionDataDir: host?.sessionStorage
-      ? (userId, sessionId) => host.sessionStorage!.resolveDataDir(userId, sessionId)
+    resolveProjectDataDir: host?.projectStorage
+      ? (userId, projectId) => host.projectStorage!.resolveDataDir(userId, projectId)
       : undefined,
     files: host?.files,
     ingestPort: {
@@ -98,7 +77,6 @@ function build(dataDir: string, host?: DocumentsHost): DocumentsServices {
     tableService,
     tableStore,
     documentStore,
-    recents,
     media: host?.media,
     hostFiles: host?.files,
   }

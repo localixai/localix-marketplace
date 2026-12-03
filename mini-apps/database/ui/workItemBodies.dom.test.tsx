@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, spyOn, test } from 'bun:test'
 import '@localixai/kit/testing/host-runtime'
 import { registerDom } from '@localixai/kit/testing'
 import { miniAppRealtime } from '@localixai/mini-app-sdk/ui/runtime'
-import type { PublishMessageContext, WorkItemLike } from '@localixai/mini-app-sdk/ui'
+import type { WorkItemLike } from '@localixai/mini-app-sdk/ui'
 
 let teardown: () => Promise<void>
 let restoreEditor: () => void
@@ -50,7 +50,7 @@ const consoleItem = (dialect: string): WorkItemLike => ({
 })
 
 describe('DbConsoleBody', () => {
-  test('without a chat, the console says so instead of guessing one', async () => {
+  test('without a project, the console says so instead of guessing one', async () => {
     const { act } = await import('react')
     const { createRoot } = await import('react-dom/client')
     const { DbConsoleBody } = await import('./workItemBodies')
@@ -59,48 +59,45 @@ describe('DbConsoleBody', () => {
     const root = createRoot(host)
     try {
       await act(async () => {
-        root.render(<DbConsoleBody item={consoleItem('redis')} publishMessageContext={() => {}} />)
+        root.render(<DbConsoleBody item={consoleItem('redis')} />)
       })
-      expect(host.textContent).toContain('Open the database from a chat.')
+      expect(host.textContent).toContain('Open the database from a project.')
     } finally {
       await act(async () => root.unmount())
       host.remove()
     }
   })
 
-  // Each console publishes its draft under its own noun, which names the console that mounted and
-  // proves it got the tab's title and publisher.
+  // Each engine routes to its own console tab, which gets the tab's title.
   test.each([
-    ['redis', './KvConsoleTab', 'command draft'],
-    ['mongodb', './DocConsoleTab', 'document query draft'],
-    ['elasticsearch', './EsConsoleTab', 'search draft'],
-    ['sqlite', './DbConsoleTab', 'SQL draft'],
-  ])('a %s console mounts %s', async (dialect, module, noun) => {
+    ['redis', './KvConsoleTab', 'KvConsoleTab'],
+    ['mongodb', './DocConsoleTab', 'DocConsoleTab'],
+    ['elasticsearch', './EsConsoleTab', 'EsConsoleTab'],
+    ['sqlite', './DbConsoleTab', 'DbConsoleTab'],
+  ])('a %s console mounts %s', async (dialect, module, component) => {
     const { act } = await import('react')
     const { createRoot } = await import('react-dom/client')
-    const { WorkItemSessionProvider } = await import('@localixai/mini-app-sdk/ui/work-item-session')
+    const { WorkItemProjectProvider } = await import('@localixai/mini-app-sdk/ui/work-item-project')
     const { DbConsoleBody } = await import('./workItemBodies')
     const host = document.createElement('div')
     document.body.append(host)
     const root = createRoot(host)
-    const published: Parameters<PublishMessageContext>[0][] = []
+    const tabs = (await import(module)) as Record<string, (props: { dbLabel?: string }) => unknown>
+    const mounted = spyOn(tabs, component).mockImplementation(({ dbLabel }) => (
+      <p>{`${component}: ${dbLabel}`}</p>
+    ))
     try {
       await act(async () => {
         root.render(
-          <WorkItemSessionProvider sessionId="chat-a">
-            <DbConsoleBody
-              item={consoleItem(dialect)}
-              publishMessageContext={(context) => published.push(context)}
-            />
-          </WorkItemSessionProvider>,
+          <WorkItemProjectProvider projectId="project-a">
+            <DbConsoleBody item={consoleItem(dialect)} />
+          </WorkItemProjectProvider>,
         )
         await import(module)
       })
-      const labels = published.flatMap((context) =>
-        (context?.bindings ?? []).map((binding) => binding.target.label),
-      )
-      expect(labels).toContain(`${dialect} console ${noun}`)
+      expect(host.textContent).toContain(`${component}: ${dialect} console`)
     } finally {
+      mounted.mockRestore()
       await act(async () => root.unmount())
       host.remove()
     }

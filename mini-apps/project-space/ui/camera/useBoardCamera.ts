@@ -26,7 +26,7 @@ import type { SpaceView } from '../../shared/api'
  */
 export interface BoardCameraInput {
   root: RefObject<HTMLElement | null>
-  sessionId: string
+  projectId: string
   /** The board, and whether the backend streams it (`liveUpdates`): the agent's moves arrive then. */
   view: Pick<SpaceView, 'space' | 'liveUpdates'>
   remote: RemoteChange | null
@@ -39,17 +39,17 @@ export interface BoardCameraInput {
 }
 
 export function useBoardCamera(input: BoardCameraInput) {
-  const { root, sessionId, view, remote, selected, select, still, onAgentShown } = input
+  const { root, projectId, view, remote, selected, select, still, onAgentShown } = input
   const { space } = view
   const live = view.liveUpdates === true
   const camera = useCanvasCamera()
   // The board is not hidden while its first placement waits: one frame at the default camera
   // costs a whiteboard nothing, and a surface that never reports a size (the agent's capture of
   // the tab) must still see the board.
-  useCameraPlacement(sessionId, () => camera.fit())
+  useCameraPlacement(projectId, () => camera.fit())
   const director = useCameraDirector(root)
-  useCameraBridge(sessionId, director, onAgentShown, { live })
-  useAddedFocus(sessionId, space, director, select, root)
+  useCameraBridge(projectId, director, onAgentShown, { live })
+  useAddedFocus(projectId, space, director, select, root)
   const follow = useFollow(remote, space, director, root)
   const focus = useFollowFocus(selected, space, director, still)
 

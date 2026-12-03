@@ -18,10 +18,10 @@ import { useDbProblem } from '../problems'
  * the schema browser for the selected connection. Picking a live connection (or double-clicking
  * a table) opens that connection's SQL console as a center editor-grid tab; several connections
  * open = several tabs. Its connection registry is injected by the tab that hosts it, and so is
- * the chat those tabs open in — the host tab's own session.
+ * the project those tabs open in — the host tab's own project.
  */
 export function DatabaseSidebarView({
-  sessionId,
+  projectId,
   connectionModel,
   requestedConnectionId,
   requestAddNonce,
@@ -30,8 +30,8 @@ export function DatabaseSidebarView({
   embedded = false,
   connectionOnly = false,
 }: {
-  /** The chat every tab this navigator opens belongs to. */
-  sessionId: string
+  /** The project every tab this navigator opens belongs to. */
+  projectId: string
   connectionModel: DbConnectionsState
   requestedConnectionId?: string
   requestAddNonce?: number
@@ -40,7 +40,7 @@ export function DatabaseSidebarView({
   embedded?: boolean
   connectionOnly?: boolean
 }) {
-  const s = useDatabaseSidebar(sessionId, connectionModel, {
+  const s = useDatabaseSidebar(projectId, connectionModel, {
     requestedConnectionId,
     requestAddNonce,
     strictSelection: connectionOnly,

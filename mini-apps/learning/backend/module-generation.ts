@@ -36,10 +36,10 @@ export class ModuleGenerator {
     private readonly now: () => number = Date.now,
   ) {}
 
-  async warm(userId: string, sessionId: string, courseId: string): Promise<LearningCourse | null> {
+  async warm(userId: string, projectId: string, courseId: string): Promise<LearningCourse | null> {
     let request: MiniAppWakeRequest | null = null
     let moduleId: string | null = null
-    const claimed = await this.service.change(userId, sessionId, courseId, (course) => {
+    const claimed = await this.service.change(userId, projectId, courseId, (course) => {
       moduleId = moduleToWarm(course)
       if (!moduleId) return course
       const now = this.now()
@@ -70,7 +70,7 @@ export class ModuleGenerator {
       const module = course.modules.find((item) => item.id === moduleId)!
       request = {
         userId,
-        sessionId,
+        projectId,
         tools: ['learning_course'],
         key: `module:${requestId}`,
         message: [
@@ -108,10 +108,10 @@ export class ModuleGenerator {
     } catch {
       outcome = { status: 'failed', reason: 'The tutor could not be reached.' }
     }
-    if (outcome.status === 'delivered') return this.service.get(userId, sessionId, courseId)
+    if (outcome.status === 'delivered') return this.service.get(userId, projectId, courseId)
     const failed = outcome
     const target = moduleId
-    return this.service.change(userId, sessionId, courseId, (course) => {
+    return this.service.change(userId, projectId, courseId, (course) => {
       const state = course.generation?.[target]
       if (!state || state.requestId !== claimed?.generation?.[target]?.requestId) return course
       return {

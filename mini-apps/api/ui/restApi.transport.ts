@@ -47,25 +47,25 @@ export const enc = encodeURIComponent
  *
  * A collection is a directory inside the project, so every route needs to know which one — and
  * the mini app's backend is wired ONCE, so it cannot know. The host resolves the scope per request
- * (`MiniAppRouteScope`), from the session named here; without it every call would read the
+ * (`MiniAppRouteScope`), from the project named here; without it every call would read the
  * collection under the API process's own working directory, which is the repo the app was
  * launched from rather than the one the user is looking at.
  *
- * The session used to be read from the host's ACTIVE chat at call time. A workspace kept mounted
- * for chat A then saved, sent and listed against whichever chat was on screen — chat B's project.
- * Every surface of this mini app belongs to one chat (its tab's session, a file editor's or a
- * status item's `sessionId`), so the caller passes that one and the builder requires it.
+ * The project used to be read from whatever was focused at call time. A workspace kept mounted
+ * for project A then saved, sent and listed against whichever project was on screen — project B.
+ * Every surface of this mini app belongs to one project (its tab's, a file editor's or a status
+ * item's `projectId`), so the caller passes that one and the builder requires it.
  */
-function scopedPath(sessionId: string, path: string): string {
+function scopedPath(projectId: string, path: string): string {
   const route = `/rpc/api${path}`
-  return `${route}${route.includes('?') ? '&' : '?'}sessionId=${encodeURIComponent(sessionId)}`
+  return `${route}${route.includes('?') ? '&' : '?'}projectId=${encodeURIComponent(projectId)}`
 }
 
-/** Tagged-template sugar bound to one chat: `` u(sessionId)`/requests/${enc(name)}` ``. */
-export function u(sessionId: string) {
+/** Tagged-template sugar bound to one project: `` u(projectId)`/requests/${enc(name)}` ``. */
+export function u(projectId: string) {
   return (strings: TemplateStringsArray, ...values: string[]): string =>
     scopedPath(
-      sessionId,
+      projectId,
       strings.reduce((out, part, i) => out + part + (values[i] ?? ''), ''),
     )
 }

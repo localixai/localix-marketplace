@@ -2,8 +2,8 @@
  * WHERE a collection lives, and what a request inside it is CALLED.
  *
  * The store is a directory of JSON files under the workspace's ignored `.localix/` data folder,
- * not a global blob under the user's home directory. The host resolves `cwd` to the session's
- * workspace before this module is called, so the root does not repeat the session id.
+ * not a global blob under the user's home directory. The host resolves `cwd` to the project's
+ * workspace before this module is called, so the root does not repeat the project id.
  * A file-and-folder model fits: each request is readable, portable JSON and the directory tree is
  * the collection. Sharing with git is a separate, explicit export action.
  *
@@ -25,7 +25,7 @@
 import path from 'node:path'
 import { isPathBelow, resolveWithin } from '@localixai/mini-app-sdk/backend'
 
-/** The API data root inside the already-resolved session workspace. */
+/** The API data root inside the already-resolved project workspace. */
 export const COLLECTION_DIR = path.join('.localix', 'api')
 
 /** One request per file; the tree IS the folder structure. */

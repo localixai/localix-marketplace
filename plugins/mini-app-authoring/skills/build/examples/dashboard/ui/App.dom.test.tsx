@@ -1,11 +1,9 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { registerDom } from '@localixai/kit/testing'
-import type { PublishedMessageContext } from '@localixai/mini-app-sdk/ui'
 import { bindMiniAppUiTestDoubles } from '@localixai/mini-app-sdk/ui/testing'
 import { bindMiniAppUiTransport } from '@localixai/mini-app-sdk/ui/transport'
 import { NOW, fixtureExpenses } from '../shared/fixtures'
 import { summarize, type Expense } from '../shared/model'
-import { describeSummary } from '../shared/report'
 
 let teardown: () => Promise<void>
 let unbindDoubles: () => void
@@ -44,19 +42,15 @@ async function open(options: { expenses?: Expense[]; hold?: boolean; failReads?:
       return Response.json({ error: 'No such route.' }, { status: 404 })
     },
   })
-  const contexts: (PublishedMessageContext | null)[] = []
   const container = document.createElement('div')
   document.body.append(container)
   const root = createRoot(container)
   const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 0))))
-  await act(async () =>
-    root.render(<App active publishMessageContext={(context) => contexts.push(context)} />),
-  )
+  await act(async () => root.render(<App active />))
   if (!options.hold) await settle()
   return {
     act,
     container,
-    contexts,
     state,
     settle,
     text: () => container.textContent ?? '',
@@ -137,18 +131,6 @@ test('the insights explain the numbers in words', async () => {
   try {
     expect(screen.text()).toContain('$2,300 spent in November 2026, +28% against October.')
     expect(screen.text()).toContain('Fun is $50 over its $250 budget.')
-  } finally {
-    await screen.unmount()
-  }
-})
-
-test('the agent is told what the screen shows, in the words of its report tool', async () => {
-  const screen = await open()
-  try {
-    const published = screen.contexts.findLast((context) => context !== null)
-    expect(published?.bindings[0]?.target.attributes?.content).toBe(
-      describeSummary(summarize(fixtureExpenses(), NOW)),
-    )
   } finally {
     await screen.unmount()
   }

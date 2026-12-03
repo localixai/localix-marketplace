@@ -22,7 +22,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
  * is down until the resubscribe is answered.
  */
 test('the board polls only while its stream is not live', async () => {
-  const sessionId = 'poll-only-when-not-live'
+  const projectId = 'poll-only-when-not-live'
   const polls = new Set<unknown>()
   const realSetInterval = globalThis.setInterval
   const realClearInterval = globalThis.clearInterval
@@ -59,8 +59,8 @@ test('the board polls only while its stream is not live', async () => {
   let fileChanged: (paths: string[] | null) => void = () => {}
   let fileLive: (live: boolean) => void = () => {}
   const filesSpy = spyOn(miniAppFiles, 'watchWorkspace').mockImplementation(
-    (_sessionId, listener, options?: { onLive?: (live: boolean) => void }) => {
-      fileChanged = (paths) => listener({ sessionId, paths })
+    (_projectId, listener, options?: { onLive?: (live: boolean) => void }) => {
+      fileChanged = (paths) => listener({ projectId, paths })
       fileLive = (next) => options?.onLive?.(next)
       fileLive(true)
       return () => {}
@@ -85,10 +85,10 @@ test('the board polls only while its stream is not live', async () => {
       return Response.json(saved)
     },
   })
-  const release = watchSpaceUpdates(sessionId, () => {})
+  const release = watchSpaceUpdates(projectId, () => {})
   try {
     expect(polls.size, 'nothing carries the board yet').toBe(1)
-    await spaceApi.space(sessionId)
+    await spaceApi.space(projectId)
     await settle()
     expect(polls.size, 'the stream answered: no poll beside it').toBe(0)
 

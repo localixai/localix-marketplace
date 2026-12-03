@@ -37,7 +37,6 @@ export function studyTools(deps: ToolDeps) {
       ...read,
       name: 'recall_next_card',
       label: 'Next card',
-      activeVerb: 'Picking a card',
       description:
         'The next card to study, as the screen would show it: what to ask, the answer to check against, the extra, and how many are left. Optionally one deck or tag.',
       inputSchema: z.object(filterInput),
@@ -52,7 +51,6 @@ export function studyTools(deps: ToolDeps) {
       ...write,
       name: 'recall_grade_card',
       label: 'Grade a card',
-      activeVerb: 'Grading',
       description:
         'Record the person\'s answer to a card from recall_next_card: 1 Again (forgot), 2 Hard, 3 Good, 4 Easy. Counts like an answer on the screen. Answers with when it comes back and what is left.',
       inputSchema: z.object({

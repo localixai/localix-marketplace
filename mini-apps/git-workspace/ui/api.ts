@@ -1,10 +1,10 @@
 /**
- * VCS-neutral source-control over a session's working directory. Mirrors the
+ * VCS-neutral source-control over a project's working directory. Mirrors the
  * mini app backend port: the polled workspace snapshot, diffs and history, every
- * write, and the GitHub forge calls. All reads are scoped to a `sessionId`
+ * write, and the GitHub forge calls. All reads are scoped to a `projectId`
  * (whose working dir the backend resolves). An optional `repoRoot` targets one
  * repository of a multi-root project (a container of several git repos);
- * omitted → the session's primary repo.
+ * omitted → the project's primary repo.
  *
  * One object, five files. It was one 766-line file, which the repo's size
  * ratchet was about to bite; the split follows lines that already meant

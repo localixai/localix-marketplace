@@ -25,7 +25,6 @@ UI contributions.
 | Remove or prune resources | Routes remove images, volumes, and networks or prune a resource kind.        | The UI presents confirmation before destructive actions.                         |
 | Operate Compose groups    | Labels group containers and the CLI can run project **Up**.                  | Compose v2 and manifest-location labels are required for **Up**.                 |
 | Open an interactive shell | The UI starts `docker exec -it` in the existing workspace terminal.          | This path always requires the Docker CLI and a running container.                |
-| Attach Docker context     | Resource and context providers expand `localix://resource/docker` URIs.      | Expansion uses read methods only.                                                |
 
 ## How it works
 
@@ -53,7 +52,7 @@ a missing object to 404, and other action or engine failures to 400.
 
 The workbench contributes **no agent tool**: a wrapper around the read verbs of a CLI the agent
 already runs through `Bash` would pay roughly 220 tokens of schema on every request. The panel,
-routes, and the resource/search/context providers are unaffected.
+routes, and the search provider are unaffected.
 
 ### UI state and refresh
 

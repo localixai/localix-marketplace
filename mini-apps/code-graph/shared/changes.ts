@@ -2,7 +2,7 @@
  * Which on-disk changes can move the map — shared by the walk that indexes the project and the tab
  * that decides whether a change it heard is worth a refresh.
  *
- * One list for both: the tab hears every change under the chat's workspace, `.git` and
+ * One list for both: the tab hears every change under the project's folder, `.git` and
  * `node_modules` included, and a tab that re-indexed on a `git status` touching `.git/index` or an
  * install churning dependencies would re-walk the project for nothing. Two copies of the list
  * would drift, and the drift would show up as either missed edits or wasted walks.

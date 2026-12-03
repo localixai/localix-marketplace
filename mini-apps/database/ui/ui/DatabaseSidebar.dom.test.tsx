@@ -50,7 +50,9 @@ async function render(state: DbConnectionsState) {
   document.body.append(host)
   const root = createRoot(host)
   await act(async () => {
-    root.render(<DatabaseSidebarView sessionId="chat-a" connectionModel={state} connectionOnly />)
+    root.render(
+      <DatabaseSidebarView projectId="project-a" connectionModel={state} connectionOnly />,
+    )
   })
   return {
     host,
@@ -118,7 +120,7 @@ describe('database sidebar schema ownership', () => {
       const rootConnection = { ...connection, id: 'root-only' }
       const closeRoot = await mount(
         <DatabaseSidebarView
-          sessionId="chat-a"
+          projectId="project-a"
           connectionModel={model({ connections: [rootConnection] })}
           embedded
         />,
@@ -130,7 +132,7 @@ describe('database sidebar schema ownership', () => {
       const tabConnection = { ...connection, id: 'tab-only' }
       const closeTab = await mount(
         <DatabaseSidebarView
-          sessionId="chat-a"
+          projectId="project-a"
           connectionModel={model({ connections: [tabConnection] })}
           requestedConnectionId="tab-only"
           embedded

@@ -11,8 +11,8 @@ const AnkiFileTab = lazy(() =>
 )
 
 /**
- * The screen's registration: its tab, its launcher, and what the agent is told while it is open.
- * The screen publishes what it shows (tab, filters, the open card), never the whole collection.
+ * The screen's registration: its tab, its launcher, and which tools answer the agent about it. The
+ * agent reads Recall through those tools; it does not see the screen.
  */
 const registerScreen = screenUi({
   app: APP,
@@ -24,7 +24,7 @@ const registerScreen = screenUi({
   loading: <LoadingHint>Opening Recall…</LoadingHint>,
   agentContext: {
     description:
-      'Recall: the tab on screen (Today, Cards, Stats or Study), the Cards search and filters, the open or studied card with its id, and the numbers on Stats. Never the whole collection.',
+      'Recall: flashcards the person studies on this screen. Read the collection with recall_overview and recall_find_cards; the screen itself is not shared.',
     tools: [
       'recall_overview',
       'recall_find_cards',
@@ -36,7 +36,7 @@ const registerScreen = screenUi({
       'recall_review_drafts',
     ],
     nextSteps: [
-      '"This card" is the open or studied card in the published context: use its id with recall_get_card or recall_update_card.',
+      'For "this card", ask which card the person means or find it with recall_find_cards, then use its id with recall_get_card or recall_update_card.',
       'New cards from the chat go in as drafts with recall_add_cards; tell the person they can review them on the Today tab.',
       'To explain a missed card, read it with recall_get_card and explain from its back and extra.',
       'For a hard card, offer a rewrite (one fact, a clearer question) with recall_update_card.',

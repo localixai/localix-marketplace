@@ -10,8 +10,6 @@ import {
   Search,
   X,
 } from 'lucide-react'
-import { resourceMessageBindingDraft } from '@localixai/mini-app-sdk/ui'
-import { setMessageBindingDrag } from '@localixai/mini-app-sdk/ui/message-binding-drag'
 import { IconButton } from '@localixai/kit/icon-button'
 import { BreadcrumbSelect } from '@localixai/kit/breadcrumb-select'
 import { WorkbenchBreadcrumb } from '@localixai/kit/workbench-breadcrumb'
@@ -31,7 +29,6 @@ export function ReaderPaneToolbar({
   document,
   chapter,
   chapterIndex,
-  chapterResource,
   displayBookTitle,
   libraryBooks,
   sourceKey,
@@ -52,7 +49,6 @@ export function ReaderPaneToolbar({
   document: ReaderDocument
   chapter: ReaderChapter
   chapterIndex: number
-  chapterResource: string | null
   displayBookTitle: string
   libraryBooks: ReaderBookSummary[]
   sourceKey: string
@@ -96,25 +92,7 @@ export function ReaderPaneToolbar({
             <ArrowLeft />
           </IconButton>
         )}
-        <div
-          className="reader-toolbar-location min-w-0 flex-1 cursor-grab active:cursor-grabbing"
-          draggable
-          title="Drag this chapter to the agent"
-          onDragStart={(event) => {
-            if (!chapterResource) return
-            const binding = resourceMessageBindingDraft(
-              {
-                uri: chapterResource,
-                label: `${displayBookTitle} · ${chapter.title}`,
-              },
-              'drag',
-            )
-            setMessageBindingDrag(event.dataTransfer, binding, {
-              previewLabel: `${displayBookTitle} · ${chapter.title}`,
-              plainText: binding.target.token,
-            })
-          }}
-        >
+        <div className="reader-toolbar-location min-w-0 flex-1">
           {/* A stacked title duplicated the path below and exceeded the toolbar's measure.
               Keep the book and chapter in one bounded navigation line. */}
           <WorkbenchBreadcrumb aria-label="Reader path" className="reader-location-path">

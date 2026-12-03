@@ -7,7 +7,7 @@ import { cardsSpec } from './cards'
 import { createTools } from './tools'
 
 /**
- * The backend: one chat collection and the agent's tools. `createMiniApp` wires the routes, the
+ * The backend: one project collection and the agent's tools. `createMiniApp` wires the routes, the
  * store feed (an open board re-reads the moment a tool writes, so a card the agent moves slides
  * across on its own) and the semantic index.
  *

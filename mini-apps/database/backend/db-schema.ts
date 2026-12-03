@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { defineAgentTool } from '@localixai/mini-app-sdk/backend'
 import { getDatabaseDriverManifest, isDatabaseDialect } from '../shared/driver-catalog'
 import { describeSchemaTable, type DbSchemaDetails } from './db-schema-format'
+import { renderRecentQueriesForContext } from './recent-query-context'
 import type {
   DbCheckConstraint,
   DbColumn,
@@ -64,6 +65,11 @@ export interface DbSchemaPort {
     schema: string | undefined,
     table: string,
   ): Promise<DbSchemaTable | null>
+  /**
+   * The connection's recent successful statements, literal values already removed
+   * (`recent-query-context.ts`): how the person has been querying it, read with its schema.
+   */
+  recentQueries?(userId: string, connectionId: string): Promise<string[]>
 }
 
 export interface DbSchemaToolOptions {
@@ -98,7 +104,6 @@ const MAX_OBJECTS = 200
 export function createDbSchemaTool(options: DbSchemaToolOptions) {
   return defineAgentTool({
     name: 'db_schema',
-    activeVerb: 'Reading database schema',
     description:
       'Discover the structure of databases the user connected in the Database workbench (SQL and non-SQL alike). ' +
       "Call with no arguments to list the connections; with connection_id to list that database's tables/views " +
@@ -106,7 +111,6 @@ export function createDbSchemaTool(options: DbSchemaToolOptions) {
       'columns, primary key, foreign keys, indexes and triggers. Read-only introspection — never returns credentials. Use it ' +
       'to learn the schema before writing a db_query.',
     inputSchema,
-    executionMode: 'parallel',
     // Silence would classify introspection as `external` (an undeclared tool is unknown).
     mutates: false,
     async execute(_toolCallId, input) {
@@ -220,8 +224,14 @@ export function createDbSchemaTool(options: DbSchemaToolOptions) {
         dialect: target.dialect,
         objectCount: total,
       }
+      const recent = renderRecentQueriesForContext(
+        (await options.port.recentQueries?.(options.userId, target.id).catch(() => [])) ?? [],
+      )
+      const shapes = recent
+        ? `\n\nRecent successful query shapes (literal values removed):\n${recent}`
+        : ''
       return {
-        content: `"${target.name}" [${target.dialect}] — ${total} object(s) across ${schemaNames.length} schema(s):\n${blocks.join('\n')}${more}\n\nPass a table to see its columns.`,
+        content: `"${target.name}" [${target.dialect}] — ${total} object(s) across ${schemaNames.length} schema(s):\n${blocks.join('\n')}${more}${shapes}\n\nPass a table to see its columns.`,
         details,
       }
     },

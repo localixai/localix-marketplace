@@ -9,12 +9,9 @@ import { ResumeError, type ResumeService } from './service'
 
 export function createResumeRoutes(resolveService: (workspace: string) => ResumeService) {
   const revision = z.string().regex(/^[a-f0-9]{64}$/u)
-  const serviceFor = (c: { env: { cwd: string; sessionId?: string } }) => {
-    if (!c.env.sessionId)
-      throw new ResumeError(
-        'invalid',
-        'A live conversation is required to resolve the resume workspace',
-      )
+  const serviceFor = (c: { env: { cwd: string; projectId: string } }) => {
+    if (!c.env.projectId)
+      throw new ResumeError('invalid', 'An open project is required to resolve the resume workspace')
     return resolveService(c.env.cwd)
   }
   return new Hono<MiniAppRouteContext>()

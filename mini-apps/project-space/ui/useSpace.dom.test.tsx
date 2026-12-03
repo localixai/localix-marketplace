@@ -44,7 +44,7 @@ function deferred<T>() {
   return { promise, resolve }
 }
 
-async function mount(sessionId: string) {
+async function mount(projectId: string) {
   const { act, useEffect } = await import('react')
   const { createRoot } = await import('react-dom/client')
   let state!: SpaceState
@@ -65,7 +65,7 @@ async function mount(sessionId: string) {
         </WorkItemVisibilityProvider>,
       )
     })
-  await render(sessionId)
+  await render(projectId)
   return { act, state: () => state, render, close: () => act(async () => root.unmount()) }
 }
 
@@ -95,7 +95,7 @@ test('a chat addition reaches an already mounted board immediately; an older pol
     })
     await probe.act(async () => {
       await addContentToSpace({
-        sessionId: 'immediate-add',
+        projectId: 'immediate-add',
         surface: 'chat.content',
         target: { kind: 'markdown', block: 'paragraph', markdown: '**Kept** exactly.' },
       })
@@ -161,7 +161,7 @@ test('late reads cannot change the board after switching sessions', async () => 
   const unbind = bindMiniAppUiTransport({
     url: (path) => path,
     request: async (path) =>
-      path.includes('sessionId=old-session') ? old.promise : Response.json(view('new-session')),
+      path.includes('projectId=old-session') ? old.promise : Response.json(view('new-session')),
   })
   const probe = await mount('old-session')
   try {
@@ -228,7 +228,7 @@ test('rapid optimistic edits compose before React renders, and saves stay in ord
 
 test('many fragment buttons share a read and socket subscription; deletion restores eligibility', async () => {
   const context = {
-    sessionId: 'shared-eligibility',
+    projectId: 'shared-eligibility',
     surface: 'chat.content',
     target: { kind: 'code' as const, text: 'existing source', language: 'ts' },
   }
@@ -278,7 +278,7 @@ test('many fragment buttons share a read and socket subscription; deletion resto
         return Response.json(saved)
       }
       for (const frame of frames)
-        frame(JSON.stringify({ sessionId: context.sessionId, revision: 'own-save' }))
+        frame(JSON.stringify({ projectId: context.projectId, revision: 'own-save' }))
       const { ops } = JSON.parse(init!.body as string)
       const applied = applyOps(saved.space, ops, { registry: spaceTypes })
       saved = { ...saved, space: applied.space, revision: 'own-save' }
@@ -288,20 +288,20 @@ test('many fragment buttons share a read and socket subscription; deletion resto
   const releases: Array<() => void> = []
   try {
     for (let index = 0; index < 30; index++) releases.push(subscribeContent(context, () => {}))
-    await spaceApi.space(context.sessionId)
+    await spaceApi.space(context.projectId)
     expect(reads).toBe(1)
-    expect(commands).toEqual([{ t: SPACE_SUBSCRIBE, sessionId: context.sessionId }])
+    expect(commands).toEqual([{ t: SPACE_SUBSCRIBE, projectId: context.projectId }])
     expect(needsContent(context), 'a legacy copy without a stable id still hides the action').toBe(
       false,
     )
     saved = view('removed')
     saved.liveUpdates = true
     for (const frame of frames)
-      frame(JSON.stringify({ sessionId: context.sessionId, revision: saved.revision }))
-    await spaceApi.space(context.sessionId)
+      frame(JSON.stringify({ projectId: context.projectId, revision: saved.revision }))
+    await spaceApi.space(context.projectId)
     expect(reads).toBe(2)
     expect(Boolean(needsContent(context))).toBe(true)
-    await spaceApi.apply(context.sessionId, [
+    await spaceApi.apply(context.projectId, [
       { op: 'create', type: 'code', id, props: { code: context.target.text, language: 'ts' } },
     ])
     expect(
@@ -310,10 +310,10 @@ test('many fragment buttons share a read and socket subscription; deletion resto
     ).toBe(2)
     expect(needsContent(context)).toBe(false)
     for (const reconnect of reconnects) reconnect()
-    await spaceApi.space(context.sessionId)
+    await spaceApi.space(context.projectId)
     expect(reads).toBe(3)
     for (const release of releases.splice(0)) release()
-    expect(commands.at(-1)).toEqual({ t: SPACE_UNSUBSCRIBE, sessionId: context.sessionId })
+    expect(commands.at(-1)).toEqual({ t: SPACE_UNSUBSCRIBE, projectId: context.projectId })
     expect(frames.size).toBe(0)
     expect(reconnects.size).toBe(0)
   } finally {
@@ -326,7 +326,7 @@ test('many fragment buttons share a read and socket subscription; deletion resto
 })
 
 test('HTTP must advertise a live backend before any subscription, including after a failed read', async () => {
-  const sessionId = 'capability-handshake'
+  const projectId = 'capability-handshake'
   const commands: Record<string, unknown>[] = []
   const requestSpy = spyOn(miniAppRealtime, 'request').mockImplementation(
     async <T,>(payload: Record<string, unknown>): Promise<T> => {
@@ -342,24 +342,24 @@ test('HTTP must advertise a live backend before any subscription, including afte
     url: (path) => path,
     request: async () => Response.json(saved, { status }),
   })
-  const release = watchSpaceUpdates(sessionId, () => {})
+  const release = watchSpaceUpdates(projectId, () => {})
   try {
-    await expect(spaceApi.space(sessionId)).rejects.toThrow()
+    await expect(spaceApi.space(projectId)).rejects.toThrow()
     expect(commands).toEqual([])
     status = 200
-    await spaceApi.space(sessionId)
+    await spaceApi.space(projectId)
     expect(
       commands,
       'older backends keep HTTP reconciliation without an unsupported WS probe',
     ).toEqual([])
     saved = { ...saved, liveUpdates: true }
-    await spaceApi.space(sessionId)
-    expect(commands).toEqual([{ t: SPACE_SUBSCRIBE, sessionId }])
-    await spaceApi.space(sessionId)
+    await spaceApi.space(projectId)
+    expect(commands).toEqual([{ t: SPACE_SUBSCRIBE, projectId }])
+    await spaceApi.space(projectId)
     expect(commands).toHaveLength(1)
     saved = { ...saved, liveUpdates: false }
-    await spaceApi.space(sessionId)
-    expect(commands.at(-1)).toEqual({ t: SPACE_UNSUBSCRIBE, sessionId })
+    await spaceApi.space(projectId)
+    expect(commands.at(-1)).toEqual({ t: SPACE_UNSUBSCRIBE, projectId })
   } finally {
     release()
     unbind()
@@ -370,7 +370,7 @@ test('HTTP must advertise a live backend before any subscription, including afte
 })
 
 test('recovering a lost save response reads past an older in-flight poll', async () => {
-  const sessionId = 'recover-past-poll'
+  const projectId = 'recover-past-poll'
   const old = view('old')
   const poll = deferred<Response>()
   let saved = old
@@ -391,10 +391,10 @@ test('recovering a lost save response reads past an older in-flight poll', async
     },
   })
   const open = spyOn(miniAppWorkspace, 'openWorkItem').mockImplementation(() => {})
-  const reading = spaceApi.space(sessionId)
+  const reading = spaceApi.space(projectId)
   try {
     await addContentToSpace({
-      sessionId,
+      projectId,
       surface: 'chat.content',
       target: { kind: 'code', language: 'ts', text: 'saved despite lost response' },
     })
@@ -403,7 +403,7 @@ test('recovering a lost save response reads past an older in-flight poll', async
     expect(open).toHaveBeenCalledTimes(1)
     poll.resolve(Response.json(old))
     await reading
-    expect(savedSpaceView(sessionId)?.revision).toBe('saved')
+    expect(savedSpaceView(projectId)?.revision).toBe('saved')
   } finally {
     poll.resolve(Response.json(old))
     await reading

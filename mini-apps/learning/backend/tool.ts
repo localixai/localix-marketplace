@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { dirname, resolve } from 'node:path'
+import { resolve } from 'node:path'
 import { classifyByAction, type MiniAppContext } from '@localixai/mini-app-sdk/backend'
 import { learningCourseUri, learningLessonUri, learningStepUri } from '../shared/resource-uri'
 import { lessons, lessonScore } from '../shared/progression'
@@ -7,19 +7,14 @@ import { formatCourseBundleError, loadCourseBundle } from './course-bundle'
 import type { LearningService } from './service'
 import type { LearningTutor } from './tutor'
 import { createCourseDraft } from './course-draft'
-import {
-  LEARNING_CHANGES_CHANNEL,
-  LEARNING_MINI_APP,
-  type CourseChange,
-} from '../shared/course-changes'
 
 /**
  * Without a classifier the tool's static `mutates: true` read as `external`, so a read-only plan
- * session could not even read the format `guide` or `validate` a bundle. Reads stay reads;
- * `draft` writes course files into the project; `open` and `review` change only this chat's
- * progress and tutoring state (`session`). `activate` imports a bundle into the session's own data
- * directory, which is deleted with the chat — `session` too, so a plan conversation can open the
- * course it is planning around.
+ * could not even read the format `guide` or `validate` a bundle. Reads stay reads; `draft` writes
+ * course files into the project; `open` and `review` change only this project's progress and
+ * tutoring state (`session`, the app's own state). `activate` imports a bundle into the project's
+ * Learning data directory — `session` too, so a plan conversation can open the course it is
+ * planning around.
  */
 export const classifyLearningCourseCall = classifyByAction({
   guide: { effect: 'read' },
@@ -69,9 +64,8 @@ export function createLearningCourseTool(
   return ctx.defineTool({
     name: 'learning_course',
     label: 'Learning course',
-    activeVerb: 'Working on learning course',
     description: [
-      'Build and tutor file-authored courses in this chat. guide returns the exact bundle format and quality checklist on demand.',
+      'Build and tutor file-authored courses in this project. guide returns the exact bundle format and quality checklist on demand.',
       'draft creates all pending course/module/lesson files from a compact outline JSON file (format in guide) without overwriting a draft.',
       'list returns the library; get returns a compact outline, learner evidence and canonical manifest path (add lesson_id / step_id for focused content).',
       'Author with ordinary file tools under .localix/learning-drafts, or edit the canonical bundle of an existing course. Keep long prose in Markdown files.',
@@ -80,43 +74,24 @@ export function createLearningCourseTool(
       'Ask only for missing learning preferences. Preserve stable ids and unrelated material when adapting. Never mark practice passed without evidence for every criterion.',
     ].join('\n'),
     inputSchema,
-    executionMode: 'sequential',
     mutates: true,
     classify: classifyLearningCourseCall,
-    permissionPaths: (input) => {
-      if (
-        input &&
-        typeof input === 'object' &&
-        'manifest_path' in input &&
-        typeof input.manifest_path === 'string'
-      )
-        return [dirname(resolve(ctx.cwd, input.manifest_path))]
-      if (input && typeof input === 'object' && 'outline_path' in input)
-        return [resolve(ctx.cwd, '.localix/learning-drafts')]
-      return []
-    },
     async execute(_toolCallId, input, signal, _onUpdate, context) {
-      const sessionId = context?.session?.id
-      if (!sessionId)
-        return { content: 'A chat session is required for Learning courses.', isError: true }
-      // The open course and library learn of this tool's changes only from this — see
-      // `shared/course-changes.ts`. Said after the change landed, so a re-read sees it.
-      const announce = (courseId: string) =>
-        context?.session?.emitCommand?.(LEARNING_MINI_APP, LEARNING_CHANGES_CHANNEL, {
-          courseId,
-        } satisfies CourseChange)
+      const projectId = context?.project?.id
+      if (!projectId)
+        return { content: 'A project is required for Learning courses.', isError: true }
       try {
         signal?.throwIfAborted()
         if (input.action === 'guide') {
           return {
             content: await readFile(
-              resolve(ctx.miniAppDir, 'skills/build-learning-course/references/course-bundle.md'),
+              resolve(ctx.miniAppDir, 'guide/course-bundle.md'),
               'utf8',
             ),
           }
         }
         if (input.action === 'list')
-          return { content: JSON.stringify(await service.list(ctx.userId, sessionId)) }
+          return { content: JSON.stringify(await service.list(ctx.userId, projectId)) }
         if (input.action === 'draft')
           return {
             content: JSON.stringify({
@@ -127,7 +102,7 @@ export function createLearningCourseTool(
         if (input.action === 'review') {
           const course = await tutor.review(
             ctx.userId,
-            sessionId,
+            projectId,
             input.course_id,
             input.step_id,
             input.submission_id,
@@ -135,18 +110,16 @@ export function createLearningCourseTool(
             input.feedback,
           )
           if (!course) throw new Error('Course not found')
-          announce(course.id)
           return {
             content: JSON.stringify({
               reviewed: true,
               passed: input.passed,
               step_id: input.step_id,
             }),
-            terminate: true,
           }
         }
         if (input.action === 'get' || input.action === 'open') {
-          let course = await service.get(ctx.userId, sessionId, input.course_id)
+          let course = await service.get(ctx.userId, projectId, input.course_id)
           if (!course) throw new Error('Course not found')
           const lessonId =
             input.lesson_id ??
@@ -165,9 +138,8 @@ export function createLearningCourseTool(
           if (input.action === 'open') {
             if (lesson) {
               course =
-                (await service.setActive(ctx.userId, sessionId, course.id, lesson.id, step?.id)) ??
+                (await service.setActive(ctx.userId, projectId, course.id, lesson.id, step?.id)) ??
                 course
-              announce(course.id)
             }
             const uri =
               module && lesson
@@ -218,10 +190,10 @@ export function createLearningCourseTool(
             }),
           }
         }
-        const storage = ctx.sessionStorage ?? ctx.host?.sessionStorage
+        const storage = ctx.projectStorage ?? ctx.host?.projectStorage
         const roots = [
           ctx.cwd,
-          ...(storage ? [await storage.resolveDataDir(ctx.userId, sessionId)] : []),
+          ...(storage ? [await storage.resolveDataDir(ctx.userId, projectId)] : []),
         ]
         const source = await loadCourseBundle(resolve(ctx.cwd, input.manifest_path), roots)
         signal?.throwIfAborted()
@@ -240,7 +212,7 @@ export function createLearningCourseTool(
                 })),
             }),
           }
-        const previous = await service.get(ctx.userId, sessionId, source.id)
+        const previous = await service.get(ctx.userId, projectId, source.id)
         if (
           !previous &&
           source.modules[0]?.lessons.some((lesson) => lesson.generationStatus !== 'ready')
@@ -248,8 +220,7 @@ export function createLearningCourseTool(
           throw new Error(
             'Prepare every lesson in the first module before activating a new course. Later modules remain pending and warm automatically.',
           )
-        const course = await service.activateBundle(ctx.userId, sessionId, source)
-        announce(course.id)
+        const course = await service.activateBundle(ctx.userId, projectId, source)
         const uri = learningCourseUri(course.id)
         return {
           content: JSON.stringify({

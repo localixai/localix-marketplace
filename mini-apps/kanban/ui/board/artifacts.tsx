@@ -3,7 +3,7 @@ import { miniAppTerminal, miniAppWorkspace } from '@localixai/mini-app-sdk/ui/ru
 import { Chip } from '@localixai/kit/chip'
 import { ExternalAnchor } from '@localixai/kit/external-anchor'
 import { TextAction } from '@localixai/kit/text-action'
-import { useWorkItemSessionId } from '@localixai/mini-app-sdk/ui/work-item-session'
+import { useWorkItemProjectId } from '@localixai/mini-app-sdk/ui/work-item-project'
 
 import type { KanbanArtifact, KanbanArtifactKind } from '../../shared/contracts'
 
@@ -23,13 +23,13 @@ const KIND_ICON: Record<KanbanArtifactKind, LucideIcon> = {
  * row shows a kind chip, the payload (`value`) and an optional title and description. A URL is a
  * link, a file opens in the editor, and a command is offered to the terminal.
  *
- * Both of those act in the chat whose board this is — the tab's own (`useWorkItemSessionId`). The
- * file and the terminal used to be whichever chat was in front, so a card of chat A opened its file
- * in chat B's workspace and pasted its command into B's shell. Outside a chat's tab there is no
- * workspace to act in, and the payload is shown as plain text.
+ * Both of those act in the project whose board this is — the tab's own (`useWorkItemProjectId`).
+ * The file and the terminal used to be whichever project was in front, so a card of project A
+ * opened its file in project B's workspace and pasted its command into B's shell. Outside a
+ * project's tab there is no workspace to act in, and the payload is shown as plain text.
  */
 export function ArtifactList({ artifacts }: { artifacts: KanbanArtifact[] }) {
-  const sessionId = useWorkItemSessionId()
+  const projectId = useWorkItemProjectId()
   if (artifacts.length === 0) return null
   const artifactKeyOccurrences = new Map<string, number>()
   const keyedArtifacts = artifacts.map((artifact) => {
@@ -69,18 +69,18 @@ export function ArtifactList({ artifacts }: { artifacts: KanbanArtifact[] }) {
                 >
                   {a.value}
                 </ExternalAnchor>
-              ) : sessionId && a.kind === 'file' ? (
+              ) : projectId && a.kind === 'file' ? (
                 <TextAction
-                  onClick={() => miniAppWorkspace.openFile({ sessionId, path: a.value })}
+                  onClick={() => miniAppWorkspace.openFile({ projectId, path: a.value })}
                   tooltip={`Open ${a.value}`}
                   className={ARTIFACT_LINK}
                 >
                   {a.value}
                 </TextAction>
-              ) : sessionId && a.kind === 'command' ? (
+              ) : projectId && a.kind === 'command' ? (
                 <TextAction
                   // Pasted, never run: the person reads the line on the prompt and presses Enter.
-                  onClick={() => miniAppTerminal.paste({ sessionId, command: a.value })}
+                  onClick={() => miniAppTerminal.paste({ projectId, command: a.value })}
                   tooltip={`Paste into the terminal: ${a.value}`}
                   className={ARTIFACT_LINK}
                 >

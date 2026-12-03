@@ -5,7 +5,7 @@ import { boardApi } from './api/board-client'
 import { acceptTask } from './model/boardStore'
 
 /**
- * A batch of review comments as a backlog card on the board of the chat they were written in.
+ * A batch of review comments as a backlog card on the board of the project they were written in.
  *
  * The batch is the person's words, so nothing of it may be lost to a limit: the contract caps a
  * title, a description and the attached paths, and a batch over any cap would be refused whole
@@ -27,6 +27,6 @@ export function commentTaskRequest(batch: CommentBatch): CreateKanbanTaskRequest
 }
 
 export async function addCommentsToBoard(batch: CommentBatch): Promise<{ message: string }> {
-  acceptTask(batch.sessionId, await boardApi.create(batch.sessionId, commentTaskRequest(batch)))
+  acceptTask(batch.projectId, await boardApi.create(batch.projectId, commentTaskRequest(batch)))
   return { message: 'Added to the board backlog' }
 }

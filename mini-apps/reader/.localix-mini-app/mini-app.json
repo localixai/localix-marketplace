@@ -1,14 +1,14 @@
 {
   "name": "reader",
   "displayName": "Reader",
-  "version": "0.1.1",
-  "description": "Focused local reader for explicitly opened EPUB, PDF, MOBI/AZW3, FB2, CBZ, Markdown, HTML, and text with native agent context and links.",
+  "version": "0.2.0",
+  "description": "Focused local reader for explicitly opened EPUB, PDF, MOBI/AZW3, FB2, CBZ, Markdown, HTML, and text, with a read-only research tool for the agent.",
   "author": {
     "name": "Localix"
   },
   "license": "MIT",
-  "keywords": ["reader", "books", "epub", "cbz", "library", "research", "annotations", "context"],
-  "apiVersion": 1,
+  "keywords": ["reader", "books", "epub", "cbz", "library", "research", "annotations"],
+  "apiVersion": 3,
   "category": "content",
   "tags": ["books", "epub", "pdf", "annotations", "research"],
   "icon": "./icon.svg",

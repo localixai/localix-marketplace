@@ -35,14 +35,13 @@ test('dirty editor survives remote edits, merges independent fields, saves, and 
     request: async (path, init) =>
       app.request(`http://localhost${path}`, init, {
         userId: 'user',
-        sessionId: 'session',
-        projectId: '',
+        projectId: 'project',
         cwd: folder,
       }),
   })
   let hook!: ReturnType<typeof useResumes>
   function Probe() {
-    const value = useResumes(true, 'session', created.id)
+    const value = useResumes(true, 'project', created.id)
     useEffect(() => {
       hook = value
     })
@@ -114,14 +113,13 @@ test('same-field conflict never silently chooses a writer and local Undo/Redo su
     request: async (path, init) =>
       app.request(`http://localhost${path}`, init, {
         userId: 'user',
-        sessionId: 'session',
-        projectId: '',
+        projectId: 'project',
         cwd: folder,
       }),
   })
   let hook!: ReturnType<typeof useResumes>
   function Probe() {
-    const value = useResumes(true, 'session', created.id)
+    const value = useResumes(true, 'project', created.id)
     useEffect(() => {
       hook = value
     })

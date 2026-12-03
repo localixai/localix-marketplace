@@ -5,10 +5,7 @@
 
 import type { AgentTool } from '@localixai/mini-app-sdk/backend'
 import type { MiniAppContext } from '@localixai/mini-app-sdk/backend'
-import path from 'node:path'
 import { classifyEnvironmentCall } from './call-class'
-import { collectionRootFor } from './collection/for-scope'
-import { ENVIRONMENTS_DIR, normalizeEnvironmentName } from './collection/environments'
 import type { EnvironmentService } from './environments/service'
 import type { SavedEnvironment } from './environments/store'
 import {
@@ -37,8 +34,6 @@ export function createManageEnvironmentTool(deps: ManageEnvironmentDeps): AgentT
   return ctx.defineTool({
     name: 'manage_environment',
     label: 'REST environment',
-    activeVerb: 'Configuring',
-    executionMode: 'sequential',
     description:
       'Manage the variables saved requests render against, so one request can point at dev, ' +
       'staging or production without being rewritten. A request written as ' +
@@ -52,28 +47,6 @@ export function createManageEnvironmentTool(deps: ManageEnvironmentDeps): AgentT
     // `save`/`use`/`delete` all persist: the environment store, and the active-environment
     // pointer that every `{{variable}}` in a request resolves through.
     mutates: true,
-    /**
-     * This body also serves unscoped use, where the active pointer lives in `ctx.stateDir`.
-     * The unified `api_client` replaces these exact paths with the common session-collection root
-     * during planning, then constructs a session-scoped body for execution.
-     */
-    permissionPaths: (input) => {
-      const call = (input ?? {}) as { action?: unknown; name?: unknown }
-      if (call.action === 'list' || call.action === 'get') return []
-
-      const activePointer = path.join(ctx.stateDir, 'active-environment.json')
-      if (call.action === 'use') return [activePointer]
-      if (call.action !== 'save' && call.action !== 'delete') return []
-      if (typeof call.name !== 'string') return []
-
-      const name = normalizeEnvironmentName(call.name)
-      if (name === null) return []
-      const environmentRoot = path.join(collectionRootFor(ctx.cwd), ENVIRONMENTS_DIR)
-      const environmentFile = path.join(environmentRoot, `${name}.json`)
-      return call.action === 'save'
-        ? [environmentFile, environmentRoot, activePointer]
-        : [environmentFile, activePointer]
-    },
     classify: classifyEnvironmentCall,
 
     async execute(_toolCallId, input: ManageEnvironmentInput) {

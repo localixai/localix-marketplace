@@ -12,9 +12,6 @@ import { formatSqlTimestamp, outputEntryResultLine, type OutputEntry } from '../
  * (not flat text), followed by its result line ("N rows retrieved / affected in N ms",
  * "completed in N ms", or the raw engine error). Newest entries at the bottom; the
  * container auto-scrolls to the end on a new entry.
- *
- * No "Drag to chat" grip: the log's recent entries reach the chat on their own as a live
- * facet of the console (`model/consoleContext.ts`), errors included.
  */
 export function OutputLogView({ log, onClear }: { log: OutputEntry[]; onClear?: () => void }) {
   const endRef = useRef<HTMLDivElement>(null)

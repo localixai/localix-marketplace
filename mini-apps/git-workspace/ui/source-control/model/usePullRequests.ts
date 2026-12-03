@@ -25,7 +25,7 @@ export interface PullRequestsView {
 /**
  * Self-contained loader for the forge (GitHub) Pull Requests section. Kept OUT of
  * the git store's poll on purpose — hitting the `gh` CLI that often is wasteful —
- * so this reads once per (session, repo, branch, HEAD) and on an explicit reload
+ * so this reads once per (project, repo, branch, HEAD) and on an explicit reload
  * (e.g. after opening the create-PR flow); re-showing the tab with nothing moved
  * reads nothing. Availability is a set of flags, never an error: the section
  * renders a quiet hint for a missing or unauthenticated `gh`. A failed LIST read
@@ -33,24 +33,24 @@ export interface PullRequestsView {
  * reported when the person asked for the reload) instead of silently emptying.
  */
 export function usePullRequests(
-  sessionId: string | null,
+  projectId: string | null,
   repoRoot: string | undefined,
   branch: string | null,
 ): PullRequestsView {
   const workItemVisible = useWorkItemVisible()
-  const stamp = useHeadStamp(sessionId)
+  const stamp = useHeadStamp(projectId)
   const [status, setStatus] = useState<ForgeStatus | null>(null)
   const [prs, setPrs] = useState<ForgePullRequest[]>([])
   const [loading, setLoading] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  // Guards a stale in-flight fetch from overwriting a newer one (session/repo switch).
+  // Guards a stale in-flight fetch from overwriting a newer one (project/repo switch).
   const reqId = useRef(0)
 
   const load = useCallback(
     async (manual: boolean): Promise<boolean> => {
       const id = ++reqId.current
-      if (!sessionId) {
+      if (!projectId) {
         setStatus(null)
         setPrs([])
         setError(null)
@@ -59,7 +59,7 @@ export function usePullRequests(
       if (manual) setRefreshing(true)
       else setLoading(true)
       try {
-        const st = await sourceControlApi.getForgeStatus(sessionId, repoRoot).catch(() => null)
+        const st = await sourceControlApi.getForgeStatus(projectId, repoRoot).catch(() => null)
         if (id !== reqId.current) return false
         setStatus(st)
         // Only list PRs when the forge is actually usable — otherwise skip the call.
@@ -69,7 +69,7 @@ export function usePullRequests(
           return true
         }
         try {
-          const list = await sourceControlApi.listPullRequests(sessionId, repoRoot)
+          const list = await sourceControlApi.listPullRequests(projectId, repoRoot)
           if (id !== reqId.current) return false
           setPrs(list)
           setError(null)
@@ -87,12 +87,12 @@ export function usePullRequests(
         }
       }
     },
-    [sessionId, repoRoot],
+    [projectId, repoRoot],
   )
 
   // The branch is in the key so the current-branch PR pin follows a switch; the HEAD stamp so a
   // push (ahead → 0) re-reads the checks.
-  const readKey = `${sessionId ?? ''}\u0000${repoRoot ?? ''}\u0000${branch ?? ''}\u0000${stamp}`
+  const readKey = `${projectId ?? ''}\u0000${repoRoot ?? ''}\u0000${branch ?? ''}\u0000${stamp}`
   const autoRead = useCallback(
     (done: () => void) => {
       void load(false).then((applied) => applied && done())

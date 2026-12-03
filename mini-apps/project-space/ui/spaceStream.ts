@@ -19,17 +19,17 @@ export function touchesBoard(paths: readonly string[] | null): boolean {
 /**
  * The half of the board's changes the stream cannot carry: an edit made to the board FILE — by
  * hand, by the agent's file tools, by a checkout — which no write through the backend announced.
- * The host's workspace watcher hears it; `live` says whether that watcher runs for this chat
+ * The host's workspace watcher hears it; `live` says whether that watcher runs for this project
  * (false for a remote one, or a failed watcher), so the reader keeps polling when it does not.
  */
 export function watchBoardFile(
-  sessionId: string,
+  projectId: string,
   changed: () => void,
   live: (live: boolean) => void,
 ): () => void {
   try {
     return miniAppFiles.watchWorkspace(
-      sessionId,
+      projectId,
       ({ paths }) => {
         if (touchesBoard(paths)) changed()
       },
@@ -42,44 +42,44 @@ export function watchBoardFile(
 }
 
 /**
- * The board's revision stream: one subscription per chat's board mirror, and no full-board frame
+ * The board's revision stream: one subscription per project's board mirror, and no full-board frame
  * payload — a frame names the new revision and the mirror re-reads. Its `live` (the host took the
  * subscribe, and the socket has not dropped since) is what lets a reader stop polling: the board's
  * 10 s poll ran beside a live stream for as long as a board stayed open, re-reading a document
  * every change of which the stream already announced.
  */
-export const spaceFeed = createRealtimeFeed<string, { sessionId: string; revision: string }>({
+export const spaceFeed = createRealtimeFeed<string, { projectId: string; revision: string }>({
   tag: SPACE_FRAME_TAG,
-  subscribe: (sessionId) => ({ t: SPACE_SUBSCRIBE, sessionId }),
-  unsubscribe: (sessionId) => ({ t: SPACE_UNSUBSCRIBE, sessionId }),
+  subscribe: (projectId) => ({ t: SPACE_SUBSCRIBE, projectId }),
+  unsubscribe: (projectId) => ({ t: SPACE_UNSUBSCRIBE, projectId }),
   decode: (json) => {
-    const event = JSON.parse(json) as { sessionId?: unknown; revision?: unknown }
-    return typeof event.sessionId === 'string' && typeof event.revision === 'string'
-      ? { sessionId: event.sessionId, revision: event.revision }
+    const event = JSON.parse(json) as { projectId?: unknown; revision?: unknown }
+    return typeof event.projectId === 'string' && typeof event.revision === 'string'
+      ? { projectId: event.projectId, revision: event.revision }
       : null
   },
-  route: (event) => event.sessionId,
+  route: (event) => event.projectId,
 })
 
 /**
- * The agent's camera moves for one chat's board (`backend/camera-hub.ts`), pushed on the board's
+ * The agent's camera moves for one project's board (`backend/camera-hub.ts`), pushed on the board's
  * tag as they are sent. Its own subscription, so only a mounted board counts as listening.
  */
 export const cameraFeed = createRealtimeFeed<string, CameraFrame>({
   tag: SPACE_FRAME_TAG,
-  subscribe: (sessionId) => ({ t: CAMERA_SUBSCRIBE, sessionId }),
-  unsubscribe: (sessionId) => ({ t: CAMERA_UNSUBSCRIBE, sessionId }),
+  subscribe: (projectId) => ({ t: CAMERA_SUBSCRIBE, projectId }),
+  unsubscribe: (projectId) => ({ t: CAMERA_UNSUBSCRIBE, projectId }),
   decode: (json) => {
     const event = JSON.parse(json) as {
-      sessionId?: unknown
+      projectId?: unknown
       camera?: Partial<CameraFrame['camera']>
     }
     const camera = event.camera
-    return typeof event.sessionId === 'string' &&
+    return typeof event.projectId === 'string' &&
       typeof camera?.seq === 'number' &&
       typeof camera.move?.kind === 'string'
-      ? { sessionId: event.sessionId, camera: camera as CameraFrame['camera'] }
+      ? { projectId: event.projectId, camera: camera as CameraFrame['camera'] }
       : null
   },
-  route: (event) => event.sessionId,
+  route: (event) => event.projectId,
 })

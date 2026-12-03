@@ -6,7 +6,6 @@ import {
   readerNotePreview,
   readerNoteReferenceStrength,
   readerFragmentTarget,
-  readerVisiblePassage,
   sanitizeReaderHtml,
   selectionTargetWithin,
 } from './model'
@@ -55,27 +54,6 @@ describe('reader DOM text anchors', () => {
       block: root.querySelector('p:last-child'),
     })
     root.remove()
-  })
-
-  test('publishes only blocks intersecting the visible reading surface', () => {
-    const root = document.createElement('article')
-    root.innerHTML = '<p>Previous page</p><p>Visible page passage</p><p>Next page</p>'
-    const viewport = document.createElement('div')
-    viewport.getBoundingClientRect = () =>
-      ({ top: 100, right: 600, bottom: 500, left: 0 }) as DOMRect
-    const blocks = Array.from(root.querySelectorAll('p'))
-    const rects = [
-      { top: 20, right: 500, bottom: 80, left: 20 },
-      { top: 150, right: 500, bottom: 220, left: 20 },
-      { top: 520, right: 500, bottom: 580, left: 20 },
-    ]
-    blocks.forEach((block, index) => {
-      block.getClientRects = () => [rects[index] as DOMRect] as unknown as DOMRectList
-    })
-
-    expect(readerVisiblePassage(root, viewport, root.textContent ?? '', 0)).toBe(
-      'Visible page passage',
-    )
   })
 
   test('preserves bounded language hints and highlights code with safe token markup', () => {

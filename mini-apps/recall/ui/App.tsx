@@ -1,6 +1,6 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Upload } from 'lucide-react'
-import { useAgentContext, useScreenProblem, type ScreenProps } from '@localixai/mini-app-sdk/ui/app'
+import { useScreenProblem, type ScreenProps } from '@localixai/mini-app-sdk/ui/app'
 import { ProblemLine } from '@localixai/mini-app-sdk/ui/components'
 import { useNow } from '@localixai/mini-app-sdk/ui/now'
 import { loadJSON, saveJSON } from '@localixai/mini-app-sdk/ui/storage'
@@ -19,7 +19,6 @@ import { INBOX } from '../shared/model'
 import { useLaunch } from './launch'
 import { TABS, type StudyTarget, type Tab } from './nav'
 import './recall.css'
-import { ContextProvider } from './screen-context'
 import { SettingsTab } from './settings/SettingsTab'
 import { StatsTab } from './stats/StatsTab'
 import { StudyView } from './study/StudyView'
@@ -31,15 +30,15 @@ const PAGE = 'min-h-0 flex-1 overflow-y-auto px-4 py-4 scrollbar-thin @2xl:px-6 
 const TAB_KEY = `${APP}.tab`
 
 /** The screen: it mounts the data provider (one revision, every read follows it) and the shell. */
-export function App({ active, publishMessageContext }: ScreenProps) {
+export function App({ active }: ScreenProps) {
   return (
     <DataProvider active={active}>
-      <Shell active={active} publish={publishMessageContext} />
+      <Shell active={active} />
     </DataProvider>
   )
 }
 
-function Shell({ active, publish }: { active: boolean; publish: ScreenProps['publishMessageContext'] }) {
+function Shell({ active }: { active: boolean }) {
   const today = useRead('today')
   const decks = useRead('decks')
   const settings = useRead('settings')
@@ -53,29 +52,6 @@ function Shell({ active, publish }: { active: boolean; publish: ScreenProps['pub
   const [study, setStudy] = useState<{ target: StudyTarget | null } | null>(null)
   const [dialog, setDialog] = useState<'import' | null>(null)
   const [statsDeck, setStatsDeck] = useState('all')
-  const [parts, setParts] = useState<Record<string, string>>({})
-
-  const report = useCallback((id: string, text: string | null) => {
-    setParts((current) => {
-      if ((current[id] ?? null) === text) return current
-      const next = { ...current }
-      if (text === null) delete next[id]
-      else next[id] = text
-      return next
-    })
-  }, [])
-  const where = study ? 'Study' : LABEL[tab]
-  useAgentContext(
-    publish,
-    active,
-    useMemo(
-      () => ({
-        label: 'Recall',
-        content: [`Recall is open on the ${where} tab.`, ...Object.values(parts)].join('\n'),
-      }),
-      [where, parts],
-    ),
-  )
   const problem = useScreenProblem({
     app: APP,
     subject: 'Recall',
@@ -103,9 +79,7 @@ function Shell({ active, publish }: { active: boolean; publish: ScreenProps['pub
 
   if (study) {
     return (
-      <ContextProvider report={report}>
-        <StudyView target={study.target} now={now} onExit={() => setStudy(null)} />
-      </ContextProvider>
+      <StudyView target={study.target} now={now} onExit={() => setStudy(null)} />
     )
   }
   const panel = (id: Tab, children: React.ReactNode, scroll = true) => (
@@ -119,8 +93,7 @@ function Shell({ active, publish }: { active: boolean; publish: ScreenProps['pub
     </TabPanel>
   )
   return (
-    <ContextProvider report={report}>
-      <div className="@container flex h-full min-h-0 flex-col">
+    <div className="@container flex h-full min-h-0 flex-col">
         <PanelHeader
           tone="content"
           title="Recall"
@@ -200,7 +173,6 @@ function Shell({ active, publish }: { active: boolean; publish: ScreenProps['pub
         )}
         {panel('settings', <SettingsTab />)}
         <ImportDialog open={dialog === 'import'} onClose={() => setDialog(null)} onOpenCards={showCards} />
-      </div>
-    </ContextProvider>
+    </div>
   )
 }

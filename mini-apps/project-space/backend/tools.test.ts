@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { z } from 'zod'
 import type { MiniAppContext } from '@localixai/mini-app-sdk/backend'
 import { register } from './index'
+import { createSpaceRoutes } from './routes'
 import { spacePaths } from './paths'
 import { createSpaceTools } from './tools'
 
@@ -15,7 +16,7 @@ afterEach(() => {
 
 type Result = { content: string; isError?: boolean; details?: { reveal?: unknown } }
 
-/** The mini app's tools, called as a run in chat `s1` would, over a fresh project folder. */
+/** The mini app's tools, called as a call in project `p1` would, over a fresh project folder. */
 function tools() {
   const root = mkdtempSync(join(tmpdir(), 'project-space-tools-'))
   roots.push(root)
@@ -31,7 +32,7 @@ function tools() {
     registered
       .find((candidate) => candidate.name === name)!
       .execute('call-1', input as never, undefined, undefined, {
-        session: { id: 's1' },
+        project: { id: 'p1' },
       } as never) as Promise<Result>
   return {
     root,
@@ -65,6 +66,28 @@ describe('the agent tools', () => {
     expect(result.details?.reveal).toMatchObject({ label: 'Open Project Space' })
   })
 
+  test('"these" is what the person selected on the open board, as the tab told it', async () => {
+    const { root, apply, read } = tools()
+    await apply({
+      ops: [
+        { op: 'create', type: 'note', id: 'a', text: 'Chosen' },
+        { op: 'create', type: 'note', id: 'b', text: 'Left out' },
+      ],
+    })
+    const select = (ids: string[]) =>
+      createSpaceRoutes().request(
+        '/selection',
+        { method: 'POST', body: JSON.stringify({ ids }), headers: { 'Content-Type': 'application/json' } },
+        { userId: 'u1', projectId: 'p1', cwd: root },
+      )
+    expect((await select(['a'])).status).toBe(200)
+    const chosen = await read({ selected: true })
+    expect(chosen.content).toContain('Chosen')
+    expect(chosen.content).not.toContain('Left out')
+    await select([])
+    expect((await read({ selected: true })).content).toContain('Nothing is selected')
+  })
+
   test('a batch where nothing landed is the one failure', async () => {
     const { apply } = tools()
     expect((await apply({ ops: [{ op: 'delete', id: 'nothing' }] })).isError).toBe(true)
@@ -86,13 +109,11 @@ describe('the agent tools', () => {
   })
 })
 
-describe('apply writes only the file the permission gate was shown', () => {
-  // The gate used to see the board under `ctx.cwd` while the write went under the session's
-  // root: a path rule could approve one file and the call change another.
-  /** `apply` over a fresh `ctx.cwd`, with the session resolving to `sessionRoot` (or that cwd). */
-  function applyWith(sessionRoot: string | undefined) {
+describe('apply writes the board of the call’s project', () => {
+  test('the project’s folder holds the board the call changed', async () => {
     const cwd = mkdtempSync(join(tmpdir(), 'project-space-cwd-'))
-    roots.push(cwd)
+    const project = mkdtempSync(join(tmpdir(), 'project-space-project-'))
+    roots.push(cwd, project)
     const ctx = {
       userId: 'u1',
       cwd,
@@ -100,32 +121,18 @@ describe('apply writes only the file the permission gate was shown', () => {
       defineTool: (definition: unknown) => definition,
       ui: { offer: () => undefined },
     } as unknown as MiniAppContext
-    const apply = createSpaceTools(ctx, async () => sessionRoot ?? cwd).find(
+    const apply = createSpaceTools(ctx, async (projectId) => (projectId === 'p1' ? project : cwd)).find(
       (tool) => tool.name === 'space_apply',
     )!
-    const run = (ops: object[]) =>
-      apply.execute('call-1', { ops } as never, undefined, undefined, {
-        session: { id: 's1' },
-      } as never) as Promise<Result>
-    return { cwd, apply, run }
-  }
-
-  test('a session root the gate did not judge is refused and left untouched', async () => {
-    const elsewhere = mkdtempSync(join(tmpdir(), 'project-space-elsewhere-'))
-    roots.push(elsewhere)
-    const { cwd, apply, run } = applyWith(elsewhere)
-    const result = await run([{ op: 'create', type: 'note', id: 'a', text: 'x' }])
-    expect(result.isError).toBe(true)
-    expect(result.content).toContain('nothing was changed')
-    expect(existsSync(spacePaths(elsewhere).file)).toBe(false)
-    expect(apply.permissionPaths?.({})).toEqual([spacePaths(cwd).file])
-  })
-
-  test('the root the gate judged is the file written', async () => {
-    const { cwd, apply, run } = applyWith(undefined)
-    const result = await run([{ op: 'create', type: 'note', id: 'a', text: 'x' }])
+    const result = (await apply.execute(
+      'call-1',
+      { ops: [{ op: 'create', type: 'note', id: 'a', text: 'x' }] } as never,
+      undefined,
+      undefined,
+      { project: { id: 'p1' } },
+    )) as Result
     expect(result.isError).toBe(false)
-    expect(apply.permissionPaths?.({})).toEqual([spacePaths(cwd).file])
-    expect(existsSync(spacePaths(cwd).file)).toBe(true)
+    expect(existsSync(spacePaths(project).file)).toBe(true)
+    expect(existsSync(spacePaths(cwd).file)).toBe(false)
   })
 })

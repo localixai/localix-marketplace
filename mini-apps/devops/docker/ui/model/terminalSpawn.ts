@@ -14,17 +14,17 @@ import { miniAppTerminal } from '@localixai/mini-app-sdk/ui/runtime'
  *
  * Shared by `docker exec` into a container and the Dockerfile/Compose Run bar.
  *
- * `sessionId` is the chat of the surface that asked — the container tab's or the manifest
- * editor's. It used to be `null`, which the host read as "the chat on screen" (or an unbound
- * shell in $HOME), so a Run from a tab of chat A opened its terminal in chat B.
+ * `projectId` is the project of the surface that asked — the container tab's or the manifest
+ * editor's. It used to be `null`, which the host read as "the one on screen" (or an unbound
+ * shell in $HOME), so a Run from a tab of project A opened its terminal in project B.
  */
 export async function spawnInTerminal(
-  sessionId: string,
+  projectId: string,
   command: string,
   title: string,
 ): Promise<void> {
   try {
-    await miniAppTerminal.spawnCommand({ command, sessionId, title })
+    await miniAppTerminal.spawnCommand({ command, projectId, title })
   } catch (cause) {
     toast.error(`Could not open “${title}” in a terminal`, {
       description: errorMessage(cause, '') || undefined,

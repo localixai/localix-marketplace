@@ -12,7 +12,7 @@ export function newestLook(looks: readonly Look[]): Look | undefined {
 /**
  * THE AGENT SAYS "LOOK AT THIS" — and the open board pans to it.
  *
- * The tool writes a `look` into a chat collection, the store feed nudges every open board, and
+ * The tool writes a `look` into a project collection, the store feed nudges every open board, and
  * this hook turns the newest one into one camera move (`go`). The rules that make it safe:
  * - once: a look is applied a single time, however often the board re-renders or re-reads;
  * - fresh: a look older than `LOOK_TTL_MS` is dropped, so reopening the tab never replays old news;

@@ -113,7 +113,7 @@ export function createHttpSendAction(deps: HttpSendDeps) {
       // records 'user' — and the rendered spec is snapshotted (redacted, in recordSend).
       const savedName = input.name?.trim()
       if (savedName) {
-        recordSend(userId, savedName, res, 'agent', observable, executionContext?.session?.id)
+        recordSend(userId, savedName, res, 'agent', observable, executionContext?.project?.id)
       }
       return {
         content: formatResponse(observable, res, input.filter),

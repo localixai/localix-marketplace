@@ -3,9 +3,9 @@ import { miniAppWorkspace } from '@localixai/mini-app-sdk/ui/runtime'
 import { podTabWorkItemId, resourceTabWorkItemId } from './watchPace'
 
 /*
- * Every Kubernetes tab is a SESSION kind, opened in the chat it was asked from (`sessionId`). A pod
- * tab's Exec opens a shell in that chat's terminal, and a node/deployment/service tab opens pod tabs
- * in turn; a tab that belonged to no chat did both in whichever chat happened to be on screen.
+ * Every Kubernetes tab is a PROJECT kind, opened in the project it was asked from (`projectId`). A
+ * pod tab's Exec opens a shell in that project's terminal, and a node/deployment/service tab opens
+ * pod tabs in turn; a tab that belonged to no project did both in whichever was on screen.
  */
 
 /**
@@ -15,7 +15,7 @@ import { podTabWorkItemId, resourceTabWorkItemId } from './watchPace'
  * the existing tab. Routed through the generic `miniAppWorkspace.openWorkItem` seam.
  */
 export function openKubernetesPodTab(
-  sessionId: string,
+  projectId: string,
   podName: string,
   namespace: string,
   context?: string,
@@ -25,7 +25,7 @@ export function openKubernetesPodTab(
     workKind: 'devops:kubernetes-pod',
     id: podTabWorkItemId(context, namespace, podName),
     title: podName,
-    scope: sessionId,
+    scope: projectId,
     payload: {
       podName,
       namespace,
@@ -37,7 +37,7 @@ export function openKubernetesPodTab(
 
 /** Open (or focus) a deployment/service describe + events tab (sibling of the pod tab). */
 export function openKubernetesResourceTab(
-  sessionId: string,
+  projectId: string,
   resourceKind: KubeResourceKind,
   name: string,
   namespace: string,
@@ -47,19 +47,19 @@ export function openKubernetesResourceTab(
     workKind: 'devops:kubernetes-resource',
     id: resourceTabWorkItemId(resourceKind, context, namespace, name),
     title: name,
-    scope: sessionId,
+    scope: projectId,
     payload: { resourceKind, name, namespace, context },
   })
 }
 
 /** Open or focus a cluster-scoped node detail using the existing resource work-item kind. */
-export function openKubernetesNodeTab(sessionId: string, node: KubeNode, context?: string): void {
-  openKubernetesNodeTabByName(sessionId, node.name, context, node)
+export function openKubernetesNodeTab(projectId: string, node: KubeNode, context?: string): void {
+  openKubernetesNodeTabByName(projectId, node.name, context, node)
 }
 
 /** Open a node relation when only its name is known; the detail tab resolves it live. */
 export function openKubernetesNodeTabByName(
-  sessionId: string,
+  projectId: string,
   name: string,
   context?: string,
   initialNode?: KubeNode,
@@ -68,7 +68,7 @@ export function openKubernetesNodeTabByName(
     workKind: 'devops:kubernetes-resource',
     id: `devops:kubernetes-node:${encodeURIComponent(context || 'current')}:${encodeURIComponent(name)}`,
     title: name,
-    scope: sessionId,
+    scope: projectId,
     payload: {
       resourceKind: 'node',
       name,

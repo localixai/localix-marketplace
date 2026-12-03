@@ -1,8 +1,6 @@
 import { classifyByAction, type MiniAppContext } from '@localixai/mini-app-sdk/backend'
 import { z } from 'zod'
-import { resolve } from 'node:path'
 import { templateIds } from '../shared/templates'
-import { RESUME_DIR } from '../shared/file-contract'
 import { idSchema } from '../shared/schema'
 import { exportDocument } from '../shared/format'
 import { resumeUri } from '../shared/resource-uri'
@@ -67,19 +65,10 @@ export function createResumeTool(ctx: MiniAppContext, service: ResumeService) {
   return ctx.defineTool({
     name: 'resume',
     label: 'Resume',
-    activeVerb: 'Working on a resume',
     description:
       'Create and edit structured resumes shared with the Resumes workbench. init {title, template?, document?} creates one; pass the whole content as document in that same call: {targetRole?, header: {name, headline, email, phone, location, links}, sections: [{type, entries: [{title, organization, location, start, end, body, bullets}]}]}. Write only fields with content; ids and empty fields are filled in. Section types: summary (one entry, body only), experience, internship, projects, organizations, education, certifications, skills/languages (title + comma-separated body, no bullets), custom. Dates YYYY or YYYY-MM; end "present" for ongoing. update {id, revision, operations} applies 1–50 operations; addEntry accepts a section type as sectionId. Results return ids, revision and notes about anything adjusted. guide lists fields per section and every operation; list, get (full content), history, restore, duplicate and export (text, markdown, json, yaml, lanjut) cover the rest. Do not invent qualifications for a real person.',
     inputSchema: toolInputSchema,
-    executionMode: 'sequential',
     mutates: true,
-    permissionPaths: (input) => {
-      const parsed = toolInputSchema.safeParse(input)
-      return parsed.success &&
-        ['init', 'update', 'duplicate', 'restore'].includes(parsed.data.action)
-        ? [resolve(ctx.cwd, RESUME_DIR)]
-        : []
-    },
     classify: classifyByAction({
       guide: { effect: 'read' },
       history: { effect: 'read' },

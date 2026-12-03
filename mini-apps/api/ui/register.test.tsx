@@ -44,22 +44,21 @@ describe('API request file integration', () => {
     expect(JSON.stringify(workspace?.agentContext)).toContain('never call it once per request')
   })
 
-  test('both tab kinds belong to a chat, and render nothing of a collection without one', () => {
-    // The collection lives in a chat's project. Registered 'global', the workspace followed the
-    // active chat and sent or saved against whichever project was on screen.
+  test('both tab kinds belong to a project, and render nothing of a collection without one', () => {
+    // The collection lives in a project. Registered 'global', the workspace followed the focus and
+    // sent or saved against whichever project was on screen.
     const workItems = register().workItems as WorkItemKindContribution[]
     const kinds = workItems.filter((item) => item.kind.startsWith('api:'))
     expect(kinds.map((item) => item.kind).sort()).toEqual(['api:request', 'api:workspace'])
     for (const kind of kinds) {
       expect(kind.scope).not.toBe('global')
-      // Outside a host provider `useWorkItemSessionId()` is null: an app-level placement.
+      // Outside a host provider `useWorkItemProjectId()` is null: an app-level placement.
       const html = renderToStaticMarkup(
         createElement(kind.Component, {
           item: { id: kind.kind, kind: kind.kind, title: 'x', payload: { name: 'x' } },
-          publishMessageContext: () => {},
         }),
       )
-      expect(html).toContain('from a chat')
+      expect(html).toContain('from a project')
     }
   })
 
@@ -71,7 +70,7 @@ describe('API request file integration', () => {
     ])
   })
 
-  test('maps nested files in the session collection back to request names', () => {
+  test('maps nested files in the project collection back to request names', () => {
     expect(
       requestNameFromFilePath('/workspace/LOCALIX-849/.localix/api/users/list.request.json'),
     ).toBe('users/list')

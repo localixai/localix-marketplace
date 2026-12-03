@@ -22,8 +22,7 @@ describe('warm-hidden DevOps work items', () => {
    */
   test('every browser-reachable module avoids the Node-only SDK barrel', () => {
     const chain = {
-      'kubernetes/ui/model/resourceLink.ts': read('../kubernetes/ui/model/resourceLink.ts'),
-      'kubernetes/backend/resource-nodes.ts': read('../kubernetes/backend/resource-nodes.ts'),
+      'kubernetes/backend/pod-watch-contract.ts': read('../kubernetes/backend/pod-watch-contract.ts'),
       'kubernetes/backend/errors.ts': read('../kubernetes/backend/errors.ts'),
       'kubernetes/backend/contracts.ts': read('../kubernetes/backend/contracts.ts'),
       'docker/backend/errors.ts': read('../docker/backend/errors.ts'),
@@ -37,12 +36,6 @@ describe('warm-hidden DevOps work items', () => {
       )
     }
 
-    expect(chain['kubernetes/ui/model/resourceLink.ts']).toContain(
-      '@localixai/mini-app-sdk/resource-refs',
-    )
-    expect(chain['kubernetes/backend/resource-nodes.ts']).toContain(
-      '@localixai/mini-app-sdk/resource-refs',
-    )
     expect(chain['kubernetes/backend/errors.ts']).toContain('@localixai/mini-app-sdk/typed-error')
     expect(chain['docker/backend/errors.ts']).toContain('@localixai/mini-app-sdk/typed-error')
   })

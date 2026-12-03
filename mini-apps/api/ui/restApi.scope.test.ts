@@ -48,14 +48,14 @@ describe('every request carries its scope', () => {
 
   test('no request builds its path any way but the builder bound to the caller’s session', async () => {
     const offenders = fetchTargets(await source()).filter(
-      (target) => !target.startsWith('u(sessionId)`'),
+      (target) => !target.startsWith('u(projectId)`'),
     )
     expect(
       offenders,
       offenders.length === 0
         ? ''
-        : 'A call built its own URL instead of using `u(sessionId)`, so it carries no ' +
-            'sessionId and the backend will resolve the collection under the API process’s cwd ' +
+        : 'A call built its own URL instead of using `u(projectId)`, so it carries no ' +
+            'projectId and the backend will resolve the collection under the API process’s cwd ' +
             'rather than the project the user is in:\n  ' +
             offenders.map((target) => target.slice(0, 80)).join('\n  '),
     ).toEqual([])
@@ -70,9 +70,9 @@ describe('every request carries its scope', () => {
   })
 
   test('the named session rides every path, after an existing query too', () => {
-    expect(u('chat-a')`/requests`).toBe('/rpc/api/requests?sessionId=chat-a')
+    expect(u('chat-a')`/requests`).toBe('/rpc/api/requests?projectId=chat-a')
     expect(u('chat a')`/requests/x/export?format=curl`).toBe(
-      '/rpc/api/requests/x/export?format=curl&sessionId=chat%20a',
+      '/rpc/api/requests/x/export?format=curl&projectId=chat%20a',
     )
   })
 })

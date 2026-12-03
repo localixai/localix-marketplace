@@ -10,12 +10,12 @@ import {
 } from './useKanbanTaskFilter'
 
 /**
- * Filter state cached at MODULE scope, per chat, so it survives the board tab's unmount.
+ * Filter state cached at MODULE scope, per project, so it survives the board tab's unmount.
  *
  * Opening a card and coming back remounts the board from scratch; without the cache every facet
- * reset on that round trip. Keyed by the chat because each chat has its own board: a label filter
- * picked on one chat's board has no meaning on another's, and applying it there would hide cards
- * for a reason nothing on screen explains.
+ * reset on that round trip. Keyed by the project because each project has its own board: a label
+ * filter picked on one project's board has no meaning on another's, and applying it there would
+ * hide cards for a reason nothing on screen explains.
  */
 const filterCache = new Map<string, KanbanFilterBag>()
 
@@ -29,15 +29,15 @@ const EMPTY_BAG = (): KanbanFilterBag => ({
 })
 
 /**
- * WHAT THE FILTERS ARE — the facet state of one chat's board and its survival across a remount.
+ * WHAT THE FILTERS ARE — the facet state of one project's board and its survival across a remount.
  * The derivation to card lists lives in `useKanbanTaskFilter`, which is pure.
  */
-export function useKanbanFilters(sessionId: string, tasks: KanbanTask[]) {
-  const [bag, setBag] = useState<KanbanFilterBag>(() => filterCache.get(sessionId) ?? EMPTY_BAG())
+export function useKanbanFilters(projectId: string, tasks: KanbanTask[]) {
+  const [bag, setBag] = useState<KanbanFilterBag>(() => filterCache.get(projectId) ?? EMPTY_BAG())
 
   useEffect(() => {
-    filterCache.set(sessionId, bag)
-  }, [sessionId, bag])
+    filterCache.set(projectId, bag)
+  }, [projectId, bag])
 
   const { labels, assignees, statsScoped, visible } = useKanbanTaskFilter(tasks, bag)
 

@@ -12,7 +12,7 @@ const SKILL = {
   'SKILL.md': '---\nname: build\ndescription: How to build.\n---\n\n# Build a Localix mini app\n\nOrder of work.\n',
   'references/data.md': 'Read this for collections.\n\n# Data\n',
   'references/canvas.md': 'Read this for boards on the canvas.\n\n# Canvas\n',
-  'examples/board/README.md': '# Board example\n\nA kanban per chat.\n',
+  'examples/board/README.md': '# Board example\n\nA kanban per project.\n',
   'examples/board/backend/index.ts': 'export const register = 1\n',
   'examples/board/ui/App.tsx': 'export function App() {}\n',
   'examples/board/ui/App.dom.test.tsx': 'test("moves", () => {})\n',
@@ -49,7 +49,7 @@ describe('mini-app doc', () => {
     expect(text).not.toContain('name: build')
     expect(text).toContain('mini-app doc canvas — Read this for boards on the canvas.')
     expect(text).toContain('mini-app doc data — Read this for collections.')
-    expect(text).toContain('mini-app doc board — A kanban per chat.')
+    expect(text).toContain('mini-app doc board — A kanban per project.')
   })
 
   test('prints a reference by its topic', async () => {
@@ -62,7 +62,7 @@ describe('mini-app doc', () => {
     const { context, output } = withSkill()
     expect(await runCli(['doc', 'board'], context)).toBe(0)
     const text = output()
-    expect(text).toContain('A kanban per chat.')
+    expect(text).toContain('A kanban per project.')
     expect(text).toContain('mini-app doc board/ui/App.tsx')
     expect(text).toContain('mini-app doc board/ui/App.dom.test.tsx')
     expect(text).not.toContain('dist/ui.js')

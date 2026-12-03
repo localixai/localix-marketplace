@@ -23,7 +23,7 @@ export function dropEffectFor(allowed: string): 'copy' | 'link' | 'move' {
 }
 
 export function useBoardIO(deps: {
-  sessionId: string
+  projectId: string
   space: SpaceDocument
   selected: ReadonlySet<string>
   commit: (ops: readonly SpaceOp[]) => void
@@ -44,7 +44,7 @@ export function useBoardIO(deps: {
         const paths = await miniAppFiles.pickFiles()
         if (paths.length === 0) return
         const items = paths.map((path) => ({ kind: 'path' as const, path, isDir: false }))
-        deps.commit(await opsFor(items, camera.centre(), deps.sessionId, deps.space))
+        deps.commit(await opsFor(items, camera.centre(), deps.projectId, deps.space))
       }, 'Could not add those files'),
     onPointerMove: (event: PointerEvent) => {
       pointer.current = camera.toBoard(event.clientX, event.clientY)
@@ -60,7 +60,7 @@ export function useBoardIO(deps: {
       event.preventDefault()
       const at = camera.toBoard(event.clientX, event.clientY)
       const transfer = event.dataTransfer
-      land(async () => opsFor(await incomingFromDrop(transfer), at, deps.sessionId, deps.space))
+      land(async () => opsFor(await incomingFromDrop(transfer), at, deps.projectId, deps.space))
     },
     onPaste: (event: ClipboardEvent) => {
       if (inField(event.target)) return
@@ -69,7 +69,7 @@ export function useBoardIO(deps: {
       const own = pasteOps(deps.space, event.clipboardData.getData('text/plain'), at)
       if (own) return deps.commit(own)
       const items = incomingFromPaste(event.clipboardData)
-      land(() => opsFor(items, at, deps.sessionId, deps.space))
+      land(() => opsFor(items, at, deps.projectId, deps.space))
     },
     onCopy: (event: ClipboardEvent) => {
       if (inField(event.target)) return

@@ -25,9 +25,9 @@ export interface RenameDraft {
  * auto-reconnect for the selected connection. The view stays JSX-only.
  */
 export function useDatabaseSidebar(
-  /** The chat whose tabs this navigator opens — the tab hosting it. Carried on the returned
-   *  state so every explorer action (menus, tree rows) opens into the same chat. */
-  sessionId: string,
+  /** The project whose tabs this navigator opens — the tab hosting it. Carried on the returned
+   *  state so every explorer action (menus, tree rows) opens into the same project. */
+  projectId: string,
   connectionModel: DbConnectionsState,
   {
     requestedConnectionId,
@@ -142,8 +142,8 @@ export function useDatabaseSidebar(
   }, [selectedIdEff, selectedConnected, ensureConnected])
 
   const openConsole = useCallback(
-    (conn: DbConnectionInfo) => openConsoleFor(sessionId, conn),
-    [sessionId],
+    (conn: DbConnectionInfo) => openConsoleFor(projectId, conn),
+    [projectId],
   )
 
   /** Select a connection for Explorer without opening a console tab. */
@@ -157,10 +157,10 @@ export function useDatabaseSidebar(
   const onClickConnection = useCallback(
     (conn: DbConnectionInfo) => {
       selectConnection(conn)
-      openDbConnection(sessionId, conn)
+      openDbConnection(projectId, conn)
       if (!conn.connected) void ensureConnected(conn.id)
     },
-    [sessionId, ensureConnected, selectConnection],
+    [projectId, ensureConnected, selectConnection],
   )
 
   // Open a table from its tree row or one of the explicit edit actions. Each table has
@@ -171,7 +171,7 @@ export function useDatabaseSidebar(
     (table: string, schemaName?: string, mode?: DbTableOpenMode) => {
       if (!selected) return
       openDbTable({
-        sessionId,
+        projectId,
         connectionId: selected.id,
         connectionName: connectionDisplayName(selected),
         dialect: selected.dialect,
@@ -182,22 +182,22 @@ export function useDatabaseSidebar(
         mode,
       })
     },
-    [sessionId, selected],
+    [projectId, selected],
   )
   const onInsertColumn = useCallback(
     (column: string) => {
       if (!selected) return
-      dbConsoleBus.send(sessionId, selected.id, { kind: 'insert-column', column })
+      dbConsoleBus.send(projectId, selected.id, { kind: 'insert-column', column })
     },
-    [sessionId, selected],
+    [projectId, selected],
   )
   const onOpenSql = useCallback(
     (sql: string) => {
       if (!selected) return
       openConsole(selected)
-      dbConsoleBus.send(sessionId, selected.id, { kind: 'set-query', sql })
+      dbConsoleBus.send(projectId, selected.id, { kind: 'set-query', sql })
     },
-    [sessionId, selected, openConsole],
+    [projectId, selected, openConsole],
   )
 
   const onConnected = useCallback(
@@ -264,7 +264,7 @@ export function useDatabaseSidebar(
   })
 
   return {
-    sessionId,
+    projectId,
     connections,
     loading,
     listError,

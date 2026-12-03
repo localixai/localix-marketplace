@@ -30,7 +30,7 @@ interface UseReaderPageLayoutOptions {
  * Owns the DOM-only contract for reflowed Reader pages.
  *
  * The hook deliberately knows nothing about books, persistence, API routes, or
- * agent context. Callers provide two DOM ports, a layout revision, a requested
+ * the agent. Callers provide two DOM ports, a layout revision, a requested
  * relative position, and a page-counter callback.
  */
 export function useReaderPageLayout({

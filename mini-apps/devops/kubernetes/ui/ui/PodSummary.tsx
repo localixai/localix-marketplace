@@ -7,12 +7,12 @@ import { openKubernetesNodeTabByName } from '../model/openTab'
 
 /** Stable pod identity/status fields shown between the action header and active view. */
 export function PodSummary({
-  sessionId,
+  projectId,
   pod,
   context,
 }: {
-  /** The pod tab's chat — the node tab opens beside it there. */
-  sessionId: string
+  /** The pod tab's project — the node tab opens beside it there. */
+  projectId: string
   pod: KubePod
   context?: string
 }) {
@@ -30,7 +30,7 @@ export function PodSummary({
             type="button"
             className="flex min-w-0 items-center gap-1 truncate text-text-soft underline decoration-border underline-offset-2 outline-none hover:text-foreground focus-ring"
             title={`Open node ${pod.node}`}
-            onClick={() => openKubernetesNodeTabByName(sessionId, pod.node, context)}
+            onClick={() => openKubernetesNodeTabByName(projectId, pod.node, context)}
           >
             <span className="truncate">{pod.node}</span>
             <ArrowUpRight className="size-3 shrink-0" />

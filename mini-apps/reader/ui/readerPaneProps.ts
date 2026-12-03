@@ -1,11 +1,9 @@
-import type { PublishMessageContext } from '@localixai/mini-app-sdk/ui'
-
 import type { ReaderSource } from '../shared/contracts'
 import type { ReaderTextTarget } from './model'
 
 /** What the workspace hands one reading pane. */
 export interface ReaderPaneProps {
-  sessionId: string
+  projectId: string
   path?: string
   mediaId?: string
   name?: string
@@ -24,5 +22,4 @@ export interface ReaderPaneProps {
   /** The source turned out to be unreadable — the owner drops it so a reopened
    *  Reader lands on the library instead of restoring the failure. */
   onUnreadable?: (source: ReaderSource) => void
-  publishMessageContext?: PublishMessageContext
 }

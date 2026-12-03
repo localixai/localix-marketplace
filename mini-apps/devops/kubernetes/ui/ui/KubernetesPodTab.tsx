@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import type { KubePod } from '../../backend/contracts'
 import { containerLabel, reconcileContainerSelection } from '../model/podContainers'
 import { useUsageMetrics } from '../model/useUsageMetrics'
@@ -14,8 +14,6 @@ import { PodTabHeader } from './PodTabHeader'
 import { PodPortForwards } from './PodPortForwards'
 import { PodSummary } from './PodSummary'
 import { PodTabContent } from './PodTabContent'
-import { resourceMessageBindingDraft, type PublishMessageContext } from '@localixai/mini-app-sdk/ui'
-import { buildK8sPodViewUri } from '../model/resourceLink'
 import { ConfirmDialog } from '@localixai/kit/confirm-dialog'
 
 /**
@@ -23,25 +21,23 @@ import { ConfirmDialog } from '@localixai/kit/confirm-dialog'
  * selected-view content, owner-scoped port forwards, and user actions.
  */
 export function KubernetesPodTab({
-  sessionId,
+  projectId,
   tabId,
   active = true,
   podName,
   namespace,
   context,
   initialPod,
-  publishMessageContext,
 }: {
-  /** The chat this tab belongs to (its work item's session) — where Exec opens its shell. */
-  sessionId: string
-  /** The tab's own work-item id as the host keyed it (`<id>@<session>`) — the forward owner. */
+  /** The project this tab belongs to (its work item's) — where Exec opens its shell. */
+  projectId: string
+  /** The tab's own work-item id as the host keyed it (`<id>@<scope>`) — the forward owner. */
   tabId: string
   active?: boolean
   podName: string
   namespace: string
   context?: string
   initialPod?: KubePod
-  publishMessageContext?: PublishMessageContext
 }) {
   const seededPod = podSnapshotMatches(initialPod, podName, namespace) ? initialPod : null
   const [view, setView] = useState<PodTabView>('logs')
@@ -67,13 +63,13 @@ export function KubernetesPodTab({
     view,
     container,
   })
-  // The tab's REAL id, not the bare `podTabWorkItemId`: a session tab is keyed `<id>@<session>`,
+  // The tab's REAL id, not the bare `podTabWorkItemId`: a project tab is keyed `<id>@<scope>`,
   // so the bare id never matched the closed tab the cleanup sees (its forwards outlived it), and
-  // the same pod open in two chats shared one owner — closing either stopped both chats' tunnels.
+  // the same pod open in two projects shared one owner — closing either stopped both tunnels.
   const forwardOwner = tabId
   const portForwards = usePodPortForwards(active, forwardOwner)
   const actions = usePodTabActions({
-    sessionId,
+    projectId,
     podName,
     namespace,
     context,
@@ -90,30 +86,6 @@ export function KubernetesPodTab({
     wantNodes: false,
   })
   const usage = podUsage.get(podUsageKey(namespace, podName))
-
-  useEffect(() => {
-    if (!publishMessageContext || !podName || !namespace) return
-    publishMessageContext({
-      strategy: 'replace',
-      bindings: [
-        resourceMessageBindingDraft({
-          uri: buildK8sPodViewUri({
-            context,
-            namespace,
-            name: podName,
-            view,
-            ...(view === 'logs' && container ? { container } : {}),
-            ...(view === 'logs' && content.previousLogs ? { previous: true } : {}),
-          }),
-          label: `${podName} ${view}${
-            view === 'logs' && container
-              ? ` · ${containerLabel(container)}${content.previousLogs ? ' · previous' : ''}`
-              : ''
-          }`,
-        }),
-      ],
-    })
-  }, [container, content.previousLogs, context, namespace, podName, publishMessageContext, view])
 
   const manualRefresh = () => {
     void seed.seedPod()
@@ -167,7 +139,7 @@ export function KubernetesPodTab({
         stopping={portForwards.stopping}
         onStop={(id) => void actions.stopForward(id)}
       />
-      {pod && <PodSummary sessionId={sessionId} pod={pod} context={context} />}
+      {pod && <PodSummary projectId={projectId} pod={pod} context={context} />}
 
       <div className="min-h-0 flex-1">
         <PodTabContent

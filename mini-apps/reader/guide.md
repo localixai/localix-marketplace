@@ -1,7 +1,7 @@
 _Use: Work with the books and long documents the person has opened in Reader (EPUB, MOBI/AZW3, FB2,
-CBZ, PDF, Markdown, HTML, text): answer about the chapter, page or passage they are reading, find
-where a book says something, or summarise a chapter. Use when a Reader chapter or passage is
-attached to the message, or when they name a book from their Reader shelf._
+CBZ, PDF, Markdown, HTML, text): answer about a chapter or passage, find where a book says
+something, or summarise a chapter. Use when they name a book from their Reader shelf, quote one, or
+ask about the book they are reading._
 
 # Work with books in Reader
 
@@ -10,21 +10,17 @@ read-only: you can list, outline, read and search books, nothing more. It has no
 book, turn a page, highlight or add a note, so never offer those. The person's highlights, notes
 and reading progress stay in Reader.
 
-## When the message carries Reader context
+## You do not see the open book
 
-While the person has a book open in Reader, their message carries the open chapter as a Reader
-resource, the passage on screen (or the numbered page, in page mode) and the text they selected, if
-any. Answer from that first; it is exactly what they are looking at. "This", "here" and "the
-selected part" mean the selection if there is one, otherwise the visible passage.
-
-An attached chapter is cut at 48,000 characters, with a note at the cut. For the rest of a long
-chapter, or any other chapter, use the tool.
+You do not see which book is open in Reader, which page is on screen or what the person selected.
+When they say "this book" or "this chapter", call `library`; if the shelf holds more than one
+candidate, ask which book they mean. When they paste a passage, `search` for a few of its words to
+find the chapter it comes from, then `read` around it.
 
 ## Which action, in which order
 
-Start with the `source` the attached resource gives you. Without one, call `library` to see the
-shelf: each book comes with the exact `source` to pass back. Do not rebuild a source from a path
-you guessed.
+Call `library` to see the shelf: each book comes with the exact `source` to pass back. Do not
+rebuild a source from a path you guessed.
 
 - `outline` with a `source`: title, author, format, word count and every chapter with its
   zero-based `index`. Use it to find which chapter to read.

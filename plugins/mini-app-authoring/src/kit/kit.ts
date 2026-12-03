@@ -7,8 +7,11 @@ import { MANIFEST_FILE } from '../lib/manifest-file'
 
 /** The reference mini app every scaffold forks: this plugin's `template/`. */
 export const PLUGIN_TEMPLATE = resolve(import.meta.dir, '../../template')
-/** The mini app API that first has the app layer (`createMiniApp`, collections, `screenUi`) the plugin teaches. */
-export const APP_LAYER_API_VERSION = 2
+/**
+ * The mini app API the plugin teaches: the app layer (`createMiniApp`, collections, `screenUi`)
+ * scoped by project, with the agent reaching the app only through its tools (API 3).
+ */
+export const APP_LAYER_API_VERSION = 3
 
 /** The build skill `mini-app doc` prints: its SKILL.md, its references and its example apps. */
 export const PLUGIN_BUILD_SKILL = resolve(import.meta.dir, '../../skills/build')

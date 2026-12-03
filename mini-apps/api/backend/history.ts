@@ -8,10 +8,10 @@
  * a very different privacy contract from the redacted-specs-only file the store keeps. Losing
  * history on restart is the accepted price, and the UI says "recent", not "all".
  *
- * Keyed per user × session × request name and capped as a ring: newest first, oldest dropped. Held on
- * `globalThis` like the singleton's other state, so the boot load and per-run tool loads (fresh
- * module instances — see singleton.ts) append to the SAME history, and an agent's send shows up
- * in the workbench's dropdown next to the user's own.
+ * Keyed per user × project × request name and capped as a ring: newest first, oldest dropped.
+ * Held on `globalThis` like the singleton's other state, so the boot load and per-run tool loads
+ * (fresh module instances — see singleton.ts) append to the SAME history, and an agent's send
+ * shows up in the workbench's dropdown next to the user's own.
  */
 
 import type { HistorySource, SendResponse } from './contracts'
@@ -36,10 +36,10 @@ export interface HistoryEntry {
 const CAP = 10
 
 /**
- * Global bounds, because the per-request ring alone bounded nothing: keys are user × session ×
- * request and were only ever dropped by a delete or a rename, so every session that sent a request
+ * Global bounds, because the per-request ring alone bounded nothing: keys are user × project ×
+ * request and were only ever dropped by a delete or a rename, so every project that sent a request
  * added a ring of up to ten bodies (each up to the 1 MB send cap) that lived until the process
- * exited — an agent calling `api_client` across many sessions grew the API process without limit.
+ * exited — an agent calling `api_client` across many projects grew the API process without limit.
  * Keys are kept in least-recently-SENT order (the Map's insertion order, refreshed on each send),
  * and eviction takes the oldest entry of the stalest key until both bounds hold.
  */
@@ -58,8 +58,8 @@ function state(): HistoryState {
   return (g[GLOBAL_KEY] ??= { nextId: 1, byKey: new Map() })
 }
 
-const keyOf = (userId: string, name: string, sessionId?: string) =>
-  `${userId}\u0000${sessionId ?? ''}\u0000${name}`
+const keyOf = (userId: string, name: string, projectId?: string) =>
+  `${userId}\u0000${projectId ?? ''}\u0000${name}`
 
 /**
  * Drop the whole ring — a TEST seam, and the reason it exists is `scripts/test-globals-guard.ts`:
@@ -83,10 +83,10 @@ export function recordSend(
   response: SendResponse,
   source: HistorySource,
   spec?: RequestSpec,
-  sessionId?: string,
+  projectId?: string,
 ): void {
   const s = state()
-  const key = keyOf(userId, name, sessionId)
+  const key = keyOf(userId, name, projectId)
   const list = s.byKey.get(key) ?? []
   list.unshift({
     id: s.nextId++,
@@ -125,19 +125,19 @@ function evict(s: HistoryState, keep: string): void {
 export const HISTORY_LIMITS = { maxKeys: MAX_KEYS, maxBodyChars: MAX_BODY_CHARS } as const
 
 /** Newest first. A request with no sends yet is an empty list, not an error. */
-export function listHistory(userId: string, name: string, sessionId?: string): HistoryEntry[] {
-  return [...(state().byKey.get(keyOf(userId, name, sessionId)) ?? [])]
+export function listHistory(userId: string, name: string, projectId?: string): HistoryEntry[] {
+  return [...(state().byKey.get(keyOf(userId, name, projectId)) ?? [])]
 }
 
 /** A deleted request must not resurrect its responses under a later namesake. */
-export function dropHistory(userId: string, name: string, sessionId?: string): void {
-  state().byKey.delete(keyOf(userId, name, sessionId))
+export function dropHistory(userId: string, name: string, projectId?: string): void {
+  state().byKey.delete(keyOf(userId, name, projectId))
 }
 
 /** A rename keeps its history — the responses were this request's, whatever it is called now. */
-export function renameHistory(userId: string, from: string, to: string, sessionId?: string): void {
+export function renameHistory(userId: string, from: string, to: string, projectId?: string): void {
   const s = state()
-  const list = s.byKey.get(keyOf(userId, from, sessionId))
-  s.byKey.delete(keyOf(userId, from, sessionId))
-  if (list) s.byKey.set(keyOf(userId, to, sessionId), list)
+  const list = s.byKey.get(keyOf(userId, from, projectId))
+  s.byKey.delete(keyOf(userId, from, projectId))
+  if (list) s.byKey.set(keyOf(userId, to, projectId), list)
 }

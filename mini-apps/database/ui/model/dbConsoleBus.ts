@@ -12,9 +12,9 @@
  * opened and hasn't mounted yet) is buffered per connection and drained on the next
  * subscribe, so opening a table in a fresh console isn't lost to the mount race.
  *
- * Addressed by CHAT and connection. A console is a session tab, so two chats can each hold one
- * for the same connection; keyed by connection alone, "open this query" from chat A also replaced
- * the draft in chat B's console, kept warm in the background.
+ * Addressed by PROJECT and connection. A console is a project tab, so two projects can each hold
+ * one for the same connection; keyed by connection alone, "open this query" from project A also
+ * replaced the draft in project B's console, kept warm in the background.
  */
 
 export type DbConsoleCommand =
@@ -27,12 +27,12 @@ type Listener = (cmd: DbConsoleCommand) => void
 const listeners = new Map<string, Set<Listener>>()
 const pending = new Map<string, DbConsoleCommand>()
 
-const keyOf = (sessionId: string, connectionId: string) => `${sessionId}\u0000${connectionId}`
+const keyOf = (projectId: string, connectionId: string) => `${projectId}\u0000${connectionId}`
 
 export const dbConsoleBus = {
-  /** Ask the chat's console bound to `connectionId` to run a command. Buffered if none is live. */
-  send(sessionId: string, connectionId: string, cmd: DbConsoleCommand): void {
-    const key = keyOf(sessionId, connectionId)
+  /** Ask the project's console bound to `connectionId` to run a command. Buffered if none is live. */
+  send(projectId: string, connectionId: string, cmd: DbConsoleCommand): void {
+    const key = keyOf(projectId, connectionId)
     const set = listeners.get(key)
     if (set && set.size > 0) {
       set.forEach((l) => l(cmd))
@@ -40,9 +40,9 @@ export const dbConsoleBus = {
     }
     pending.set(key, cmd)
   },
-  /** A console tab subscribes for its own chat and connection; drains any buffered command. */
-  subscribe(sessionId: string, connectionId: string, listener: Listener): () => void {
-    const key = keyOf(sessionId, connectionId)
+  /** A console tab subscribes for its own project and connection; drains any buffered command. */
+  subscribe(projectId: string, connectionId: string, listener: Listener): () => void {
+    const key = keyOf(projectId, connectionId)
     let set = listeners.get(key)
     if (!set) {
       set = new Set()

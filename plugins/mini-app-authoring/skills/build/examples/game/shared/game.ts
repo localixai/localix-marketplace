@@ -1,5 +1,4 @@
 import { agentWaitSchema, type AgentWait } from '@localixai/mini-app-sdk/agent-wait'
-import { OPPONENTS, opponentSchema, type Opponent } from '@localixai/mini-app-sdk/opponent'
 import { z } from 'zod'
 
 /**
@@ -7,8 +6,7 @@ import { z } from 'zod'
  * file, so none of them can disagree about where a chip lands or who has won. No storage, no
  * clock, no React: every rule is tested in milliseconds (`game.test.ts`).
  *
- * The person plays `you`, the other side plays `agent`: the agent in the chat, or the decision
- * model the person picked (`opponent`). The side is the same either way.
+ * The person plays `you`, the other side plays `agent`: the agent working in the project's chat.
  *
  * The board is 6 rows by 7 columns, stored row by row from the TOP: cell `row * 7 + column`.
  * Columns are 0–6 here and numbered 1–7 wherever a person or the agent reads them.
@@ -24,7 +22,7 @@ export const PLAYERS = ['you', 'agent'] as const
 export type Player = (typeof PLAYERS)[number]
 export type Cell = Player | null
 
-export { OPPONENTS, type AgentWait, type Opponent }
+export type { AgentWait }
 
 const column = z
   .number()
@@ -65,11 +63,9 @@ export const gameSchema = z.object({
   /** The four cells of the winning run, in order. */
   line: z.array(z.number().int()).length(RUN).nullable(),
   moves: z.array(moveSchema).max(COLUMNS * ROWS),
-  /** While the other side owes a move: when it was asked and whether it can answer. */
+  /** While the agent owes a move: when it was asked and whether it can answer. */
   waiting: agentWaitSchema.nullable(),
   record: recordSchema,
-  /** Who plays the other side; null until the table settles it (the backend does, on first read). */
-  opponent: opponentSchema,
   startedAt: z.string(),
 })
 export type Game = z.infer<typeof gameSchema>
@@ -86,7 +82,6 @@ export function newGame(input: {
   first: Player
   now: string
   record?: GameRecord
-  opponent?: Opponent | null
 }): Game {
   return {
     id: input.id,
@@ -98,7 +93,6 @@ export function newGame(input: {
     moves: [],
     waiting: null,
     record: input.record ?? EMPTY_RECORD,
-    opponent: input.opponent ?? null,
     startedAt: input.now,
   }
 }

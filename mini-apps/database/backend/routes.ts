@@ -72,9 +72,9 @@ async function connectionJson(c: Context, run: () => Promise<DbConnectionInfo | 
  * userId); every read/write is ownership-gated by the user identity injected into
  * the generic mini app route context by the host. Query
  * errors surface as 400 with the engine message so the console can render them.
- * Asking the agent about a query is a plain chat message (the console links the
- * connection as `@resource:` + the SQL into the composer) — there is no bespoke
- * aux-LLM text-to-SQL route here.
+ * Asking the agent about a query is a plain chat message; the agent reaches the
+ * connection through the `database_client` tool. There is no bespoke aux-LLM
+ * text-to-SQL route here.
  */
 export function createDatabaseRoutes(service: DatabaseService) {
   const app = new Hono<MiniAppRouteContext>()

@@ -48,13 +48,13 @@ function blankOf(type: RequestAuth['type']): RequestAuth {
 }
 
 export function AuthEditor({
-  sessionId,
+  projectId,
   name,
   auth: stored,
   onSaved,
 }: {
-  /** The chat whose project holds the request — its tab's session. */
-  sessionId: string
+  /** The project that holds the request — its tab's own. */
+  projectId: string
   name: string
   /** The REDACTED stored auth — a literal secret arrives as `••••••`, a reference reads through. */
   auth: RequestAuth
@@ -86,7 +86,7 @@ export function AuthEditor({
     setSaving(true)
     setError(null)
     void restApi
-      .setAuth(sessionId, name, draft)
+      .setAuth(projectId, name, draft)
       .then((response) => {
         // A typed literal comes back only as its vault reference/mask. Replace the browser draft
         // immediately so the literal is not retained in component memory after it is vaulted.

@@ -21,7 +21,7 @@ function describeFailure(cause: unknown, write: boolean) {
 
 /** A late poll must not overwrite navigation or a saved answer with older course state. */
 export function useLearningCourse(
-  sessionId: string,
+  projectId: string,
   courseId: string,
   visible: boolean,
   initialResourceUri?: string,
@@ -38,7 +38,7 @@ export function useLearningCourse(
   const writing = useRef(false)
   const applied = useRef<string | null>(null)
   // Another course starts from nothing: reset while rendering, not in an effect afterwards.
-  const scope = `${sessionId}\u0000${courseId}`
+  const scope = `${projectId}\u0000${courseId}`
   const [loadedScope, setLoadedScope] = useState(scope)
   if (loadedScope !== scope) {
     setLoadedScope(scope)
@@ -54,7 +54,7 @@ export function useLearningCourse(
     if (writing.current) return Promise.resolve()
     const sequence = ++request.current
     return learningApi
-      .get(sessionId, courseId)
+      .get(projectId, courseId)
       .then(
         (next) => {
           if (sequence !== request.current) return
@@ -70,7 +70,7 @@ export function useLearningCourse(
       .finally(() => {
         if (sequence === request.current) setLoading(false)
       })
-  }, [sessionId, courseId])
+  }, [projectId, courseId])
   useEffect(() => {
     invalidate()
     writing.current = false
@@ -78,7 +78,7 @@ export function useLearningCourse(
     void refresh()
     return invalidate
   }, [refresh, invalidate])
-  useCourseChanges(sessionId, visible, refresh)
+  useCourseChanges(projectId, visible, refresh)
   const run = useCallback(async (change: () => Promise<LearningCourse | null>) => {
     if (writing.current) throw new Error('A course change is already being saved')
     writing.current = true
@@ -102,12 +102,12 @@ export function useLearningCourse(
   const choose = useCallback(
     async (lessonId: string, stepId?: string) => {
       try {
-        await run(() => learningApi.setActive(sessionId, courseId, lessonId, stepId))
+        await run(() => learningApi.setActive(projectId, courseId, lessonId, stepId))
       } catch {
         /* Reported above. */
       }
     },
-    [run, sessionId, courseId],
+    [run, projectId, courseId],
   )
   useEffect(() => {
     if (!course || !initialResourceUri || applied.current === initialResourceUri || busy) return
@@ -130,13 +130,13 @@ export function useLearningCourse(
   const submitAnswer = async (stepId: string, evidence: StepEvidence) => {
     if (!location) return
     await run(() =>
-      learningApi.completeStep(sessionId, courseId, location.lesson.id, stepId, evidence),
+      learningApi.completeStep(projectId, courseId, location.lesson.id, stepId, evidence),
     )
   }
   const submitPractice = async (stepId: string, response: string) => {
     if (!location) return
     await run(() =>
-      learningApi.submitPractice(sessionId, courseId, location.lesson.id, stepId, response),
+      learningApi.submitPractice(projectId, courseId, location.lesson.id, stepId, response),
     )
   }
   const forward = async (recalled: boolean) => {
@@ -144,7 +144,7 @@ export function useLearningCourse(
     try {
       await run(async () => {
         const stepped = await learningApi.completeStep(
-          sessionId,
+          projectId,
           courseId,
           location.lesson.id,
           step.id,
@@ -153,14 +153,14 @@ export function useLearningCourse(
         const followingStep =
           location.lesson.steps[location.lesson.steps.findIndex((item) => item.id === step.id) + 1]
         if (followingStep)
-          return learningApi.setActive(sessionId, courseId, location.lesson.id, followingStep.id)
-        const finished = await learningApi.updateProgress(sessionId, courseId, {
+          return learningApi.setActive(projectId, courseId, location.lesson.id, followingStep.id)
+        const finished = await learningApi.updateProgress(projectId, courseId, {
           lessonId: location.lesson.id,
           status: 'completed',
         })
         const following = nextLesson(finished, location.lesson.id)
         return following
-          ? learningApi.setActive(sessionId, courseId, following.lesson.id)
+          ? learningApi.setActive(projectId, courseId, following.lesson.id)
           : stepped && finished
       })
     } catch {

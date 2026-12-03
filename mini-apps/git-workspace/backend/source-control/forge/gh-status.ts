@@ -28,7 +28,7 @@ import { runGh } from './gh-cli'
 import { runGit } from '../git/cli'
 
 /** Installed/authed are near-static and a repo's identity rarely changes, but the UI re-asks on
- * every session/repo/branch change — one minute coalesces those bursts. */
+ * every project/repo/branch change — one minute coalesces those bursts. */
 const DEFAULT_STATUS_TTL_MS = 60_000
 
 export interface GhStatusProbeOptions {

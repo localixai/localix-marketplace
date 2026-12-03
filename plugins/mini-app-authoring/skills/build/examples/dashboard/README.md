@@ -18,7 +18,7 @@ a trend, targets, insights. Its pattern: one collection, **one pure `summarize`*
 4. `backend/expenses.ts`: the collection; the date default is filled in `create`.
 5. `backend/index.ts`: `register`, with the custom `/summary` route.
 6. `backend/tools.ts`: the record and report tools, and the write-tool shape.
-7. `ui/App.tsx`: `usePolledSnapshot`, `StatSection`/`StatCard`, `DistributionChart`, `TrendChart` (`bucketLabel="month"`), the states and the agent context.
+7. `ui/App.tsx`: `usePolledSnapshot`, `StatSection`/`StatCard`, `DistributionChart`, `TrendChart` (`bucketLabel="month"`) and the states.
 8. `ui/parts.tsx`: `BudgetRow` (a `ProgressBar` with tone) and the loading skeleton.
 9. `ui/register.tsx` and `guide.md`: the tab, and how the agent uses the tools.
 10. Tests: `shared/*.test.ts` (math and wording), `backend/index.test.ts` (tools and route agree), `ui/App.dom.test.tsx` (figures, tone, states).

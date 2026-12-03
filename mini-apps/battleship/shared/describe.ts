@@ -2,8 +2,7 @@ import { shotsBy, type PlayerView, type GameRecord, type Shot } from './game'
 import { SIZE, cellName, knownCells, neighbours, shipAt, type Ship } from './rules'
 
 /**
- * The game as TEXT for the agent — tool results, the wake that asks for its shot, and the context
- * the view publishes. It is built ONLY from a {@link PlayerView} for the agent's side, never from
+ * The game as TEXT for the agent — tool results and the wake that asks for its shot. It is built ONLY from a {@link PlayerView} for the agent's side, never from
  * the whole game, so the user's fleet cannot reach the agent: the type offers no field that holds
  * it. The one place a whole fleet appears is the agent's own.
  */
@@ -67,7 +66,7 @@ export function sinceLastTurn(view: PlayerView): string[] {
 
 /**
  * The running score at this table, from the agent's side — so a woken turn knows the history of
- * this chat's games without reading them back from a transcript that checkpoints may have folded.
+ * this project's games without reading them back from a transcript that checkpoints may have folded.
  */
 export function recordLine(record: GameRecord): string | null {
   if (record.won + record.lost === 0) return null
@@ -79,7 +78,7 @@ export function statusLine(view: PlayerView): string {
   if (view.status === 'won') return 'The user won — your whole fleet is sunk.'
   if (view.status === 'lost') return 'You won — the user’s whole fleet is sunk.'
   if (view.turn === 'you') return 'The user’s shot.'
-  return view.opponent === 'decision' ? 'The decision model’s shot.' : 'Your shot.'
+  return 'Your shot.'
 }
 
 /**
@@ -98,42 +97,12 @@ export function suggestedCells(view: PlayerView): number[] {
   return [...candidates].sort((a, b) => a - b)
 }
 
-/**
- * The board as the PERSON sees it, told to the agent — the message context published beside the
- * board. The person's view holds their fleet, which the agent must never read, so this names only
- * what both sides already know: the shots and their results, the score, whose turn it is.
- */
-export function describeForChat(view: PlayerView): string {
-  const tally = (by: Shot['by']) => {
-    const shots = view.shots.filter((shot) => shot.by === by)
-    const hits = shots.filter((shot) => shot.result !== 'miss').length
-    return `${shots.length} shots, ${hits} hits, ${shots.filter((s) => s.result === 'sunk').length} ships sunk`
-  }
-  const status =
-    view.status === 'won'
-      ? 'The user won — your whole fleet is sunk.'
-      : view.status === 'lost'
-        ? 'You won — the user’s whole fleet is sunk.'
-        : view.turn === 'you'
-          ? 'The user’s shot.'
-          : 'Your shot.'
-  return [
-    'Battleship — the user’s board, as they see it. Their fleet is hidden from you.',
-    status,
-    ...(recordLine(view.record) ? [recordLine(view.record)!] : []),
-    `The user so far: ${tally('you')}. You so far: ${tally('agent')}.`,
-    ...view.shots.slice(-3).map(shotLine),
-  ].join('\n')
-}
-
 /** Everything the agent needs to act, from its own side's view only. */
 export function describeGame(view: PlayerView): string {
   const suggested = suggestedCells(view)
   const shotsAtAgent = shotsBy(view, 'you')
   return [
-    view.opponent === 'decision'
-      ? 'Battleship — the decision model fires from your side against the user. You do not fire at this table; the user can switch the opponent back to you on the board.'
-      : 'Battleship — you play against the user. Each side fires in turn; a hit earns another shot.',
+    'Battleship — you play against the user. Each side fires in turn; a hit earns another shot.',
     ...(recordLine(view.record) ? [recordLine(view.record)!] : []),
     ...sinceLastTurn(view),
     statusLine(view),

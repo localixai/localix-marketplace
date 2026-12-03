@@ -9,9 +9,9 @@ import {
   TrendingDown,
   TrendingUp,
 } from 'lucide-react'
-import { tonedIcon, type IconComponent, type MenuEntry } from '@localixai/mini-app-sdk/ui'
+import { toast, tonedIcon, type IconComponent, type MenuEntry } from '@localixai/mini-app-sdk/ui'
 import { cn } from '@localixai/mini-app-sdk/ui/classes'
-import { useWorkItemSessionId } from '@localixai/mini-app-sdk/ui/work-item-session'
+import { useWorkItemProjectId } from '@localixai/mini-app-sdk/ui/work-item-project'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -34,8 +34,8 @@ import {
  * "Analyze" — the AI technical-analysis request, the third control in the chart's top-right
  * cluster beside the chart-type and indicator menus (whose trigger it mirrors). Four picks a
  * trade plan cannot be written without (style, playbook, directional bias, risk), two toggles,
- * then ONE action: the composed task is sent to the agent at once, which sets the chart up via
- * the chart tools and answers with entries/TP/SL in the thread.
+ * then ONE action: the composed task is sent at once to the agent of the chart's project, which
+ * sets the chart up via the chart tools and answers with entries/TP/SL in the project's chat.
  *
  * It was a popover FORM: four labelled segmented rows, two checkboxes and a pinned button, under
  * a live "current read" block. The segments squeezed four options into a 20rem column, each pick
@@ -158,9 +158,8 @@ export function ChartAnalysisMenu({
   /** ADD these canonical ids to the chart (the strategy kit) — the "set up chart" toggle. */
   onApplyIndicators: (ids: readonly string[]) => void
 }) {
-  // The chat this chart's tab belongs to — the analysis is submitted THERE, never to the chat
-  // that happens to be on screen.
-  const sessionId = useWorkItemSessionId()
+  // The project this chart's tab belongs to — the analysis goes to THAT project's agent.
+  const projectId = useWorkItemProjectId()
   const [open, setOpen] = useState(false)
   // Seed from the last-used settings (global habit); persisted below so a repeat user keeps them.
   const [prefs] = useState(loadAnalysisPrefs)
@@ -177,14 +176,14 @@ export function ChartAnalysisMenu({
   }, [style, strategy, bias, risk, setupChart, biasAware])
 
   const ask = () => {
-    if (!sessionId) return
+    if (!projectId) return
     // Put the playbook's kit on the chart FIRST, so the task's "the chart shows …" claim is true
     // by the time the agent reads it.
     const applied = kit && setupChart ? kit : []
     if (applied.length > 0) onApplyIndicators(applied)
     const merged = [...new Set([...activeIndicators, ...applied])]
-    runAnalysis(
-      sessionId,
+    void runAnalysis(
+      projectId,
       { connectionId: market.connectionId, symbol: market.symbol },
       {
         timeframe: market.timeframe,
@@ -196,6 +195,11 @@ export function ChartAnalysisMenu({
         biasAware,
       },
     )
+      .then((outcome) => {
+        // A project with no chat open has no agent to wake: say so instead of losing the click.
+        if (outcome.status !== 'delivered') toast.error(outcome.reason)
+      })
+      .catch((error: unknown) => toast.error(error instanceof Error ? error.message : String(error)))
   }
 
   const entries: MenuEntry[] = [
@@ -230,11 +234,11 @@ export function ChartAnalysisMenu({
       id: 'ask',
       label: 'Ask agent',
       icon: Sparkles,
-      // No chat behind this chart means no agent to run it.
-      description: sessionId
+      // No project behind this chart means no agent to run it.
+      description: projectId
         ? 'Sets up the chart and answers with a trade plan'
-        : 'No chat behind this chart',
-      disabled: !sessionId,
+        : 'No project behind this chart',
+      disabled: !projectId,
       onSelect: ask,
     },
   ]

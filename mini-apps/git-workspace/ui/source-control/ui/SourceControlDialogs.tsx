@@ -32,7 +32,7 @@ export interface SourceControlConfirms {
  * the tab, which made the tab the owner of three unrelated dialogs' state on top of its layout.
  */
 export function useSourceControlConfirms(
-  sessionId: string | null,
+  projectId: string | null,
   nuke: (removeUntracked: boolean) => Promise<void>,
 ): SourceControlConfirms {
   const [pendingDiscard, setPendingDiscard] = useState<DiscardRequest | null>(null)
@@ -43,17 +43,17 @@ export function useSourceControlConfirms(
   const store = useSourceControlStore.getState()
 
   const confirmDiscard = () => {
-    if (!sessionId || !pendingDiscard) return
+    if (!projectId || !pendingDiscard) return
     const { paths, repoRoot } = pendingDiscard
     setPendingDiscard(null)
-    void guardGit('Could not discard changes', () => store.discard(sessionId, paths, repoRoot))
+    void guardGit('Could not discard changes', () => store.discard(projectId, paths, repoRoot))
   }
 
   const confirmStashDrop = () => {
-    if (!sessionId || !pendingStashDrop) return
+    if (!projectId || !pendingStashDrop) return
     const { index } = pendingStashDrop
     setPendingStashDrop(null)
-    void guardGit('Could not drop the stash', () => store.dropStash(sessionId, index))
+    void guardGit('Could not drop the stash', () => store.dropStash(projectId, index))
   }
 
   const confirmNuke = () => {

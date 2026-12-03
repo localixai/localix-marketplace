@@ -2,7 +2,7 @@
  * REDACTION — what a stored request looks like to anything outside this process.
  *
  * (This file used to own a per-user entity store under `~/.localix` as well. Requests now live as
- * session-owned JSON under the workspace's ignored `.localix/` directory, and that store refuses
+ * project-owned JSON under the workspace's ignored `.localix/` directory, and that store refuses
  * a literal credential outright rather than persisting one. What is left here is the vocabulary
  * both sides still need.)
  *

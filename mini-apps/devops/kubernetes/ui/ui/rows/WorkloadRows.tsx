@@ -25,12 +25,11 @@ function RowMenu({ menu, children }: { menu: MenuEntry[]; children: React.ReactN
     </ContextMenu>
   )
 }
-import { ResourceDragRow } from '../../../../ui/ResourceDragRow'
+import { OpenableRow } from '../../../../ui/OpenableRow'
 import { formatResourceAge } from '../../../../ui/model/resourceAge'
 import { KUBERNETES_RESOURCE_GRID } from '../KubernetesListHeader'
-import { buildK8sPodUri, buildK8sWorkloadUri } from '../../model/resourceLink'
 
-/** One deployment: ready-replicas count, draggable describe+events surface, and
+/** One deployment: ready-replicas count, openable describe+events surface, and
  * hover-revealed Scale + Restart-rollout actions, also on the row's context menu. */
 export function DeploymentRow({
   dep,
@@ -48,14 +47,6 @@ export function DeploymentRow({
   onRestart: () => void
 }) {
   const age = formatResourceAge(dep.createdAt)
-  const resourceUri = context
-    ? buildK8sWorkloadUri({
-        context,
-        namespace: dep.namespace,
-        kind: 'deployment',
-        name: dep.name,
-      })
-    : undefined
   return (
     <RowMenu
       menu={[
@@ -65,9 +56,7 @@ export function DeploymentRow({
         { id: 'restart', label: 'Restart rollout…', icon: RotateCw, onSelect: onRestart },
       ]}
     >
-      <ResourceDragRow
-        uri={resourceUri}
-        label={dep.name}
+      <OpenableRow
         onOpen={onOpen}
         className={cn(
           KUBERNETES_RESOURCE_GRID,
@@ -76,7 +65,6 @@ export function DeploymentRow({
       >
         <button
           type="button"
-          data-resource-drag-surface
           className="flex min-w-0 items-center gap-2 rounded-sm text-left outline-none focus-ring"
           title={`${dep.name}\nOpen describe + events`}
           onClick={onOpen}
@@ -113,12 +101,12 @@ export function DeploymentRow({
             <RotateCw className="size-3" />
           </IconButton>
         </span>
-      </ResourceDragRow>
+      </OpenableRow>
     </RowMenu>
   )
 }
 
-/** One service: type + ports subtitle, cluster IP, and a draggable describe+events
+/** One service: type + ports subtitle, cluster IP, and an openable describe+events
  * surface. */
 export function ServiceRow({
   svc,
@@ -132,21 +120,11 @@ export function ServiceRow({
   onOpen: () => void
 }) {
   const age = formatResourceAge(svc.createdAt)
-  const resourceUri = context
-    ? buildK8sWorkloadUri({
-        context,
-        namespace: svc.namespace,
-        kind: 'service',
-        name: svc.name,
-      })
-    : undefined
   return (
     <RowMenu
       menu={[{ id: 'open', label: 'Open describe + events', icon: NetworkIcon, onSelect: onOpen }]}
     >
-      <ResourceDragRow
-        uri={resourceUri}
-        label={svc.name}
+      <OpenableRow
         onOpen={onOpen}
         className={cn(
           KUBERNETES_RESOURCE_GRID,
@@ -155,7 +133,6 @@ export function ServiceRow({
       >
         <button
           type="button"
-          data-resource-drag-surface
           className="flex min-w-0 items-center gap-2 rounded-sm text-left outline-none focus-ring"
           title={`${svc.name}\nOpen describe + events`}
           onClick={onOpen}
@@ -179,7 +156,7 @@ export function ServiceRow({
           {age ? ` · ${age}` : ''}
         </span>
         <span data-resource-column="action" aria-hidden="true" />
-      </ResourceDragRow>
+      </OpenableRow>
     </RowMenu>
   )
 }
@@ -198,9 +175,6 @@ export function PortForwardRow({
 }) {
   const age = formatResourceAge(pf.createdAt)
   const resolvedContext = pf.context || context
-  const resourceUri = resolvedContext
-    ? buildK8sPodUri({ context: resolvedContext, namespace: pf.namespace, name: pf.pod })
-    : undefined
   return (
     <RowMenu
       menu={[
@@ -215,9 +189,7 @@ export function PortForwardRow({
         },
       ]}
     >
-      <ResourceDragRow
-        uri={resourceUri}
-        label={pf.pod}
+      <OpenableRow
         onOpen={onOpen}
         className={cn(
           KUBERNETES_RESOURCE_GRID,
@@ -226,7 +198,6 @@ export function PortForwardRow({
       >
         <button
           type="button"
-          data-resource-drag-surface
           className="flex min-w-0 items-center gap-2 rounded-sm text-left outline-none focus-ring"
           title={`${pf.pod}\n127.0.0.1:${pf.localPort} → ${pf.podPort}`}
           onClick={onOpen}
@@ -256,7 +227,7 @@ export function PortForwardRow({
             <Square className="size-3" />
           </IconButton>
         </span>
-      </ResourceDragRow>
+      </OpenableRow>
     </RowMenu>
   )
 }

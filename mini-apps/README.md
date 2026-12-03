@@ -32,7 +32,7 @@ span several.
 | [Documents](documents/)         | Extraction, generation, viewers, tables, and charts.          |
 | [Learning Studio](learning/)    | File-authored courses, lessons, assessment, and progress.     |
 | [Project Space](project-space/) | Shared notes and live file cards on a canvas.                 |
-| [Reader](reader/)               | Local books and documents with annotations and agent context. |
+| [Reader](reader/)               | Local books and documents with annotations the agent can search. |
 | [Resumes](resume/)              | Resume fields, templates, preview, and document export.       |
 | [Trading](trading/)             | Public market data; no order placement.                       |
 
@@ -42,19 +42,19 @@ span several.
 | --------------------- | ------------------------------------------------------ |
 | [API Client](api/)    | HTTP requests, collections, and environments.          |
 | [Git](git-workspace/) | Source control, diffs, branches, and forge operations. |
-| [Kanban](kanban/)     | A passive task board per chat.                         |
+| [Kanban](kanban/)     | A passive task board per project.                      |
 
 ## Games
 
 | Mini app                                    | Product surface                                    |
 | ------------------------------------------- | -------------------------------------------------- |
-| [2048](game-2048/)                          | A board controlled by the user or agent in a chat. |
+| [2048](game-2048/)                          | A board per project, played by you or the agent.   |
 | [Battleship](battleship/)                   | Fleet placement, shots, and agent-opponent play.   |
 | [Checkers](checkers/)                       | Legal moves and agent-opponent play.               |
 | [Chess](chess/)                             | Legal moves and agent-opponent play.               |
-| [Rock Paper Scissors](rock-paper-scissors/) | Sealed moves against the agent, checked by digest. |
-| [Snake](snake/)                             | A per-chat board steered by the user or a model.   |
-| [Tic-Tac-Toe](tic-tac-toe/)                 | A per-chat board and agent-opponent play.          |
+| [Rock Paper Scissors](rock-paper-scissors/) | Committed moves against the agent, by digest.      |
+| [Snake](snake/)                             | A per-project board you steer.                     |
+| [Tic-Tac-Toe](tic-tac-toe/)                 | A per-project board and agent-opponent play.       |
 
 ## Runtime model
 
@@ -65,8 +65,8 @@ Contributor references:
 A mini app's backend (`register(ctx)`) gives the agent tools over Localix's APIs and serves routes,
 services, lifecycle hooks and channels. Its native workbench UI is built by the app into an
 artifact; it may also contribute sandboxed HTML views, prompt sections, agent definitions, file
-associations, settings, and commands with argument pickers. A guide too long for one read links
-pages under `guide/`, which `MiniAppGuide` reads by name.
+associations, settings, and commands (a slash command in the agent's chat that takes free text).
+A guide too long for one read links pages under `guide/`, which `MiniAppGuide` reads by name.
 
 ## Trust boundary
 

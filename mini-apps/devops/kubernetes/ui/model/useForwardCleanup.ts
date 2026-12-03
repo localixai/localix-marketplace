@@ -14,11 +14,11 @@ function podTabIds(items: Record<string, unknown>): Set<string> {
 /**
  * Tears down any managed API port-forward started FROM a pod's editor tab when that tab
  * closes. Forwards are tagged server-side with the pod tab's WorkItem id as their
- * `owner` — the id the host keyed it by, `<id>@<session>`, so the same pod open in two
- * chats owns two sets of forwards; this hook watches the grid item registry and, when a
+ * `owner` — the id the host keyed it by, `<id>@<scope>`, so the same pod open in two
+ * projects owns two sets of forwards; this hook watches the grid item registry and, when a
  * `devops:kubernetes-pod:` tab disappears, asks the backend to stop every forward owned by
  * it. Forwards started from the always-present sidebar are unowned and therefore untouched.
- * Mounted once (in ChatPage), like the grid inspector bus. Reuses the grid store's item
+ * Mounted once, like the grid inspector bus. Reuses the grid store's item
  * registry as the close signal rather than component unmount — a pod tab body unmounts on
  * every tab switch (it is only mounted while active), so unmount is NOT a reliable close
  * signal; removal from the registry is.

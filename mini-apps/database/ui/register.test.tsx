@@ -49,31 +49,11 @@ test('registers Database as a root workspace and routes resource anchors into Ex
     'database:table',
     'database:workspace',
   ])
-  // Every kind belongs to a chat: a console predicts edits for its chat, and the others open
-  // consoles and tables into theirs. A 'global' kind would have to guess which chat that is.
+  // Every kind belongs to a project: the explorer opens consoles and tables into its own project.
+  // A 'global' kind would have to guess which project that is.
   expect(workItems.every((item) => item.scope !== 'global')).toBe(true)
   expect(workItems.every((item) => item.restorable === true)).toBe(true)
-  expect(
-    workItems
-      .find((item) => item.kind === 'database:console')
-      ?.toMessageBinding?.(
-        {
-          kind: 'database:console',
-          id: 'db-console:primary',
-          title: 'Primary database',
-          payload: { connectionId: 'primary' },
-        },
-        { session: null },
-      ),
-  ).toMatchObject({
-    target: {
-      kind: 'resource',
-      token: '@resource:localix://resource/db/primary',
-      uri: 'localix://resource/db/primary',
-    },
-  })
-
-  // Connection, table and diagram tabs link the db resource they carry, and nothing else.
+  // Connection, table and diagram tabs are tinted like their connection's console.
   for (const kind of ['database:connection', 'database:table', 'database:diagram']) {
     const contribution = workItems.find((item) => item.kind === kind)
     const tab = (resourceUri: string) => ({
@@ -82,16 +62,6 @@ test('registers Database as a root workspace and routes resource anchors into Ex
       title: 'users',
       payload: { resourceUri, color: 'blue' },
     })
-    expect(
-      contribution?.toMessageBinding?.(tab('localix://resource/db/primary/_/public/users'), {
-        session: null,
-      }),
-    ).toMatchObject({
-      target: { kind: 'resource', uri: 'localix://resource/db/primary/_/public/users' },
-    })
-    expect(
-      contribution?.toMessageBinding?.(tab('localix://resource/trade/primary'), { session: null }),
-    ).toBeNull()
     expect(contribution?.iconTint?.(tab('localix://resource/db/primary'))).toBe(
       workItems
         .find((item) => item.kind === 'database:console')

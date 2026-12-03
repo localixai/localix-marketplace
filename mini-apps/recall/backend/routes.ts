@@ -43,14 +43,14 @@ export function createRoutes(deps: RouteDeps) {
     })
     .post(api.studyCheck.path, validated('json', api.studyCheck.body), (c) => {
       const { cardId, answer: typed } = c.req.valid('json')
-      return answer(c, () => checkAnswer(judgeDeps(deps, c), cardId, typed))
+      return answer(c, () => checkAnswer(judgeDeps(deps), cardId, typed))
     })
     .get(api.library.path, (c) => {
       const query = queryOf(c, libraryQuerySchema)
       if (!query.ok) return query.response
       return answer(c, async () => {
         const { q, mode } = query.value
-        const ranked = q && mode === 'meaning' ? await rankNotes(judgeDeps(deps, c), q) : null
+        const ranked = q && mode === 'meaning' ? await rankNotes(judgeDeps(deps), q) : null
         return service.library(query.value, ranked ?? undefined)
       })
     })
@@ -63,7 +63,7 @@ export function createRoutes(deps: RouteDeps) {
           skipDuplicates: false,
         })
         const made = added[0]!
-        const { similar } = await similarTo(judgeDeps(deps, c), made.note, made.note.id)
+        const { similar } = await similarTo(judgeDeps(deps), made.note, made.note.id)
         return { ...made, similar }
       }),
     )
@@ -71,7 +71,7 @@ export function createRoutes(deps: RouteDeps) {
     .patch(api.noteUpdate.path, validated('json', api.noteUpdate.body), (c) =>
       answer(c, async () => {
         const saved = await service.updateNote(c.req.param('id'), c.req.valid('json'))
-        const { similar } = await similarTo(judgeDeps(deps, c), saved.note, saved.note.id)
+        const { similar } = await similarTo(judgeDeps(deps), saved.note, saved.note.id)
         return { ...saved, similar }
       }),
     )
@@ -85,11 +85,11 @@ export function createRoutes(deps: RouteDeps) {
     .post(api.bulk.path, validated('json', api.bulk.body), (c) => answer(c, () => service.bulk(c.req.valid('json'))))
     .post(api.drafts.path, validated('json', api.drafts.body), (c) => answer(c, () => service.drafts(c.req.valid('json'))))
     .post(api.placement.path, validated('json', api.placement.body), (c) =>
-      answer(c, async () => ({ suggestions: await placementFor(judgeDeps(deps, c), c.req.valid('json').ids) })),
+      answer(c, async () => ({ suggestions: await placementFor(judgeDeps(deps), c.req.valid('json').ids) })),
     )
     .post(api.similar.path, validated('json', api.similar.body), (c) => {
       const { excludeId, ...note } = c.req.valid('json')
-      return answer(c, () => similarTo(judgeDeps(deps, c), note, excludeId))
+      return answer(c, () => similarTo(judgeDeps(deps), note, excludeId))
     })
   return routes.route('/', fileRoutes(deps))
 }

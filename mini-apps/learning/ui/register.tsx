@@ -1,12 +1,11 @@
 import { lazy, Suspense } from 'react'
 import { BookOpen, GraduationCap, Layers3 } from 'lucide-react'
 
-import type { MiniAppUiHost, PublishMessageContext, WorkItemLike } from '@localixai/mini-app-sdk/ui'
+import type { MiniAppUiHost, WorkItemLike } from '@localixai/mini-app-sdk/ui'
 import { LoadingHint } from '@localixai/kit/empty-hint'
-import { useWorkItemSessionId } from '@localixai/mini-app-sdk/ui/work-item-session'
+import { useWorkItemProjectId } from '@localixai/mini-app-sdk/ui/work-item-project'
 import { parseLearningResourceUri } from '../shared/resource-uri'
 import { learningCourseTabId } from './model/openCourse'
-import { initCourseChanges } from './model/courseChanges'
 import { useLearningStatusItem } from './statusItem'
 
 const LearningLibraryLazy = lazy(() =>
@@ -21,26 +20,17 @@ const LearningWorkspaceLazy = lazy(() =>
   })),
 )
 
-function LearningWorkspaceBody({
-  item,
-  visible,
-  publishMessageContext,
-}: {
-  item: WorkItemLike
-  visible: boolean
-  publishMessageContext?: PublishMessageContext
-}) {
-  // The chat this tab belongs to, as the host states it — not the opaque `item.scope`, and never
-  // the chat in front. Both kinds are session kinds, so a tab without one has no course to show.
-  const sessionId = useWorkItemSessionId()
-  if (!sessionId) return null
+function LearningWorkspaceBody({ item, visible }: { item: WorkItemLike; visible: boolean }) {
+  // The project this tab belongs to, as the host states it — not the opaque `item.scope`, and never
+  // the project in front. Both kinds are project kinds, so a tab without one has no course to show.
+  const projectId = useWorkItemProjectId()
+  if (!projectId) return null
   return (
     <Suspense fallback={<LoadingHint>Opening Learning Studio…</LoadingHint>}>
       <LearningWorkspaceLazy
-        sessionId={sessionId}
+        projectId={projectId}
         courseId={typeof item.payload?.courseId === 'string' ? item.payload.courseId : ''}
         visible={visible}
-        publishMessageContext={publishMessageContext}
         initialResourceUri={
           typeof item.payload?.resourceUri === 'string' ? item.payload.resourceUri : undefined
         }
@@ -50,11 +40,11 @@ function LearningWorkspaceBody({
 }
 
 function LearningLibraryBody({ visible }: { visible: boolean }) {
-  const sessionId = useWorkItemSessionId()
-  if (!sessionId) return null
+  const projectId = useWorkItemProjectId()
+  if (!projectId) return null
   return (
     <Suspense fallback={<LoadingHint>Opening course library…</LoadingHint>}>
-      <LearningLibraryLazy sessionId={sessionId} visible={visible} />
+      <LearningLibraryLazy projectId={projectId} visible={visible} />
     </Suspense>
   )
 }
@@ -64,16 +54,15 @@ let registered = false
 export function registerUi(host: MiniAppUiHost): void {
   if (registered) return
   registered = true
-  initCourseChanges()
 
   host.workItems.register({
     kind: 'learning:workspace',
     Component: LearningLibraryBody,
     Icon: GraduationCap,
     restorable: true,
-    scope: 'session',
+    scope: 'project',
     agentContext: {
-      description: 'Adaptive course library for the Localix session this tab belongs to.',
+      description: 'Adaptive course library for the project this tab belongs to.',
       tools: ['learning_course'],
       nextSteps: [
         'List available courses with learning_course.',
@@ -87,7 +76,7 @@ export function registerUi(host: MiniAppUiHost): void {
     Component: LearningWorkspaceBody,
     Icon: BookOpen,
     restorable: true,
-    scope: 'session',
+    scope: 'project',
     siblingGroupKey: () => 'learning-courses',
     agentContext: {
       description: 'Active learning course, lesson progress, and tutor workspace.',

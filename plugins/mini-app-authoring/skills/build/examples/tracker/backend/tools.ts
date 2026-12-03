@@ -9,19 +9,13 @@ import { companyByName, removeCompany, type Applications, type Companies } from 
  * changed and where things stand, so the agent can tell the person in one sentence.
  *
  * Rules every tool here keeps:
- * - A write is `executionMode: 'sequential'`, `mutates: true`, effect `host` (the app's own data).
- *   A read may run in parallel.
+ * - A write is `mutates: true`, effect `host` (the app's own data); a read is `mutates: false`.
  * - `isError: true` only for a call that did nothing because the input was wrong or the id unknown.
  */
 export function createTools(ctx: MiniAppContext, companies: Companies, applications: Applications) {
   const { z } = ctx
-  const write = {
-    executionMode: 'sequential',
-    mutates: true,
-    classify: () => ({ effect: 'host' as const }),
-    permissionPaths: () => [],
-  } as const
-  const read = { executionMode: 'parallel', mutates: false, permissionPaths: () => [] } as const
+  const write = { mutates: true, classify: () => ({ effect: 'host' as const }) } as const
+  const read = { mutates: false } as const
   const report = async () =>
     describeForAgent(await companies.list(), await applications.list(), new Date())
   const noApplication = {
@@ -38,7 +32,6 @@ export function createTools(ctx: MiniAppContext, companies: Companies, applicati
       ...write,
       name: 'example_tracker_add_application',
       label: 'Add an application',
-      activeVerb: 'Adding',
       description:
         'Add one application. Name the company as the person did: it is created when it is new. Answers with the whole search.',
       inputSchema: fields.extend({
@@ -58,7 +51,6 @@ export function createTools(ctx: MiniAppContext, companies: Companies, applicati
       ...write,
       name: 'example_tracker_update_application',
       label: 'Change an application',
-      activeVerb: 'Changing',
       description:
         'Change one application by its id: its status, role, pay, day sent or note. Fields left out stay as they are; a new status is added to its timeline.',
       inputSchema: fields.partial().extend({ id: z.string().min(1) }),
@@ -74,7 +66,6 @@ export function createTools(ctx: MiniAppContext, companies: Companies, applicati
       ...write,
       name: 'example_tracker_remove_company',
       label: 'Remove a company',
-      activeVerb: 'Removing',
       description:
         'Remove a company by its id AND every application made to it. Only for a company the person asked to remove.',
       inputSchema: z.object({ id: z.string().min(1).describe('The company id, from the report.') }),
@@ -91,7 +82,6 @@ export function createTools(ctx: MiniAppContext, companies: Companies, applicati
       ...read,
       name: 'example_tracker_find',
       label: 'Find applications',
-      activeVerb: 'Searching',
       description:
         'Find applications by meaning ("the remote design ones", "that startup in Berlin"). Empty while the embedding model is not ready: then read the report instead.',
       inputSchema: z.object({ query: z.string().min(1).describe('What to look for.') }),
@@ -116,7 +106,6 @@ export function createTools(ctx: MiniAppContext, companies: Companies, applicati
       ...read,
       name: 'example_tracker_report',
       label: 'Report the search',
-      activeVerb: 'Reading the search',
       description:
         'The whole job search: counts per status, what has waited too long for an answer, and every application with its id.',
       inputSchema: z.object({}),

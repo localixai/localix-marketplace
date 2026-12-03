@@ -52,11 +52,11 @@ or delete — ask the person.
   can. A field you send to `recall_update_card` replaces that field whole, so rewriting the front,
   back or extra of a card that says "(sound)" takes its sound away. Change only the fields that need
   it, and say so when a rewrite would cost a sound.
-- When an Anki file is open on a tab, the message says so (its name, size and contents): offer to
-  import it, or to look at it with `dryRun`.
+- When the person mentions an Anki file, look at it with `recall_import_file` and `dryRun` before
+  offering to import it.
 - `recall_export` writes a JSON backup, CSV or Markdown to a path.
 - `recall_stats` for numbers (a deck or a card too); `recall_settings` reads or changes the
   settings — change only what the person asked for.
 
-While the Recall tab is open, the person's message carries what it shows (the tab, filters and the
-open card): "this card" is that card.
+You do not see the Recall screen. When the person says "this card", find it with `recall_find_cards`
+(or ask which one) before you change it.

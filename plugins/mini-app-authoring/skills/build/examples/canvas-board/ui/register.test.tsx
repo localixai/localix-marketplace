@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 import { recordingMiniAppUiHost } from '@localixai/mini-app-sdk/ui/testing'
 import { registerUi } from './register'
 
-test('registers one restorable tab per chat and its overflow launcher, once per host', () => {
+test('registers one restorable tab per project and its overflow launcher, once per host', () => {
   const { host, registrations } = recordingMiniAppUiHost()
   registerUi(host)
   registerUi(host)
@@ -10,8 +10,8 @@ test('registers one restorable tab per chat and its overflow launcher, once per 
   expect(registrations.workItems[0]).toMatchObject({
     kind: 'canvas-board:screen',
     restorable: true,
-    // The board is the chat's, so each chat gets its own tab (`scope: 'chat'` on `screenUi`).
-    scope: 'session',
+    // The board is the project's, so each project gets its own tab (`scope: 'project'`).
+    scope: 'project',
   })
   expect(registrations.railViewlets).toHaveLength(1)
   expect(registrations.railViewlets[0]).toMatchObject({

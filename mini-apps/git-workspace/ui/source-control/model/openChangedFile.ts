@@ -21,7 +21,7 @@ function opensAsFile(file: RepoFileChange): boolean {
 }
 
 export async function openChangedFile(
-  sessionId: string,
+  projectId: string,
   file: RepoFileChange,
   staged: boolean,
   root: string | undefined,
@@ -30,19 +30,19 @@ export async function openChangedFile(
   // An unmerged entry opens as the file itself: the editor finds the conflict markers and
   // turns its resolver on, which is the only surface that can resolve them.
   if (file.status === 'conflicted' || opensAsFile(file)) {
-    miniAppWorkspace.openFile({ sessionId, path: absPath })
+    miniAppWorkspace.openFile({ projectId, path: absPath })
     return
   }
   // A tracked text change opens straight into the staging pane, which fetches its own
   // indexed lines — fetching the unified text here as well read every such file twice.
   if (file.status !== 'untracked' && file.status !== 'deleted') {
     miniAppWorkspace.openDiff({
-      sessionId,
+      projectId,
       path: absPath,
       diff: '',
       title: baseName(file.path),
       staging: {
-        sessionId,
+        projectId,
         path: file.path,
         mode: staged ? 'staged' : 'unstaged',
         repoRoot: root,
@@ -53,17 +53,17 @@ export async function openChangedFile(
   // Untracked and deleted files have no index/HEAD side to stage lines against.
   try {
     const d = await sourceControlApi.getFileDiff(
-      sessionId,
+      projectId,
       absPath,
       { staged, untracked: file.status === 'untracked' },
       root,
     )
     if (d.binary && file.status !== 'deleted') {
-      miniAppWorkspace.openFile({ sessionId, path: absPath })
+      miniAppWorkspace.openFile({ projectId, path: absPath })
       return
     }
     miniAppWorkspace.openDiff({
-      sessionId,
+      projectId,
       path: absPath,
       diff: d.diff,
       title: baseName(file.path),

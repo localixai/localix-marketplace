@@ -7,12 +7,15 @@
  * someone clicked refresh. Polling cannot close that gap for schemas and rows: it would introspect
  * and re-query the user's real database every few seconds to find out nothing moved.
  *
- * So the tool says what moved, once, on the mini app command bus (the API client's shape): the
- * backend emits a {@link DatabaseChange} after a successful write, the UI re-reads exactly that.
- * One value both sides import, so the name and the shape cannot drift apart.
+ * So the tool says what moved, once, on the mini app's own realtime stream: the backend sends a
+ * {@link DatabaseChange} to the user's open workbenches after a successful write
+ * (`backend/changes-stream.ts`), the UI re-reads exactly that. One value both sides import, so the
+ * names and the shape cannot drift apart.
  */
-export const DATABASE_MINI_APP = 'database'
-export const DATABASE_CHANGES_CHANNEL = 'changes'
+/** The stream's frame tag: one lowercase letter that is not one of core's own (`r n w c x d`). */
+export const DATABASE_CHANGES_FRAME_TAG = 'q'
+export const DATABASE_CHANGES_SUBSCRIBE = 'database:changes.subscribe'
+export const DATABASE_CHANGES_UNSUBSCRIBE = 'database:changes.unsubscribe'
 
 export type DatabaseChange =
   /** The saved-connection list or a connection's live state. */

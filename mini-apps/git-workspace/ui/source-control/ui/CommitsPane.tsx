@@ -6,7 +6,7 @@ import type { CommitsPaneResize } from '../model/useCommitsPane'
 import { CommitGraph } from './CommitGraph'
 
 interface CommitsPaneProps {
-  sessionId: string
+  projectId: string
   repoRoot?: string
   commitsOpen: boolean
   setCommitsOpen: Dispatch<SetStateAction<boolean>>
@@ -25,7 +25,7 @@ interface CommitsPaneProps {
  * indicator.
  */
 export function CommitsPane({
-  sessionId,
+  projectId,
   repoRoot,
   commitsOpen,
   setCommitsOpen,
@@ -71,8 +71,8 @@ export function CommitsPane({
       {commitsOpen && (
         <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden scrollbar-thin">
           <CommitGraph
-            key={`${sessionId}:${repoRoot ?? ''}`}
-            sessionId={sessionId}
+            key={`${projectId}:${repoRoot ?? ''}`}
+            projectId={projectId}
             onSelectCommit={onSelectCommit}
             onCompare={onCompare}
           />

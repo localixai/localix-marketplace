@@ -9,7 +9,7 @@ import { renderResumePdf } from './pdf'
 export async function downloadResume(
   resume: Resume,
   format: ExportFormat | 'pdf' | 'docx',
-  sessionId: string,
+  projectId: string,
 ) {
   const name = resume.document.title.replace(/[^\p{L}\p{N}._-]+/gu, '-').slice(0, 100) || 'resume'
   if (format === 'pdf') {
@@ -46,7 +46,7 @@ export async function downloadResume(
     format
   ]
   await miniAppFiles.download(
-    `/rpc/resume/${resume.id}/export/${format}?${new URLSearchParams({ sessionId })}`,
+    `/rpc/resume/${resume.id}/export/${format}?${new URLSearchParams({ projectId })}`,
     `${name}.${extension}`,
   )
 }

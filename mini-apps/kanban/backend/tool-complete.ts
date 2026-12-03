@@ -1,7 +1,7 @@
 import type { KanbanTask } from '../shared/contracts'
 import { epicFinishedBy, unblockedBy } from './describe'
 import type { KanbanToolDetails } from '../shared/tool'
-import type { BoardChat, BoardService } from './service'
+import type { BoardProject, BoardService } from './service'
 import { openItemsNotice } from './tool-input'
 
 type Result = { content: string; details?: KanbanToolDetails }
@@ -13,24 +13,24 @@ type Result = { content: string; details?: KanbanToolDetails }
  */
 export async function completeCard(
   boards: BoardService,
-  chat: BoardChat,
+  project: BoardProject,
   task: KanbanTask,
   itemsDone: boolean,
 ): Promise<Result> {
   const done = (content: string, written: KanbanTask): Result => ({
     content,
-    details: { sessionId: chat.sessionId, task: written },
+    details: { projectId: project.projectId, task: written },
   })
   if (task.status === 'done') return done(`${task.id} is already done; nothing changed.`, task)
   if (itemsDone && task.subtasks.some((item) => !item.done))
     await boards.update(
-      chat,
+      project,
       task.id,
       { subtasks: task.subtasks.map((item) => ({ ...item, done: true })) },
       'agent',
     )
-  const written = await boards.update(chat, task.id, { status: 'done', error: null }, 'agent')
-  const after = (await boards.read(chat)).tasks
+  const written = await boards.update(project, task.id, { status: 'done', error: null }, 'agent')
+  const after = (await boards.read(project)).tasks
   const released = unblockedBy(after, task.id)
   const notice = released.length
     ? ` Now unblocked: ${released.map((card) => `${card.id} (@${card.assignee ?? 'unassigned'})`).join(', ')}.`

@@ -41,10 +41,10 @@ export interface SpaceState {
   reload: () => Promise<void>
 }
 
-export function useSpace(sessionId: string | null): SpaceState {
+export function useSpace(projectId: string | null): SpaceState {
   const visible = useWorkItemVisible()
   const [view, setView] = useState<SpaceView | null>(() =>
-    sessionId ? savedSpaceView(sessionId) : null,
+    projectId ? savedSpaceView(projectId) : null,
   )
   const [remote, setRemote] = useState<RemoteChange | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -52,7 +52,7 @@ export function useSpace(sessionId: string | null): SpaceState {
   const current = useRef<SpaceView | null>(null)
   const [epoch] = useState(() => {
     const first = new SpaceEpoch()
-    first.begin(sessionId)
+    first.begin(projectId)
     return first
   })
   const accept = useCallback((answer: SpaceView) => {
@@ -62,14 +62,14 @@ export function useSpace(sessionId: string | null): SpaceState {
   }, [])
 
   useEffect(() => {
-    epoch.begin(sessionId)
+    epoch.begin(projectId)
     inFlight.current = 0
-    current.current = sessionId ? savedSpaceView(sessionId) : null
+    current.current = projectId ? savedSpaceView(projectId) : null
     setView(current.current)
     setRemote(null)
     setError(null)
-    if (!sessionId) return
-    const unsubscribe = subscribeSpaceUpdates(sessionId, (answer, origin) => {
+    if (!projectId) return
+    const unsubscribe = subscribeSpaceUpdates(projectId, (answer, origin) => {
       if (inFlight.current !== 0) return
       const before = current.current
       accept(answer)
@@ -85,36 +85,36 @@ export function useSpace(sessionId: string | null): SpaceState {
       unsubscribe()
       epoch.end()
     }
-  }, [sessionId, accept, epoch])
+  }, [projectId, accept, epoch])
 
   const reload = useCallback(() => {
-    if (!sessionId) return Promise.resolve()
+    if (!projectId) return Promise.resolve()
     const sequence = epoch.nextRead()
     // The mirror publishes an accepted read once to every surface. Applying it again here
     // would bypass its stale-read guard and turn one read into two competing state owners.
-    return spaceApi.space(sessionId).then(
+    return spaceApi.space(projectId).then(
       () => {
-        if (epoch.latest(sessionId, sequence)) setError(null)
+        if (epoch.latest(projectId, sequence)) setError(null)
       },
       (failure: unknown) => {
-        if (!epoch.latest(sessionId, sequence)) return
+        if (!epoch.latest(projectId, sequence)) return
         acknowledgeInline(failure)
         setError(miniAppErrorDetail(failure) ?? 'The board could not be read.')
       },
     )
-  }, [sessionId, epoch])
+  }, [projectId, epoch])
 
   useEffect(() => {
-    if (!sessionId || !visible) return
-    const release = watchSpaceUpdates(sessionId, () => {})
+    if (!projectId || !visible) return
+    const release = watchSpaceUpdates(projectId, () => {})
     void reload()
     return release
-  }, [sessionId, visible, reload])
+  }, [projectId, visible, reload])
 
   const apply = useCallback(
     async (ops: readonly SpaceOp[]) => {
       const before = current.current
-      if (!sessionId || !before) return []
+      if (!projectId || !before) return []
       const startedIn = epoch.mark()
       const local = applyOps(before.space, ops, { registry: spaceTypes })
       // A local guess, not a file the server wrote: it carries no revision (`settle`).
@@ -122,43 +122,43 @@ export function useSpace(sessionId: string | null): SpaceState {
       setView(current.current)
       inFlight.current++
       try {
-        const answer = await spaceApi.apply(sessionId, ops)
-        if (!epoch.holds(sessionId, startedIn)) return answer.results
+        const answer = await spaceApi.apply(projectId, ops)
+        if (!epoch.holds(projectId, startedIn)) return answer.results
         inFlight.current--
-        if (inFlight.current === 0) accept(savedSpaceView(sessionId) ?? answer)
+        if (inFlight.current === 0) accept(savedSpaceView(projectId) ?? answer)
         const refused = answer.results.filter((result) => !result.ok)
         if (refused.length)
           toast.error(refused.map((result) => ('error' in result ? result.error : '')).join('\n'))
         return answer.results
       } catch (failure) {
-        if (!epoch.holds(sessionId, startedIn)) return []
+        if (!epoch.holds(projectId, startedIn)) return []
         inFlight.current--
         toast.error(miniAppErrorDetail(failure) ?? 'The change was not saved.')
         await reload()
         return []
       }
     },
-    [sessionId, reload, accept, epoch],
+    [projectId, reload, accept, epoch],
   )
 
   const step = useCallback(
     async (side: 'undo' | 'redo') => {
-      if (!sessionId) return
+      if (!projectId) return
       const startedIn = epoch.mark()
       try {
-        const answer = await spaceApi[side](sessionId)
-        if (!epoch.holds(sessionId, startedIn)) return
+        const answer = await spaceApi[side](projectId)
+        if (!epoch.holds(projectId, startedIn)) return
         if (inFlight.current === 0) accept(answer)
         if (answer.conflicts.length)
           toast(
             `${answer.conflicts.length} element${answer.conflicts.length === 1 ? ' was' : 's were'} changed since, and kept as they are now`,
           )
       } catch (failure) {
-        if (!epoch.holds(sessionId, startedIn)) return
+        if (!epoch.holds(projectId, startedIn)) return
         toast.error(miniAppErrorDetail(failure) ?? `Could not ${side}.`)
       }
     },
-    [sessionId, accept, epoch],
+    [projectId, accept, epoch],
   )
 
   return {

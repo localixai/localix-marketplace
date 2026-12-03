@@ -14,12 +14,12 @@ export interface BoardQuickCreate {
 }
 
 /**
- * The quick-create row's state and its one action: a card on THIS chat's board, from its title.
+ * The quick-create row's state and its one action: a card on THIS project's board, from its title.
  *
  * The card shows as soon as the server answers rather than when the stream echoes it, so typing
  * the next title never races a row that has not appeared yet.
  */
-export function useBoardCreate(sessionId: string): BoardQuickCreate {
+export function useBoardCreate(projectId: string): BoardQuickCreate {
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -28,7 +28,7 @@ export function useBoardCreate(sessionId: string): BoardQuickCreate {
     if (!title || busy) return
     setBusy(true)
     try {
-      acceptTask(sessionId, await boardApi.create(sessionId, { title }))
+      acceptTask(projectId, await boardApi.create(projectId, { title }))
       setDraft('')
     } catch (error) {
       // The headline stays the classification; the server's own sentence rides as the body.
@@ -38,7 +38,7 @@ export function useBoardCreate(sessionId: string): BoardQuickCreate {
     } finally {
       setBusy(false)
     }
-  }, [draft, busy, sessionId])
+  }, [draft, busy, projectId])
 
   return { draft, setDraft, busy, create }
 }

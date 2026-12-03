@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { useWorkItemSessionId } from '@localixai/mini-app-sdk/ui/work-item-session'
+import { useWorkItemProjectId } from '@localixai/mini-app-sdk/ui/work-item-project'
 
 import type { KubePod } from '../../backend/contracts'
 import { ALL_NAMESPACES } from '../../backend/contracts'
@@ -31,19 +31,19 @@ function PodRows({
   onForward,
   onDeleteRequest,
 }: PodRowsProps) {
-  // A pod tab opens in the chat of the workspace listing it — the one its Exec shells into.
-  const sessionId = useWorkItemSessionId()
+  // A pod tab opens in the project of the workspace listing it — the one its Exec shells into.
+  const projectId = useWorkItemProjectId()
   // One bundle for the whole list: rows report their own pod back, so a pod that did
   // not change between polls keeps identical props and its memo holds.
   const actions = useMemo<PodRowActions>(
     () => ({
       onOpen: (pod) => {
-        if (sessionId) openKubernetesPodTab(sessionId, pod.name, pod.namespace, context, pod)
+        if (projectId) openKubernetesPodTab(projectId, pod.name, pod.namespace, context, pod)
       },
       onForward,
       onDeleteRequest,
     }),
-    [sessionId, context, onForward, onDeleteRequest],
+    [projectId, context, onForward, onDeleteRequest],
   )
   return (
     <div role="list" aria-label={ariaLabel}>
@@ -63,7 +63,7 @@ function PodRows({
 }
 
 export function KubernetesWorkloadsList(props: KubernetesResourceListProps) {
-  const sessionId = useWorkItemSessionId()
+  const projectId = useWorkItemProjectId()
   const visibleDeployments = sortKubeDeployments(
     props.deployments.filter((deployment) =>
       matchesResourceQuery(props.query, deployment.name, deployment.namespace, deployment.ready),
@@ -89,9 +89,9 @@ export function KubernetesWorkloadsList(props: KubernetesResourceListProps) {
                 context={props.context}
                 showNamespace={props.namespace === ALL_NAMESPACES}
                 onOpen={() => {
-                  if (!sessionId) return
+                  if (!projectId) return
                   openKubernetesResourceTab(
-                    sessionId,
+                    projectId,
                     'deployment',
                     deployment.name,
                     deployment.namespace,

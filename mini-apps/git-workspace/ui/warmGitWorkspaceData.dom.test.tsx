@@ -43,17 +43,17 @@ describe('warm-hidden Source Control data sources', () => {
     } as never)
 
     function Hooks() {
-      useGitPanelOps('session-1', '/repo')
-      usePullRequests('session-1', '/repo', 'main')
+      useGitPanelOps('project-1', '/repo')
+      usePullRequests('project-1', '/repo', 'main')
       return null
     }
     function Surface({ visible }: { visible: boolean }) {
       return (
         <WorkItemVisibilityProvider visible={visible}>
           <Hooks />
-          <CommitGraph sessionId="session-1" />
+          <CommitGraph projectId="project-1" />
           <DiffStagingView
-            sessionId="session-1"
+            projectId="project-1"
             path="src/app.ts"
             mode="unstaged"
             repoRoot="/repo"

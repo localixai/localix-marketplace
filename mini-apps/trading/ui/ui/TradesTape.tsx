@@ -6,9 +6,7 @@ import { useTradingStream } from '../model/useTradingStream'
 import { reconcileTrades } from '../model/streamReconcile'
 import { formatPrice, formatSize } from '../model/formatQuote'
 import { tradeTimeLabel } from '../model/timeLabels'
-import { sizeColumn, sizeUnit } from '../../backend/size-unit'
-import { askAgent, buildTapePrintPrefill } from '../model/askAgent'
-import { useWorkItemSessionId } from '@localixai/mini-app-sdk/ui/work-item-session'
+import { sizeColumn } from '../../backend/size-unit'
 import { tradeFlow } from '../model/tradeFlow'
 
 const NO_TRADES: PublicTrade[] = []
@@ -19,10 +17,6 @@ const NO_TRADES: PublicTrade[] = []
  * is fed ONLY by the venue websocket `trades` stream — prepended, de-duplicated and bounded.
  * When the venue has no `pro` driver the stream simply never goes live, so the tape renders
  * its QUIET empty state — never an error toast. Renders its own scroll frame so it drops into a tab.
- *
- * A PRINT is clickable: it hands the agent the print as rendered plus the live `trades` ref
- * (composer prefill, `askAgent` pattern) — the tape is a surface to reason from, not a
- * display-only dead end.
  */
 export function TradesTape({
   connectionId,
@@ -35,8 +29,6 @@ export function TradesTape({
   market: Market | null
   precisionMode: PrecisionMode
 }) {
-  // The chat whose composer a clicked print goes to — the tab's own; none, no question.
-  const sessionId = useWorkItemSessionId()
   const target = `${connectionId}/${symbol}`
   // The tape belongs to the market it was fed from: another market starts empty (a fresh feed,
   // not a merge across symbols) without a reset effect.
@@ -123,31 +115,9 @@ export function TradesTape({
             const size = formatSize(t.amount, market, precisionMode)
             const time = tradeTimeLabel(t.timestamp)
             return (
-              <button // mini-app: native-control — the whole row is the click target; a kit Button would impose a control height and padding
+              <div
                 key={t.id ?? i}
-                type="button"
-                onClick={() => {
-                  if (!sessionId) return
-                  const flow = tradeFlow(trades)
-                  askAgent(
-                    sessionId,
-                    buildTapePrintPrefill(
-                      { connectionId, symbol },
-                      {
-                        side: t.side,
-                        price,
-                        size,
-                        sizeUnit: sizeUnit(market).label || undefined,
-                        time: time === '—' ? undefined : time,
-                        flow: flow
-                          ? { buyPct: Math.round(flow.buyShare * 100), prints: trades.length }
-                          : undefined,
-                      },
-                    ),
-                  )
-                }}
-                title={`Ask the agent about this ${t.side} print`}
-                className="flex w-full items-center justify-between gap-2 px-2 py-px text-left text-2xs tabular-nums outline-none transition-colors hover:bg-surface-hover/60 focus-ring"
+                className="flex w-full items-center justify-between gap-2 px-2 py-px text-2xs tabular-nums"
               >
                 <span
                   className={cn(t.side === 'buy' ? 'text-status-success' : 'text-status-error')}
@@ -157,7 +127,7 @@ export function TradesTape({
                 <span className="ml-auto text-text-soft">{size}</span>
                 {/* The print's clock — how a trader reads tape recency and speed. Undated → em-dash. */}
                 <span className="w-16 text-right text-text-faint">{time}</span>
-              </button>
+              </div>
             )
           })}
         </>

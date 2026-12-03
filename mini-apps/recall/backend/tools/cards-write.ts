@@ -44,11 +44,10 @@ export function writeCardTools(deps: ToolDeps) {
       ...write,
       name: 'recall_add_cards',
       label: 'Add cards',
-      activeVerb: 'Adding cards',
       description:
         'Add up to 200 notes, each making its cards. Answers with the new ids, the exact duplicates it skipped and the cards that look like ones already kept.',
       inputSchema: addInput,
-      async execute(_id, input, _signal, _update, context) {
+      async execute(_id, input) {
         return run(async () => {
           const problems = input.cards.flatMap((card, index) => {
             const problem = noteProblem(card.kind ?? 'basic', card.front, card.back ?? '')
@@ -62,7 +61,7 @@ export function writeCardTools(deps: ToolDeps) {
             input.cards.map(({ deck, ...card }) => ({ ...card, ...deckRef(service, deck ?? input.deck) })),
             { source: 'agent', status, skipDuplicates: true },
           )
-          const judge = judgeFor(deps, context?.session?.id)
+          const judge = judgeFor(deps)
           const looksLike: string[] = []
           for (const made of added.slice(0, SIMILAR_CHECKS)) {
             const { similar } = await similarTo(judge, made.note, made.note.id)
@@ -92,7 +91,6 @@ export function writeCardTools(deps: ToolDeps) {
       ...write,
       name: 'recall_update_card',
       label: 'Change a card',
-      activeVerb: 'Changing the card',
       description:
         'Change one note by its id: kind, front, back, extra, deck, tags (replaces them) or status. Fields left out stay. Cards whose variant still exists keep their progress.',
       inputSchema: notePatchSchema

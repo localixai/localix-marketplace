@@ -1,5 +1,5 @@
 {
-  "description": "After an edit to a mini app's source, report what breaks Localix's house style, route and message rules, so it is fixed while the file is open.",
+  "description": "After an edit to a mini app's source, report what breaks Localix's house style and route rules, so it is fixed while the file is open.",
   "hooks": {
     "PostToolUse": [
       {

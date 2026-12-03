@@ -3,7 +3,7 @@ import { HardDrive, Layers, Network as NetworkIcon } from 'lucide-react'
 import type { DockerImage, DockerNetwork, DockerVolume } from '../../backend/contracts'
 import type { DockerConfirm } from '../model/confirmCopy'
 import type { DockerResourceView, DockerSortState } from '../model/dockerView'
-import { dockerEntityUri, openDockerResourceTab } from '../model/openTab'
+import { openDockerResourceTab } from '../model/openTab'
 import { sortDockerImages, sortDockerNetworks, sortDockerVolumes } from '../model/sortResources'
 import { DockerResourceListHeader } from './DockerListHeader'
 import { EmptyRow, ResourceRow } from './ResourceRow'
@@ -57,8 +57,6 @@ export function DockerResourceList({
                 titleText={ref}
                 meta={image.size}
                 secondaryMeta={image.createdAt}
-                dragUri={dockerEntityUri('image', image.id)}
-                dragLabel={ref}
                 removeLabel="Remove image"
                 onOpen={() => openDockerResourceTab({ kind: 'image', resource: image })}
                 onRemove={() => onConfirm({ kind: 'image', id: image.id, ref })}
@@ -88,8 +86,6 @@ export function DockerResourceList({
               label={volume.name}
               meta={volume.driver}
               secondaryMeta={volume.scope}
-              dragUri={dockerEntityUri('volume', volume.name)}
-              dragLabel={volume.name}
               onOpen={() => openDockerResourceTab({ kind: 'volume', resource: volume })}
               onRemove={() => onConfirm({ kind: 'volume', name: volume.name })}
             />
@@ -118,8 +114,6 @@ export function DockerResourceList({
             label={network.name}
             meta={network.driver}
             secondaryMeta={network.scope}
-            dragUri={dockerEntityUri('network', network.id)}
-            dragLabel={network.name}
             onOpen={() => openDockerResourceTab({ kind: 'network', resource: network })}
             onRemove={
               network.name === 'bridge' || network.name === 'host' || network.name === 'none'

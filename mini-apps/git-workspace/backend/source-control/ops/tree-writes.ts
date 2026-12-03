@@ -8,28 +8,28 @@ import type { RepoAccess } from './repo-access'
 
 export function createSourceControlTreeWrites({ mutate }: RepoAccess): SourceControlTreeWrites {
   return {
-    revertHunk: (userId, sessionId, input, repoRoot) =>
-      mutate(userId, sessionId, repoRoot, (b, cwd) => b.revertHunk(cwd, input)),
+    revertHunk: (userId, projectId, input, repoRoot) =>
+      mutate(userId, projectId, repoRoot, (b, cwd) => b.revertHunk(cwd, input)),
 
-    stageLines: (userId, sessionId, input, repoRoot) =>
-      mutate(userId, sessionId, repoRoot, (b, cwd) => b.stageLines(cwd, input)),
+    stageLines: (userId, projectId, input, repoRoot) =>
+      mutate(userId, projectId, repoRoot, (b, cwd) => b.stageLines(cwd, input)),
 
-    unstageLines: (userId, sessionId, input, repoRoot) =>
-      mutate(userId, sessionId, repoRoot, (b, cwd) => b.unstageLines(cwd, input)),
+    unstageLines: (userId, projectId, input, repoRoot) =>
+      mutate(userId, projectId, repoRoot, (b, cwd) => b.unstageLines(cwd, input)),
 
-    discardLines: (userId, sessionId, input, repoRoot) =>
-      mutate(userId, sessionId, repoRoot, (b, cwd) => b.discardLines(cwd, input)),
+    discardLines: (userId, projectId, input, repoRoot) =>
+      mutate(userId, projectId, repoRoot, (b, cwd) => b.discardLines(cwd, input)),
 
-    stage: (userId, sessionId, paths, repoRoot) =>
-      mutate(userId, sessionId, repoRoot, (b, cwd) => b.stage(cwd, paths)),
+    stage: (userId, projectId, paths, repoRoot) =>
+      mutate(userId, projectId, repoRoot, (b, cwd) => b.stage(cwd, paths)),
 
-    unstage: (userId, sessionId, paths, repoRoot) =>
-      mutate(userId, sessionId, repoRoot, (b, cwd) => b.unstage(cwd, paths)),
+    unstage: (userId, projectId, paths, repoRoot) =>
+      mutate(userId, projectId, repoRoot, (b, cwd) => b.unstage(cwd, paths)),
 
-    discard: (userId, sessionId, paths, repoRoot) =>
-      mutate(userId, sessionId, repoRoot, (b, cwd) => b.discard(cwd, paths)),
+    discard: (userId, projectId, paths, repoRoot) =>
+      mutate(userId, projectId, repoRoot, (b, cwd) => b.discard(cwd, paths)),
 
-    addToGitignore: (userId, sessionId, patterns, repoRoot) =>
-      mutate(userId, sessionId, repoRoot, (b, cwd) => b.addToGitignore(cwd, patterns)),
+    addToGitignore: (userId, projectId, patterns, repoRoot) =>
+      mutate(userId, projectId, repoRoot, (b, cwd) => b.addToGitignore(cwd, patterns)),
   }
 }

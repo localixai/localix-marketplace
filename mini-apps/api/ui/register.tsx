@@ -1,10 +1,10 @@
 /**
  * UI registration for the API Client subsystem.
  *
- * The mini app contributes ONE workspace (a rail VIEWLET → one grid tab per chat, since the
- * collection lives in that chat's project) plus the per-request tab kind a user can pop out of it,
- * through the {@link MiniAppUiHost} façade (the
- * mini app SDK contract). It is discovered + invoked generically by `shared/contrib/discover.ts`.
+ * The mini app contributes ONE workspace (a rail VIEWLET → one grid tab per project, since the
+ * collection lives in that project's working directory) plus the per-request tab kind a user can
+ * pop out of it, through the {@link MiniAppUiHost} façade (the mini app SDK contract). It is
+ * discovered + invoked generically by `shared/contrib/discover.ts`.
  *
  * It used to register a rail SECTION whose rows opened tabs, which made it the last mini app in the
  * app on that shape — Database, Trading, DevOps and Learning are all viewlets. The
@@ -17,15 +17,12 @@ import { Globe, KeyRound, Send } from 'lucide-react'
 
 import {
   type FileEditorProps,
-  resourceMessageBindingDraft,
-  type MessageContextBindingDraft,
   type MiniAppUiHost,
-  type PublishMessageContext,
   type WorkItemLike,
 } from '@localixai/mini-app-sdk/ui'
-import { useWorkItemSessionId } from '@localixai/mini-app-sdk/ui/work-item-session'
+import { useWorkItemProjectId } from '@localixai/mini-app-sdk/ui/work-item-project'
 import { EmptyHint, LoadingHint } from '@localixai/kit/empty-hint'
-import { buildRequestUri, parseRestUri } from '../backend/uri'
+import { parseRestUri } from '../backend/uri'
 import { REQUEST_WORK_KIND } from './model/openTab'
 import { initApiWorkspaceCommands } from './model/collectionEvents'
 import { useApiEnvironmentStatusItem } from './statusItem'
@@ -44,54 +41,40 @@ const RestApiWorkspaceLazy = lazy(() =>
 /**
  * Adapt the generic WorkItem body props to the workspace's own props (reads `payload`).
  *
- * The collection is a directory in a chat's PROJECT, so the workspace is a session tab and acts for
- * the chat it was opened in (`useWorkItemSessionId`). It used to be one global tab that followed
- * the active chat, so a send or a save from a workspace still on screen landed in whichever
- * project was focused. A tab with no session has no collection to show.
+ * The collection is a directory in a PROJECT, so the workspace is a project tab and acts for the
+ * project it was opened in (`useWorkItemProjectId`). It used to be one global tab that followed
+ * the focus, so a send or a save from a workspace still on screen landed in whichever project was
+ * focused. A tab with no project has no collection to show.
  */
-function RestApiWorkspaceBody({
-  item,
-  publishMessageContext,
-}: {
-  item: WorkItemLike
-  publishMessageContext: PublishMessageContext
-}) {
-  const sessionId = useWorkItemSessionId()
-  if (!sessionId) return <EmptyHint>Open the API Client from a chat.</EmptyHint>
+function RestApiWorkspaceBody({ item }: { item: WorkItemLike }) {
+  const projectId = useWorkItemProjectId()
+  if (!projectId) return <EmptyHint>Open the API Client from a project.</EmptyHint>
   return (
     <Suspense fallback={<LoadingHint>Opening API Client…</LoadingHint>}>
       <RestApiWorkspaceLazy
-        sessionId={sessionId}
+        projectId={projectId}
         requestedName={item.payload?.name as string | undefined}
-        publishMessageContext={publishMessageContext}
       />
     </Suspense>
   )
 }
 
 /** Adapt the generic WorkItem body props to the popped-out request tab's own props. */
-function RequestTabBody({
-  item,
-  publishMessageContext,
-}: {
-  item: WorkItemLike
-  publishMessageContext: PublishMessageContext
-}) {
-  const sessionId = useWorkItemSessionId()
-  if (!sessionId) return <EmptyHint>Open this request from a chat.</EmptyHint>
+function RequestTabBody({ item }: { item: WorkItemLike }) {
+  const projectId = useWorkItemProjectId()
+  if (!projectId) return <EmptyHint>Open this request from a project.</EmptyHint>
   return (
     <Suspense fallback={<LoadingHint>Opening request…</LoadingHint>}>
       <RequestTabLazy
         key={item.id}
-        sessionId={sessionId}
+        projectId={projectId}
         name={(item.payload?.name as string) ?? item.title}
-        publishMessageContext={publishMessageContext}
       />
     </Suspense>
   )
 }
 
-/** Resolve a typed request file back to the request name used by routes and resource bindings. */
+/** Resolve a typed request file back to the request name the routes take. */
 export function requestNameFromFilePath(filePath: string): string | undefined {
   const normalized = filePath.replace(/\\/g, '/')
   const lower = normalized.toLowerCase()
@@ -106,27 +89,15 @@ export function requestNameFromFilePath(filePath: string): string | undefined {
 }
 
 /** A request file is one request, so opening it skips the collection sidebar. */
-function RequestFileBody({ path, sessionId, publishMessageContext }: FileEditorProps) {
+function RequestFileBody({ path, projectId }: FileEditorProps) {
   const name = requestNameFromFilePath(path)
   // A final state, not a pending one: LoadingHint here painted an activity orb that never settled.
   if (!name) return <EmptyHint>Not a saved API request.</EmptyHint>
   return (
     <Suspense fallback={<LoadingHint>Opening request…</LoadingHint>}>
-      <RequestTabLazy
-        sessionId={sessionId}
-        name={name}
-        publishMessageContext={publishMessageContext}
-      />
+      <RequestTabLazy projectId={projectId} name={name} />
     </Suspense>
   )
-}
-
-/** A request tab drags into chat as its `localix://resource/api/…` ref — the backend's own grammar. */
-function requestToMessageBinding(item: WorkItemLike): MessageContextBindingDraft | null {
-  const name = item.payload?.name as string | undefined
-  if (!name) return null
-  const uri = buildRequestUri(name)
-  return resourceMessageBindingDraft({ uri, label: name })
 }
 
 let registered = false
@@ -141,7 +112,7 @@ export function registerUi(host: MiniAppUiHost): void {
   registered = true
 
   // Agent saves/imports/environment switches update an already-open workspace immediately. The
-  // slow poll remains only as recovery for filesystem edits and hosts without command streams.
+  // slow poll remains only as recovery for filesystem edits.
   initApiWorkspaceCommands()
 
   host.workItems.register({
@@ -175,7 +146,6 @@ export function registerUi(host: MiniAppUiHost): void {
     Component: RequestTabBody,
     Icon: Send,
     restorable: true,
-    toMessageBinding: requestToMessageBinding,
     agentContext: (item) => ({
       description: `Popped-out saved API request: ${(item.payload?.name as string | undefined) ?? item.title}.`,
       tools: ['api_client'],
@@ -238,8 +208,8 @@ export function registerUi(host: MiniAppUiHost): void {
     resolve: (id) => {
       const node = parseRestUri(id)
       if (!node) return null
-      // Both levels land in the WORKSPACE — a search hit, an `@`-ref and an agent's "open this"
-      // button all bring the user to the same surface, with the named request selected. Only a
+      // Both levels land in the WORKSPACE — a search hit and an agent's "open this" link both
+      // bring the user to the same surface, with the named request selected. Only a
       // deliberate pop-out from a row's menu produces a per-request tab, so a link can never
       // scatter tabs the user did not ask for.
       return {

@@ -12,13 +12,13 @@ import { DatabaseSidebarView } from './ui/DatabaseSidebar'
  * it no longer inserts an Overview page between the user and those primary jobs.
  */
 export function DatabaseWorkspace({
-  sessionId,
+  projectId,
   requestedArea,
   requestedConnectionId,
   requestedResourceUri,
 }: {
-  /** The chat this workspace belongs to — where the tabs it opens go. */
-  sessionId: string
+  /** The project this workspace belongs to — where the tabs it opens go. */
+  projectId: string
   /** Kept in the public payload for restored pre-redesign work items. */
   requestedArea?: DatabaseArea
   requestedConnectionId?: string
@@ -43,7 +43,7 @@ export function DatabaseWorkspace({
   return (
     <div className="@container h-full min-h-0">
       <DatabaseSidebarView
-        sessionId={sessionId}
+        projectId={projectId}
         connectionModel={database}
         requestedConnectionId={focusedConnectionId}
         requestedObjectTarget={resourceTarget ?? undefined}

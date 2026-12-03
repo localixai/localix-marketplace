@@ -27,7 +27,7 @@ interface WatchedMarket {
  * The market you are watching, and what it last traded at.
  *
  * Charts are the one mini app surface whose value expires: a price is about NOW, and a chart tab
- * behind the chat is a chart you are not looking at. This is the case the seam's `metrics` shape
+ * behind another tab is a chart you are not looking at. This is the case the seam's `metrics` shape
  * was designed for — a number that ticks, in `tabular-nums`, without shoving its neighbours
  * sideways as digits change.
  *
@@ -36,22 +36,20 @@ interface WatchedMarket {
  * at the market's pace — the store coalesces its announcements to once a second, which is the
  * right resolution outside a chart and keeps a titlebar off the critical path of a candle push.
  *
- * Every action opens IN `sessionId`, the chat this titlebar belongs to, and lists only THAT chat's
- * charts. A chart is a session tab, and the workspace snapshot holds every chat's tabs with no
- * way (nor any business) for a mini app to tell whose they are — reading it, chat A's titlebar
- * listed chat B's markets. So the list comes from the chart-state store's entries for this chat,
- * which each mounted chart publishes with what reopens it; a click opens or focuses that market's
- * chart in this chat. No chat, no item: nothing to open in.
+ * Every action opens IN `projectId`, the project this titlebar belongs to, and lists only THAT
+ * project's charts. The list comes from the chart-state store's entries for this project, which
+ * each mounted chart publishes with what reopens it; a click opens or focuses that market's chart
+ * in this project. No project, no item: nothing to open in.
  *
  * No chart open, no item: this mini app is silent until you ask it something.
  */
-export function useTradingStatusItem(sessionId: string | null): StatusItemState | null {
+export function useTradingStatusItem(projectId: string | null): StatusItemState | null {
   const workspace = useMiniAppWorkspace()
   useSyncExternalStore(chartStateStore.subscribe, chartStateStore.version, chartStateStore.version)
 
-  const charts: WatchedMarket[] = sessionId
+  const charts: WatchedMarket[] = projectId
     ? chartStateStore
-        .ofSession(sessionId)
+        .ofProject(projectId)
         .flatMap(([key, state]) =>
           state.mounted && state.market
             ? [{ ...state.market, key, last: state.lastCandle?.close }]
@@ -59,10 +57,9 @@ export function useTradingStatusItem(sessionId: string | null): StatusItemState 
         )
     : []
 
-  if (!sessionId || charts.length === 0) return null
+  if (!projectId || charts.length === 0) return null
 
-  // The focused tab is one of the chat on screen; its market names the featured row when it is one
-  // of THIS chat's charts.
+  // The focused tab's market names the featured row when it is one of THIS project's charts.
   const focused = workspace.focusedId ? workspace.items[workspace.focusedId] : undefined
   const focusedKey =
     focused?.kind === CHART_KIND
@@ -78,7 +75,7 @@ export function useTradingStatusItem(sessionId: string | null): StatusItemState 
   const active = charts.some((chart) => chart.key === focusedKey)
 
   const openChart = (chart: WatchedMarket) =>
-    openTradingChartTab(sessionId, {
+    openTradingChartTab(projectId, {
       connectionId: chart.connectionId,
       symbol: chart.symbol,
       exchangeId: chart.exchangeId,
@@ -92,7 +89,7 @@ export function useTradingStatusItem(sessionId: string | null): StatusItemState 
       workKind: WORKSPACE_KIND,
       id: WORKSPACE_KIND,
       title: 'Trading',
-      scope: sessionId,
+      scope: projectId,
     })
 
   return {

@@ -8,14 +8,15 @@ import { BOARD_FRAME_TAG, ROUTE_PATH } from '../../shared/resource'
  * The board's backend and the host's realtime socket, as test doubles bound to the SDK — the
  * seams the view actually talks through, so a test drives the real client, store and hooks.
  *
- * Every request is recorded WITH the session it named: the view's first rule is that it only ever
- * talks about the chat a surface belongs to, and a test can only prove that by reading the query.
+ * Every request is recorded WITH the project it named: the view's first rule is that it only ever
+ * talks about the project a surface belongs to, and a test can only prove that by reading the
+ * query.
  */
 
 interface RecordedRequest {
   method: string
   path: string
-  sessionId: string | null
+  projectId: string | null
   body?: unknown
 }
 
@@ -56,9 +57,9 @@ export function fakeBoardBackend(initial: Record<string, KanbanTask[]> = {}) {
   const reply = (body: unknown, status = 200) =>
     body === undefined ? new Response(null, { status: 204 }) : Response.json(body, { status })
 
-  function answer(method: string, route: string, sessionId: string, body: unknown): Response {
-    const tasks = boards.get(sessionId) ?? []
-    boards.set(sessionId, tasks)
+  function answer(method: string, route: string, projectId: string, body: unknown): Response {
+    const tasks = boards.get(projectId) ?? []
+    boards.set(projectId, tasks)
     const id = decodeURIComponent(route.split('/')[2] ?? '')
     if (route === '/board') return reply({ version: 1, nextSeq: tasks.length + 1, tasks })
     if (route === '/agents') return reply({ agents: [{ id: 'a1', name: 'implementer' }] })
@@ -95,15 +96,15 @@ export function fakeBoardBackend(initial: Record<string, KanbanTask[]> = {}) {
       const url = new URL(path, 'http://localix.test')
       const method = init?.method ?? 'GET'
       const body = init?.body ? JSON.parse(init.body as string) : undefined
-      const sessionId = url.searchParams.get('sessionId')
-      requests.push({ method, path: url.pathname, sessionId, ...(body ? { body } : {}) })
+      const projectId = url.searchParams.get('projectId')
+      requests.push({ method, path: url.pathname, projectId, ...(body ? { body } : {}) })
       if (refusal) {
         const { status, ...error } = refusal
         refusal = null
         return reply({ error }, status)
       }
-      if (!sessionId) return reply({ error: { code: 'no_board', message: 'No chat.' } }, 404)
-      return answer(method, url.pathname.slice(ROUTE_PATH.length), sessionId, body)
+      if (!projectId) return reply({ error: { code: 'no_board', message: 'No project.' } }, 404)
+      return answer(method, url.pathname.slice(ROUTE_PATH.length), projectId, body)
     },
   })
 
@@ -135,9 +136,9 @@ export function fakeBoardBackend(initial: Record<string, KanbanTask[]> = {}) {
     requests,
     realtime,
     opened,
-    /** Requests that read a board, per session. */
-    reads: (sessionId: string) =>
-      requests.filter((r) => r.path.endsWith('/board') && r.sessionId === sessionId).length,
+    /** Requests that read a board, per project. */
+    reads: (projectId: string) =>
+      requests.filter((r) => r.path.endsWith('/board') && r.projectId === projectId).length,
     /** A change someone else made, as the socket delivers it. */
     push: (event: BoardEvent) => {
       for (const handler of Array.from(frames)) handler(JSON.stringify(event))

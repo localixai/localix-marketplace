@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { ArrowLeft, Pause, Pencil, Undo2, CalendarClock, Sparkles, X } from 'lucide-react'
+import { ArrowLeft, Pause, Pencil, Undo2, CalendarClock, X } from 'lucide-react'
 import { Button } from '@localixai/kit/button'
 import { Chip } from '@localixai/kit/chip'
 import { IconButton } from '@localixai/kit/icon-button'
@@ -9,14 +9,11 @@ import { PanelHeader } from '@localixai/kit/panel-header'
 import { ProgressBar } from '@localixai/kit/progress-bar'
 import { StateNotice } from '@localixai/kit/state-notice'
 import { useNow } from '@localixai/mini-app-sdk/ui/now'
-import { describeStudyCard } from '../../shared/describe'
 import type { CardFilter, Rating, Settings } from '../../shared/model'
-import { useAskInChat } from '../chat'
 import { EditCardDialog } from '../cards/EditDialog'
 import { useRead } from '../data'
 import { clock } from '../format'
 import type { StudyTarget } from '../nav'
-import { useReportContext } from '../screen-context'
 import { CardFace } from './CardFace'
 import { EndScreen } from './EndScreen'
 import { ACTION_CLASS, GradeBar, ratingsFor } from './GradeBar'
@@ -51,11 +48,11 @@ export function StudyView({
   const filter = useRef<CardFilter>({ deckIds: target?.deckIds })
   const study = useStudy(filter.current)
   const { session } = study
-  const ask = useAskInChat()
   const root = useRef<HTMLDivElement>(null)
   const startedAt = useRef(Date.now())
   const [ending, setEnding] = useState(false)
-  const [editing, setEditing] = useState(false)
+  /** The note open in the edit dialog: the card on screen, or the card that just became hard. */
+  const [editing, setEditing] = useState<string | null>(null)
   const card = session.card
   const sounds = useSounds(card, session.revealed, autoplay)
 
@@ -64,14 +61,12 @@ export function StudyView({
   useEffect(() => {
     // Keys go to the view: it takes focus when it opens and after every card, answer, undo or
     // dialog, unless a field is being typed in. A second try beats a host that moves focus after.
-    if (editing || typing || session.busy) return
+    if (editing !== null || typing || session.busy) return
     const focus = () => root.current?.focus({ preventScroll: true })
     focus()
     const frame = requestAnimationFrame(focus)
     return () => cancelAnimationFrame(frame)
   }, [session.loaded, card?.card.id, session.revealed, session.busy, ending, editing, typing])
-
-  useReportContext(card ? describeStudyCard(card, { counts: { learning: 0, review: 0, new: 0, total: session.left } }) : null)
 
   const suggested: Rating | null = session.check?.rating ?? null
   const gradeWith = (rating: Rating) => session.revealed && !session.busy && void study.grade(rating)
@@ -83,7 +78,7 @@ export function StudyView({
   useEffect(() => setStoppedAt(finished ? (current) => current ?? Date.now() : null), [finished])
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || editing) return
+    if (event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || editing !== null) return
     const target = event.target as HTMLElement
     const claim = () => event.preventDefault()
     if (event.key === 'Escape') return claim(), ending || !card ? onExit() : end()
@@ -103,7 +98,7 @@ export function StudyView({
       return rating ? gradeWith(rating) : undefined
     }
     if (key === 'z') return claim(), void study.undo()
-    if (key === 'e') return claim(), setEditing(true)
+    if (key === 'e') return claim(), setEditing(card.note.id)
     if (key === 'r') return claim(), sounds.replay()
     if (key === 'p') return claim(), void study.pause()
     if (key === 's') return claim(), void study.skip()
@@ -127,7 +122,7 @@ export function StudyView({
           <IconButton aria-label="Undo last answer" tooltip="Undo (Z)" size="sm" disabled={session.busy || session.answered === 0} onClick={() => void study.undo()}>
             <Undo2 />
           </IconButton>
-          <IconButton aria-label="Edit this card" tooltip="Edit (E)" size="sm" disabled={!card} onClick={() => setEditing(true)}>
+          <IconButton aria-label="Edit this card" tooltip="Edit (E)" size="sm" disabled={!card} onClick={() => card && setEditing(card.note.id)}>
             <Pencil />
           </IconButton>
           <IconButton aria-label="Pause this card" tooltip="Pause (P)" size="sm" disabled={!card || session.busy} onClick={() => void study.pause()}>
@@ -161,7 +156,6 @@ export function StudyView({
         onDone={onExit}
         onResume={card ? () => setEnding(false) : null}
         onMore={() => void study.start()}
-        onAsk={ask}
       />
     )
   } else {
@@ -174,15 +168,9 @@ export function StudyView({
             <p className="min-w-0 flex-1">
               <span className="font-medium">That is a hard card now.</span> You have missed it many times; it may need a clearer question.
             </p>
-            <Button
-              size="sm"
-              variant="field"
-              onClick={() =>
-                ask(`My Recall card "${session.hard!.front.slice(0, 120)}" (note id ${session.hard!.noteId}) is a hard card: I keep missing it. Rewrite it as one fact with a clearer question and a hint in extra, show me the new version, then update it with recall_update_card.`)
-              }
-            >
-              <Sparkles data-icon="inline-start" />
-              Rewrite with the agent
+            <Button size="sm" variant="field" onClick={() => setEditing(session.hard!.noteId)}>
+              <Pencil data-icon="inline-start" />
+              Rewrite the card
             </Button>
             <IconButton aria-label="Dismiss" size="xs" onClick={study.dismissHard}>
               <X />
@@ -249,15 +237,13 @@ export function StudyView({
     >
       {header}
       {body}
-      {card && (
-        <EditCardDialog
-          noteId={editing ? card.note.id : null}
-          onClose={(saved) => {
-            setEditing(false)
-            if (saved) void study.reload()
-          }}
-        />
-      )}
+      <EditCardDialog
+        noteId={editing}
+        onClose={(saved) => {
+          setEditing(null)
+          if (saved) void study.reload()
+        }}
+      />
     </div>
   )
 }

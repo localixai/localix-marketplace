@@ -1,8 +1,8 @@
 # Use Database Workspace
 
 Database Workspace connects Localix to saved SQL and non-SQL data sources through a shared driver
-catalog. Use it to inspect schema and data, run engine-native queries, and give a session bounded
-database access.
+catalog. Use it to inspect schema and data, run engine-native queries, and give the agent bounded
+database access through its `database_client` tool.
 
 Install the `database` mini app from the Store (**Mini apps**). Live operations require an established
 connection, and each driver decides which actions are available.
@@ -18,11 +18,9 @@ connection, and each driver decides which actions are available.
 | Explorer filter    | Filter by table name; turn on column matching to also search column names             | Column matching reads at most 500 tables' columns                         |
 | Query consoles     | Run SQL, Redis commands, MongoDB collection calls, or Elasticsearch Query DSL         | Parameters, transactions, explain, and cancellation vary by driver        |
 | Live SQL checks    | See unknown names and engine compile errors before you run, counted in the run bar    | SQL engines only; a name is judged only once its schema has loaded        |
-| Chat context       | The draft, the result on screen, recent output and errors reach the chat on their own | Bounded: 200 result rows, the last 12 output entries, one page of a table |
 | Data browser       | Open bounded pages and edit rows from primary-key metadata                            | Row editing requires driver support and a connection not marked read-only |
 | Structure views    | Create tables, alter supported columns, or render relationship diagrams               | Schema editing and relationships are driver capabilities                  |
 | File associations  | Open SQLite files and use the database-aware editor for `.sql` files                  | A `.sql` file needs a live compatible connection before it can run        |
-| Session references | Attach a `localix://resource/db` connection, schema, table, or object to the session  | A reference adds bounded metadata; it never includes stored credentials   |
 
 ## How it works
 
@@ -84,17 +82,12 @@ Table names are links only while ⌘ (Ctrl outside macOS) is held: hovering a kn
 modifier underlines it, and a click opens it. Without the modifier, an underline in the editor
 always means a problem.
 
-### Chat context
+### What the agent sees
 
-A console, a `.sql` file and a table tab give the chat what is on screen, with no drag:
-
-| Tab           | What the chat receives                                                                                             |
-| ------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Query console | The unsent draft, the open result with the query that produced it, and the last 12 Output entries, errors included |
-| `.sql` file   | The file (or its selection or unsaved buffer), plus the open result and the Output entries                         |
-| Table         | The visible page of rows, with the page number and filter, or the error the read raised                            |
-
-A result carries at most 200 rows. Each item is also limited to 40,000 characters.
+The agent does not see the workbench. It reads connections, schemas, rows and query results through
+its `database_client` tool; `schema` on a connection also lists up to six recent successful query
+shapes there, with literal values removed. A draft or a result on screen reaches it only when you
+paste it into the chat.
 
 ### Scripts
 
@@ -256,7 +249,7 @@ Connections saved before pinning existed are pinned on their next successful con
 
 ## Limits
 
-- Disabling the `database` mini app removes its workbench, file associations, resources, and
+- Disabling the `database` mini app removes its workbench, file associations, search, and
   `database_client` tool. Listing saved connections and testing or opening a target need no existing
   live driver; schema, browse, and query operations do.
 - Read-only is an accidental-write guard, not a substitute for database permissions. Use database

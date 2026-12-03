@@ -17,16 +17,16 @@ export function restRequestTabId(name: string): string {
 }
 
 /**
- * Pop a request out into its own tab IN THE CHAT IT WAS OPENED FROM. A request lives in that chat's
- * project, so the tab is a session kind: opened without the chat, it would belong to whichever
+ * Pop a request out into its own tab IN THE PROJECT IT WAS OPENED FROM. A request lives in that
+ * project, so the tab is a project kind: opened without the project, it would belong to whichever
  * one the host guessed and read another project's collection.
  */
-export function openRestRequestTab(sessionId: string, name: string): void {
+export function openRestRequestTab(projectId: string, name: string): void {
   miniAppWorkspace.openWorkItem({
     workKind: REQUEST_WORK_KIND,
     id: restRequestTabId(name),
     title: name,
-    scope: sessionId,
+    scope: projectId,
     payload: { name },
   })
 }

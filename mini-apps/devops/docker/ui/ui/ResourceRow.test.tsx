@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 
-import { ResourceContextButton } from '@localixai/kit/resource-context-button'
 import { registerDom } from '@localixai/kit/testing'
 import { ContainerRow } from './ContainerRow'
 import { DockerContainerListHeader } from './DockerListHeader'
@@ -16,14 +15,12 @@ beforeAll(() => {
 
 afterAll(() => teardown())
 
-test('the whole resource row is draggable without a duplicate link control', () => {
+test('the resource row opens details without a duplicate link control', () => {
   const html = renderToStaticMarkup(
     <ResourceRow
       icon={<span>icon</span>}
       label="api:latest"
       meta="10 MB"
-      dragUri="localix://resource/docker/image/sha256%3Aabc"
-      dragLabel="api:latest"
       onOpen={() => {}}
       onRemove={() => {}}
     />,
@@ -31,13 +28,12 @@ test('the whole resource row is draggable without a duplicate link control', () 
 
   expect(html).toContain('api:latest · open details')
   expect(html).not.toContain('Link api:latest to chat')
-  expect(html.match(/draggable="true"/g)).toHaveLength(1)
-  expect(html).toContain('role="listitem" draggable="true"')
-  expect(html).toContain('data-resource-uri="localix://resource/docker/image/sha256%3Aabc"')
+  expect(html).not.toContain('draggable="true"')
+  expect(html).toContain('role="listitem"')
   expect(html).toContain('lx-hover-actions')
 })
 
-test('a normal resource click still opens details on a draggable row', async () => {
+test('a normal resource click opens details from the name and the row', async () => {
   const React = await import('react')
   const { act } = React
   const { createRoot } = await import('react-dom/client')
@@ -52,8 +48,6 @@ test('a normal resource click still opens details on a draggable row', async () 
           icon={<span>icon</span>}
           label="api:latest"
           meta="10 MB"
-          dragUri="localix://resource/docker/image/sha256%3Aabc"
-          dragLabel="api:latest"
           onOpen={() => opened++}
         />,
       ),
@@ -62,7 +56,6 @@ test('a normal resource click still opens details on a draggable row', async () 
     const row = host.querySelector<HTMLElement>('[role="listitem"]')!
     const open = host.querySelector<HTMLButtonElement>('[title="api:latest · open details"]')!
 
-    expect(row.getAttribute('draggable')).toBe('true')
     await act(async () => open.click())
     expect(opened).toBe(1)
     await act(async () => row.click())
@@ -79,7 +72,6 @@ test('keeps an empty action cell so protected networks do not shift table column
       label="bridge"
       meta="bridge"
       secondaryMeta="local"
-      dragUri="localix://resource/docker/network/bridge"
       onOpen={() => {}}
     />,
   )
@@ -122,20 +114,4 @@ test('container headers and rows share panel-width columns with one action cell'
   expect(row).toContain('@xl:hidden')
   expect(row).not.toContain('data-resource-column="link"')
   expect(row).toContain('data-resource-column="action"')
-})
-
-test('the full resource link action is also a native drag handle', () => {
-  const html = renderToStaticMarkup(
-    <ResourceContextButton
-      mode="action"
-      uri="localix://resource/k8s/prod/apps/web/manifest"
-      label="deployment web manifest"
-    />,
-  )
-
-  expect(html).toContain('draggable="true"')
-  expect(html).toContain('Link deployment web manifest to chat')
-  expect(html).toContain('drag into the input')
-  expect(html).toContain('@max-sm:sr-only')
-  expect(html).toContain('Link')
 })

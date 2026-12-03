@@ -1,10 +1,5 @@
 import { useMemo, useState } from 'react'
-import {
-  useAgentContext,
-  useCollection,
-  useScreenProblem,
-  type ScreenProps,
-} from '@localixai/mini-app-sdk/ui/app'
+import { useCollection, useScreenProblem, type ScreenProps } from '@localixai/mini-app-sdk/ui/app'
 import { ProblemLine } from '@localixai/mini-app-sdk/ui/components'
 import { useNow } from '@localixai/mini-app-sdk/ui/now'
 import { EmptyHint } from '@localixai/kit/empty-hint'
@@ -19,7 +14,6 @@ import {
   cardSchema,
   cardsIn,
   columnTotals,
-  describeForAgent,
   type Card,
   type CardInput,
 } from '../shared/model'
@@ -29,17 +23,17 @@ import { countOf, formatPoints } from './format'
 import { useBoardMoves } from './use-board-moves'
 
 /**
- * The board. It reads the chat's collection (`scope: 'chat'`: the host gives this tab the chat it
- * belongs to), tells the agent exactly what it shows, and writes through the same collection the
- * agent's tools use. The agent's moves arrive on their own: the collection hook follows the store
- * feed, so a card the agent moves slides to its column without a refresh.
+ * The board. It reads the project's collection (`scope: 'project'`: the host gives this tab the
+ * project it belongs to) and writes through the same collection the agent's tools use. The agent's
+ * moves arrive on their own: the collection hook follows the store feed, so a card the agent moves
+ * slides to its column without a refresh.
  */
-export function App({ active, publishMessageContext }: ScreenProps) {
+export function App({ active }: ScreenProps) {
   const cards = useCollection<Card, CardInput>({
     app: APP,
     name: CARDS,
     item: cardSchema,
-    scope: 'chat',
+    scope: 'project',
     active,
   })
   // Re-render each minute, so "tomorrow" and the red of a late card stay true with the board open.
@@ -53,13 +47,6 @@ export function App({ active, publishMessageContext }: ScreenProps) {
   })
   const [query, setQuery] = useState('')
   const [assignee, setAssignee] = useState('all')
-
-  // The agent reads the whole board, not the filtered one: a filter is the person's view.
-  useAgentContext(
-    publishMessageContext,
-    active && !cards.loading,
-    useMemo(() => ({ label: 'Board', content: describeForAgent(cards.items) }), [cards.items]),
-  )
 
   const people = useMemo<SelectOption[]>(
     () => [

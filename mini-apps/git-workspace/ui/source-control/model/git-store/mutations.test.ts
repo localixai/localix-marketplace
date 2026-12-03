@@ -78,14 +78,14 @@ describe('which writes tell the commit graph to re-read', () => {
 
     // One notification carrying both — the graph never renders the new branch with the old log.
     expect(writes).toEqual([1])
-    expect(store.getState().bySession.s1?.status?.branch).toBe('feature')
+    expect(store.getState().byProject.s1?.status?.branch).toBe('feature')
   })
 
   test('the focused repo is passed to the API when the caller names none', async () => {
     const commit = mock(async () => ({ status }))
     const store = createSourceControlStore({ commit } as unknown as SourceControlApi)
     store.setState({
-      bySession: {
+      byProject: {
         s1: {
           status,
           branches: null,

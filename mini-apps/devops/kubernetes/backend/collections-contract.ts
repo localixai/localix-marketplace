@@ -12,7 +12,7 @@ export const COLLECTIONS_FRAME_TAG = 'o'
 export const COLLECTIONS_SUBSCRIBE = 'devops:k8s.collections.subscribe'
 export const COLLECTIONS_UNSUBSCRIBE = 'devops:k8s.collections.unsubscribe'
 
-/** The collections watched beside the pods; pods have their own watch (frame tag `w`). */
+/** The collections watched beside the pods; pods have their own watch (`pod-watch-contract.ts`). */
 export type WatchedCollection = 'deployments' | 'services' | 'nodes'
 export const WATCHED_COLLECTIONS: readonly WatchedCollection[] = [
   'deployments',

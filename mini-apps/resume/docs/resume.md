@@ -69,9 +69,9 @@ The agent writes a whole resume in one `init` call and fills in identifiers and 
 A field that the section type does not take is moved or dropped, and the result reports it. The call
 is not refused for it. The agent should use your supplied facts and ask for missing information.
 
-Saved files are located at `.localix/resumes/<id>/resume.json` in the chat’s effective working
-directory. A chosen project keeps these files after chat deletion. A root chat in **Default** uses a
-scratch directory, whose cleanup can remove them; save a copy in a chosen project to keep it.
+Saved files are located at `.localix/resumes/<id>/resume.json` in the project's folder, and stay
+there from chat to chat. The agent reads saved resumes with its tool; it does not see the editor or
+your unsaved draft.
 Reading a resume file over 500,000 bytes is refused.
 
 UI saves and agent updates validate the same schema and check the current file revision. If saved
@@ -95,7 +95,6 @@ downloads.
 - [Documents](../../documents/docs/documents.md)
 - [Build a mini app](https://localix.ai/docs/extending--mini-apps)
 - [Workspace](https://localix.ai/docs/features--workspace)
-- [Sessions and storage](https://localix.ai/docs/features--sessions-and-projects)
 
 ## Source of truth
 

@@ -22,7 +22,7 @@ describe('the model', () => {
       saved('b', '2026-11-02T09:00:00.000Z'),
     ])
     expect(told.split('\n')).toEqual([
-      '2 requests saved in this chat.',
+      '2 requests saved in this project.',
       '- Request b: GET https://example.com/b (id b)',
       '- Request a: GET https://example.com/a (id a)',
     ])

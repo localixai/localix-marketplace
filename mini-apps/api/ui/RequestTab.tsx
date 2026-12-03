@@ -12,14 +12,14 @@
  * the response surface lives in `ui/ResponsePane.tsx`.
  *
  * It EDITS the url, method, headers, query, path parameters, body and auth. No autosave — the agent
- * may re-send the same session request mid-turn, and autosaving a half-typed url would make it
+ * may re-send the same saved request mid-turn, and autosaving a half-typed url would make it
  * briefly the real one. But SEND COMMITS: pressing Send with a dirty draft saves it first and then
  * sends, because Send IS the "this is the request I mean" decision — without that, a freshly
  * minted request could never send at all (its stored url is blank until the first save).
  *
  * Auth has a separate route from the replace-all request edit: masked values mean “keep the stored
- * reference”, while a newly typed literal is moved into the vault before session JSON is written.
- * The browser never receives the resolved credential value.
+ * reference”, while a newly typed literal is moved into the vault before the request JSON is
+ * written. The browser never receives the resolved credential value.
  *
  * Response history is the server's (last N sends, agent's included) — a dropdown flips back
  * through them without adding a second permanent toolbar to the compact response header.
@@ -34,7 +34,6 @@ import { TabBar } from '@localixai/kit/tabs'
 import { WorkbenchToolbar } from '@localixai/kit/workbench-toolbar'
 import { usePaneResize } from '@localixai/kit/pane-resize'
 import { cn } from '@localixai/mini-app-sdk/ui/classes'
-import type { PublishMessageContext } from '@localixai/mini-app-sdk/ui'
 import type { EnvVariable, RequestInfo, ResolvedPreview } from '../backend/contracts'
 import { useRequest } from './model/useRequest'
 import { useRequestEdit } from './model/useRequestEdit'
@@ -57,19 +56,17 @@ import {
 } from '../backend/request-spec'
 
 export function RequestTab({
-  sessionId,
+  projectId,
   name,
-  publishMessageContext,
 }: {
-  /** The chat whose project holds this request — the tab's own session, never the active one. */
-  sessionId: string
+  /** The project that holds this request — the tab's own, never the focused one. */
+  projectId: string
   name: string
-  publishMessageContext?: PublishMessageContext
 }) {
-  const { request, resolved, loading, error, reload } = useRequest(sessionId, name)
+  const { request, resolved, loading, error, reload } = useRequest(projectId, name)
   // The active environment's variables feed the body editor's `{{variable}}` autocomplete.
-  const { active } = useEnvironments(sessionId)
-  const send = useRequestSend(sessionId, name, publishMessageContext)
+  const { active } = useEnvironments(projectId)
+  const send = useRequestSend(projectId, name)
 
   // Owned above the returns: the branch that draws it disappears the moment the request loads,
   // and an owner that disappears never settles the row it published.
@@ -87,7 +84,7 @@ export function RequestTab({
   return (
     <Loaded
       key={request.name}
-      sessionId={sessionId}
+      projectId={projectId}
       request={request}
       resolved={resolved}
       variables={active?.variables ?? []}
@@ -111,14 +108,14 @@ const BODY_TYPES = [
 ] as const
 
 function Loaded({
-  sessionId,
+  projectId,
   request,
   resolved,
   variables,
   send,
   onSaved,
 }: {
-  sessionId: string
+  projectId: string
   request: RequestInfo
   resolved?: ResolvedPreview
   variables: ReadonlyArray<EnvVariable>
@@ -137,7 +134,7 @@ function Loaded({
     patch,
     setPairs,
     save,
-  } = useRequestEdit(sessionId, request, saved)
+  } = useRequestEdit(projectId, request, saved)
   const [reqTab, setReqTab] = useState<RequestTabId>('params')
   // Request is always above response. That is the stable reading order of this workbench: compose
   // against the full width, send, then inspect a full-width response without squeezing headers or
@@ -303,7 +300,7 @@ function Loaded({
               />
             )}
             {reqTab === 'auth' && (
-              <AuthEditor sessionId={sessionId} name={request.name} auth={auth} onSaved={onSaved} />
+              <AuthEditor projectId={projectId} name={request.name} auth={auth} onSaved={onSaved} />
             )}
             {reqTab === 'headers' && (
               <PairEditor

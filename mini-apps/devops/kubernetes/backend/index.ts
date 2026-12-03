@@ -3,7 +3,7 @@
  *
  * `register()` constructs the Kubernetes API service and contributes it as a `BackendSubsystem`: the
  * boot-time loader (`loadMiniAppBackends`) mounts the route (`/rpc/kubernetes`),
- * registers the resource (`localix://resource/k8s`) + global-search providers, wires the live
+ * registers the global-search provider (hits are `localix://resource/k8s` links), wires the live
  * pod-watch, the deployment/service/node changes, the port-forward changes and the followed pod
  * logs (`logs-follow.ts`) as generic WS-frame streams, and calls `onShutdown` on shutdown.
  * It contributes NO agent tool; see the reasoning at the `register()` body below.
@@ -13,15 +13,13 @@
  *
  * The pod-watch (previously a hardcoded `devops:k8s.watch.subscribe`/`unsubscribe` path in
  * `realtime/ws.ts`) is now expressed as a `WsFrameContribution`: a subscribe command
- * acquires a per-(context,namespace) informer whose frames are pushed as `w\n<json>`
- * frames; an unsubscribe (or socket close) releases it. Core consults the generic
- * `WsFrameRegistry` for these otherwise-unrecognized commands — no k8s literal in core.
+ * acquires a per-(context,namespace) informer whose frames are pushed under its own tag
+ * (`pod-watch-contract.ts`); an unsubscribe (or socket close) releases it. Core consults the
+ * generic `WsFrameRegistry` for these otherwise-unrecognized commands — no k8s literal in core.
  */
 import { createKubernetesService, type KubernetesService } from './service'
 import { createKubernetesRoutes } from './routes'
-import { createKubernetesResourceProvider } from './resource-provider'
 import { createKubernetesSearchProvider } from './search-provider'
-import { createKubernetesContextProvider } from './context-provider'
 import {
   PORT_FORWARDS_FRAME_TAG,
   PORT_FORWARDS_SUBSCRIBE,
@@ -34,6 +32,11 @@ import {
   COLLECTIONS_UNSUBSCRIBE,
 } from './collections-contract'
 import { createKubeLogsHub, createKubeLogsWsFrame } from './logs-follow'
+import {
+  POD_WATCH_FRAME_TAG,
+  POD_WATCH_SUBSCRIBE,
+  POD_WATCH_UNSUBSCRIBE,
+} from './pod-watch-contract'
 import type { MiniAppRegistration, WsFrameContribution } from '@localixai/mini-app-sdk/backend'
 
 /**
@@ -88,14 +91,14 @@ export async function register(): Promise<MiniAppRegistration> {
   // confirmation `kubernetes_manage` raised itself is not lost: `kubectl delete` and
   // `kubectl drain` are now in bash's DANGEROUS_PATTERNS, so the `bash + dangerous` rule
   // asks in every mode but yolo — the same prompt, one layer down. The workbench panel,
-  // the routes, the resource/search/context providers and the live pod watch all stay.
+  // the routes, the search provider and the live pod watch all stay.
   // Live pod watch as a generic WS-frame stream (the de-hardcoded form of the old
   // core `devops:k8s.watch.subscribe`/`unsubscribe` path). `params` is the raw command
-  // envelope `{ t, context?, namespace }`; the frame tag `w` preserves the wire.
+  // envelope `{ t, context?, namespace }`.
   const podWatch: WsFrameContribution = {
-    subscribeCommand: 'devops:k8s.watch.subscribe',
-    unsubscribeCommand: 'devops:k8s.watch.unsubscribe',
-    frameTag: 'w',
+    subscribeCommand: POD_WATCH_SUBSCRIBE,
+    unsubscribeCommand: POD_WATCH_UNSUBSCRIBE,
+    frameTag: POD_WATCH_FRAME_TAG,
     key: (params) =>
       `${(params.context as string | undefined) ?? ''}\n${(params.namespace as string | undefined) ?? ''}`,
     start: (params, send) => {
@@ -115,8 +118,6 @@ export async function register(): Promise<MiniAppRegistration> {
       {
         id: 'devops:kubernetes',
         routeMount: { path: '/rpc/kubernetes', app: createKubernetesRoutes(service) },
-        resourceProvider: createKubernetesResourceProvider(service),
-        contextProviders: [createKubernetesContextProvider(service)],
         searchProvider: createKubernetesSearchProvider({
           listContexts: () => service.listContexts(),
           listNamespaces: (context) => service.listNamespaces(context),

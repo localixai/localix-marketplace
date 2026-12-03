@@ -2,15 +2,10 @@
  *  badges, status, and the hover actions — which share the row's single tab stop. */
 import { Database, SquareTerminal } from 'lucide-react'
 import { cn } from '@localixai/mini-app-sdk/ui/classes'
-import {
-  createMessageBindingDraft,
-  setMessageBindingDrag,
-} from '@localixai/mini-app-sdk/ui/message-binding-drag'
 import { IconButton } from '@localixai/kit/icon-button'
 import { Input } from '@localixai/kit/input'
 import { StatusDot } from '@localixai/kit/status-dot'
 import { connectionDisplayName } from '../../model/connectionDisplayName'
-import { dbConnectionResourceUri } from '../../model/dbResourceUri'
 import { DIALECT_META } from '../../model/dialects'
 import type { ConnectionTreeRow } from '../../model/schemaTreeRows'
 import { ConnectionBadges } from '../ConnectionBadge'
@@ -34,23 +29,7 @@ export function ConnectionRowView({
   const displayName = connectionDisplayName(connection)
   const renaming = row.renameDraft !== null
   return (
-    <TreeItem
-      row={row}
-      tabIndex={tabIndex}
-      selected={selected}
-      actions={actions}
-      draggable={!renaming}
-      onDragStart={(event) =>
-        setMessageBindingDrag(
-          event.dataTransfer,
-          createMessageBindingDraft(
-            'resource',
-            dbConnectionResourceUri(connection.id),
-            displayName,
-          ),
-        )
-      }
-    >
+    <TreeItem row={row} tabIndex={tabIndex} selected={selected} actions={actions}>
       <TreeChevron row={row} label={displayName} actions={actions} />
       <span
         className={cn(

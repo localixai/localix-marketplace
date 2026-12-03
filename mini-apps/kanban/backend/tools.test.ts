@@ -14,33 +14,28 @@ afterEach(() => {
 })
 
 type Result = { content: string; isError?: boolean; details?: KanbanToolDetails }
-const AGENT = { agentId: 'builtin:localix', name: 'localix' }
-
-/**
- * The mini app's one tool, called as a run in `session` would: the host names session and agent.
- */
+/** The mini app's one tool, called as a run in a project would: the host names the project. */
 function tool() {
   const root = mkdtempSync(join(tmpdir(), 'kanban-tool-'))
   roots.push(root)
   const ctx = {
     userId: 'u1',
     z,
-    sessionStorage: {
-      resolveDataDir: async (_user: string, session: string) => join(root, session),
+    projectStorage: {
+      resolveDataDir: async (_user: string, projectId: string) => join(root, projectId),
     },
-    agents: { list: async () => [{ id: 'builtin:qa', name: 'qa' }] },
     defineTool: (definition: unknown) => definition,
     ui: { offer: (destination: object) => ({ type: 'ui.navigate', ...destination }) },
   } as unknown as MiniAppContext
   const registered = register(ctx).tools ?? []
   const kanban = registered.find((candidate) => candidate.name === 'kanban')!
-  const act = (input: object, session: object | null = { id: 's1', agent: AGENT }) =>
+  const act = (input: object, project: { id: string } | null = { id: 'p1' }) =>
     kanban.execute(
       'call-1',
       input as never,
       undefined,
       undefined,
-      (session ? { session } : {}) as never,
+      project ? { project } : {},
     ) as Promise<Result>
   return { act, registered }
 }
@@ -50,7 +45,7 @@ describe('kanban tool', () => {
     expect(tool().registered.map((candidate) => candidate.name)).toEqual(['kanban'])
   })
 
-  test('a call with no chat is refused, not guessed', async () => {
+  test('a call with no project is refused, not guessed', async () => {
     const result = await tool().act({ action: 'list' }, null)
     expect(result.isError).toBe(true)
   })
@@ -61,13 +56,13 @@ describe('kanban tool', () => {
       action: 'create',
       creates: [
         { title: 'Design the API' },
-        { title: 'Build it', depends_on: ['Design the API'], agent: 'qa' },
+        { title: 'Build it', depends_on: ['Design the API'], agent: 'user' },
       ],
     })
     expect(created.isError).toBeUndefined()
-    expect(created.details?.reveal?.uri).toBe('localix://resource/kanban/board/s1')
+    expect(created.details?.reveal?.uri).toBe('localix://resource/kanban/board/p1')
     const listed = await act({ action: 'list' })
-    expect(listed.content).toContain('LX-2 — Build it → qa ⇐ deps: LX-1')
+    expect(listed.content).toContain('LX-2 — Build it → you ⇐ deps: LX-1')
   })
 
   // A refused later entry used to fail the call whole: the earlier entries were on the board but
@@ -89,23 +84,22 @@ describe('kanban tool', () => {
     expect(result.isError).toBe(true)
   })
 
-  test('take records the AGENT, never a name from the input', async () => {
+  test('take assigns the card to the project’s agent and starts it', async () => {
     const { act } = tool()
     await act({ action: 'create', title: 'Do it' })
     const taken = await act({ action: 'take', task_id: 'LX-1' })
     expect(taken.details?.task).toMatchObject({
       status: 'in_progress',
-      agentId: AGENT.agentId,
-      assignee: AGENT.name,
+      agentId: 'agent',
+      assignee: 'agent',
     })
   })
 
-  test('take by someone else’s card says whose it is and how to hand it over', async () => {
+  test('an owner other than the agent or the person is refused, naming the two', async () => {
     const { act } = tool()
-    await act({ action: 'create', title: 'Test it', agent: 'qa' })
-    const refused = await act({ action: 'take', task_id: 'LX-1' })
+    const refused = await act({ action: 'create', title: 'Test it', agent: 'qa' })
     expect(refused.isError).toBe(true)
-    expect(refused.content).toContain('assigned to @qa')
+    expect(refused.content).toContain('"agent"')
   })
 
   test('completing a card names the cards it released', async () => {
@@ -238,7 +232,7 @@ describe('kanban tool', () => {
     const { act } = tool()
     await act({
       action: 'create',
-      creates: [{ title: 'Write tests', agent: 'qa' }],
+      creates: [{ title: 'Write tests', agent: 'user' }],
     })
     expect((await act({ action: 'list' })).content).toContain('LX-1')
     expect((await act({ action: 'update', task_id: 'LX-1', priority: 1 })).isError).toBeFalsy()
@@ -251,7 +245,7 @@ describe('kanban tool', () => {
       action: 'create',
       title: 'Launch',
       kind: 'epic',
-      creates: [{ title: 'Build', agent: 'qa' }],
+      creates: [{ title: 'Build', agent: 'agent' }],
     })
     expect(refused.isError).toBe(true)
     expect(refused.content).toContain('create got title, kind beside creates')
@@ -272,7 +266,7 @@ describe('kanban tool', () => {
     const { act } = tool()
     await act({ action: 'create', title: 'Write tests' })
     await act({ action: 'take', task_id: 'LX-1' })
-    const moved = await act({ action: 'update', task_id: 'LX-1', agent: 'qa' })
+    const moved = await act({ action: 'update', task_id: 'LX-1', agent: 'user' })
     expect(moved.details?.task?.status).toBe('ready')
   })
 

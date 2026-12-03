@@ -31,7 +31,7 @@ Read this when you write or change `.localix-mini-app/mini-app.json`, the icon o
 | `config` | Settings delivered through `ctx.config` |
 | `commands` | Map keyed by command name |
 | `icon`, `screenshots`, `tags` | Store media |
-| `views` | Up to 6 sandboxed HTML views, each `{ id, title, file, icon?, agentDescription? }` |
+| `views` | Up to 6 sandboxed HTML views, each `{ id, title, file, icon? }` |
 | `promptSections` | Up to 3 `{ title, content }` of static prompt text |
 | `fileAssociations` | `{ ext, name, description, mimeType, role, rank }` for desktop packaging; `role` is `Editor`, `Viewer`, `Shell` or `None`; `rank` is `Owner`, `Default`, `Alternate` or `None`. Inert for an installed app |
 | `private` | Keeps an authoring scaffold out of packaging |
@@ -59,22 +59,20 @@ An entry under `config` takes `type` (`string`, `number`, `boolean`, `directory`
 
 ## Commands
 
-A command is a macro in the slash menu, `/<app>:<command>`:
+A command is a macro the person runs as a slash command in the agent's chat. Studio's MCP server serves each one to the person's harness as an MCP prompt named `<app>__<command>`, so `learning__create` is `/mcp__localix-studio__learning__create` in Claude Code:
 
 ```json
 {
   "commands": {
     "log": {
       "description": "Log a meal",
-      "prompt": "Log this meal with log_meal: $ARGUMENTS",
-      "argumentHint": "<what you ate>",
-      "featured": true
+      "prompt": "Log this meal with log_meal: ${arguments}"
     }
   }
 }
 ```
 
-Each is `{ prompt, description?, args?, argumentHint?, featured?, activateTools? }`. The `prompt` takes `${name}` for each declared argument, and `$ARGUMENTS` and `$1` as in Claude Code. `args` adds chips and pickers: `type` `text` or `choice`, static `options` or an `optionsScript`, and an optional `{ arg, equals }` condition. `featured` shows it first in the slash menu; `activateTools` switches on up to eight deferred tools while it runs. When to use a command and how to write its prompt: `agent.md`.
+A command is only `{ description, prompt }`. It takes one optional argument, `arguments`: whatever the person types after the command, and the host replaces the placeholder `${arguments}` in the `prompt` with it. Nothing else is filled: no `$ARGUMENTS`, `$1` or per-argument `${name}`, and there are no pickers, argument hints, `featured` ordering or tool activation. When to use a command and how to write its prompt: `agent.md`.
 
 ## Store media
 

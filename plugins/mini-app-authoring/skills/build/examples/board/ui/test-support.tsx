@@ -1,15 +1,14 @@
 import { afterAll, beforeAll } from 'bun:test'
 import { registerDom } from '@localixai/kit/testing'
-import type { PublishedMessageContext } from '@localixai/mini-app-sdk/ui'
 import { bindMiniAppUiRuntime, type MiniAppUiRuntime } from '@localixai/mini-app-sdk/ui/runtime'
 import { bindMiniAppUiTestDoubles } from '@localixai/mini-app-sdk/ui/testing'
 import { bindMiniAppUiTransport } from '@localixai/mini-app-sdk/ui/transport'
-import { WorkItemSessionProvider } from '@localixai/mini-app-sdk/ui/work-item-session'
+import { WorkItemProjectProvider } from '@localixai/mini-app-sdk/ui/work-item-project'
 import { APP, type Card, type Stage } from '../shared/model'
 import { dayOf } from './format'
 
-/** The chat the board under test belongs to. */
-export const CHAT = 'chat-1'
+/** The project the board under test belongs to. */
+export const PROJECT = 'project-1'
 
 /** Register a DOM, the host's doubles and React's act environment for the file's tests. */
 export function setupDom(): void {
@@ -71,7 +70,7 @@ export interface Write {
 
 /**
  * The collection's routes as the backend answers them: every change answers with the whole list,
- * and a request names its chat in the query. `cards` is the store; `writes` records what the
+ * and a request names its project in the query. `cards` is the store; `writes` records what the
  * screen asked for, so a test checks the request and not only the pixels.
  */
 export function bindBackend(
@@ -106,12 +105,11 @@ export function bindBackend(
 
 /**
  * The host's realtime socket, reduced to what the store feed needs: it answers a subscribe, and
- * `nudge` delivers a frame the way the host does when something writes the chat's collection.
+ * `nudge` delivers a frame the way the host does when something writes the project's collection.
  */
 function bindRealtime() {
   const frames: ((json: string) => void)[] = []
   const unbind = bindMiniAppUiRuntime({
-    sessions: { list: () => [], subscribe: () => () => {} },
     realtime: {
       onFrame: (_tag: string, handler: (json: string) => void) => {
         frames.push(handler)
@@ -123,13 +121,13 @@ function bindRealtime() {
     },
   } as unknown as MiniAppUiRuntime)
   const nudge = () => {
-    const frame = JSON.stringify({ miniApp: APP, sessionId: CHAT })
+    const frame = JSON.stringify({ miniApp: APP, projectId: PROJECT })
     for (const handler of frames) handler(frame)
   }
   return { nudge, unbind }
 }
 
-/** Mount the board in its chat against the fake backend and socket. */
+/** Mount the board in its project against the fake backend and socket. */
 export async function mount(
   initial: Card[] = fixtureCards(),
   options: Parameters<typeof bindBackend>[1] = {},
@@ -139,15 +137,14 @@ export async function mount(
   const { App } = await import('./App')
   const server = bindBackend(initial, options)
   const realtime = bindRealtime()
-  const contexts: (PublishedMessageContext | null)[] = []
   const container = document.createElement('div')
   document.body.append(container)
   const root = createRoot(container)
   await act(async () =>
     root.render(
-      <WorkItemSessionProvider sessionId={CHAT}>
-        <App active publishMessageContext={(context) => contexts.push(context)} />
-      </WorkItemSessionProvider>,
+      <WorkItemProjectProvider projectId={PROJECT}>
+        <App active />
+      </WorkItemProjectProvider>,
     ),
   )
   const settle = () =>
@@ -158,7 +155,6 @@ export async function mount(
     settle,
     container,
     server,
-    contexts,
     /** The agent moves a card in the store, and the host nudges the open board. */
     async agentMoves(id: string, stage: Stage) {
       server.cards = server.cards.map((each) => (each.id === id ? { ...each, stage } : each))

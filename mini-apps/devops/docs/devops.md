@@ -16,7 +16,6 @@ Docker-compatible daemon, while Kubernetes requires a usable kubeconfig and clus
 | Overview                    | Compare container counts, cluster readiness, and provider-specific health | Docker and Kubernetes load and report failures independently         |
 | [Containers](docker.md)     | Browse containers, images, volumes, networks, logs, stats, and processes  | Actions depend on daemon reachability and sometimes the `docker` CLI |
 | [Kubernetes](kubernetes.md) | Browse workloads, pods, deployments, services, nodes, and port forwards   | Reads and changes use kubeconfig credentials and cluster RBAC        |
-| Resource references         | Attach `localix://resource/docker` or `localix://resource/k8s` context    | Linking adds bounded resource state, not an instruction to modify it |
 | Global search               | Search containers, images, kubeconfig contexts, namespaces, and pods      | Each provider searches only the resources exposed by its backend     |
 
 ### Agent access
@@ -27,26 +26,26 @@ those CLIs are installed and their permission rules allow the commands.
 `kubectl delete` and `kubectl drain` match bash's dangerous command patterns. The agent's permission
 rules decide whether the gate allows, confirms, or denies those calls.
 
-What the workbench does contribute stays: the panels, the routes, global search, and
-`localix://resource/docker` / `localix://resource/k8s` references that expand into read-only
-snapshots you can attach to a message.
+The agent does not see the workbench: what it knows of a container or a cluster, it reads with
+those CLIs. The workbench contributes the panels, the routes and global search.
 
 Provider-owned actions and safety behavior are documented in [Containers](docker.md) and
 [Kubernetes](kubernetes.md).
 
 ## How it works
 
-The mini app's backend entrypoint composes two backend subsystems. Docker mounts `/rpc/docker` and
-owns `localix://resource/docker`; Kubernetes mounts `/rpc/kubernetes`, owns
-`localix://resource/k8s`, and manages its watch, exec, and port-forward lifecycles.
+The mini app's backend entrypoint composes two backend subsystems. Docker mounts `/rpc/docker`;
+Kubernetes mounts `/rpc/kubernetes` and manages its watch, exec, and port-forward lifecycles. A
+search result or link names a resource as `localix://resource/docker/…` or
+`localix://resource/k8s/…`, which opens its tab.
 
 The UI contributes one restorable DevOps Workspace with **Overview**, **Containers**, and
 **Kubernetes** areas. Docker and Kubernetes resource tabs are transient because a daemon or cluster
 object may disappear before the next application start.
 
-The workspace and container/pod tabs belong to the root chat's display workspace. Docker image,
-volume, and network detail tabs are global: they inspect daemon resources without a chat-bound
-terminal or composer action. Tab placement does not isolate the selected daemon or cluster.
+The workspace and container/pod tabs belong to the project they are opened in. Docker image,
+volume, and network detail tabs are global: they inspect daemon resources without a
+project-bound terminal. Tab placement does not isolate the selected daemon or cluster.
 
 Docker selects the Engine API when it can negotiate a supported socket, pipe, or plain HTTP target.
 It falls back to the `docker` CLI for SSH, HTTPS, incompatible, or unreachable API targets. Backend
@@ -60,7 +59,7 @@ the workbench does not change kubeconfig's current context.
 
 | Input                   | Primary behavior                                                        | Boundary                                                      |
 | ----------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------- |
-| Mini app state          | Enables both provider backends, workbench areas, and resource providers | Disabling `devops` removes Docker and Kubernetes together     |
+| Mini app state          | Enables both provider backends and the workbench areas                  | Disabling `devops` removes Docker and Kubernetes together     |
 | `DOCKER_HOST`           | Selects an explicit Docker daemon endpoint                              | Overrides the selected Docker context and platform default    |
 | Selected Docker context | Supplies its recorded endpoint when `DOCKER_HOST` is unset              | The `default` context uses the platform socket or pipe        |
 | Docker platform default | Uses `/var/run/docker.sock` or the Windows `docker_engine` pipe         | An unreachable endpoint leaves the container provider offline |
@@ -70,7 +69,7 @@ the workbench does not change kubeconfig's current context.
 
 ## Limits
 
-- Disabling `devops` removes both workbench areas and their resource providers. Docker and
+- Disabling `devops` removes both workbench areas and their search providers. Docker and
   Kubernetes cannot be enabled independently. The separate `Bash` tool remains governed by the
   agent's rules.
 - Docker requires a reachable daemon. CLI fallback, Compose actions, Dockerfile or Compose run bars,

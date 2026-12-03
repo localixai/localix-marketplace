@@ -32,13 +32,13 @@ afterEach(() => {
  * The mirror exists because every surface that wanted a board used to own a private copy: its own
  * read, its own stream and its own full-list state, so three open task tabs meant four reads and
  * four components re-rendering on every delta. These tests pin the three things the shared mirror
- * has to get right instead — one read and one subscription per chat, slices that re-render only
+ * has to get right instead — one read and one subscription per project, slices that re-render only
  * for their own card, and a board that stays TRUE across a race, a gap and a reconnect.
  */
 async function harness(initial = { s1: [card({ id: 'LX-1', kind: 'epic' })] }) {
   backend = fakeBoardBackend({
     ...initial,
-    s2: [card({ id: 'LX-1', title: 'Another chat’s card' })],
+    s2: [card({ id: 'LX-1', title: 'Another project’s card' })],
   })
   const React = await import('react')
   const { createRoot } = await import('react-dom/client')
@@ -54,11 +54,11 @@ async function harness(initial = { s1: [card({ id: 'LX-1', kind: 'epic' })] }) {
   return { React, root, render, settle, unmount: () => React.act(async () => root.unmount()) }
 }
 
-const subscribes = (sessionId: string) =>
-  backend.realtime.filter((r) => r.t === BOARD_SUBSCRIBE && r.sessionId === sessionId).length
+const subscribes = (projectId: string) =>
+  backend.realtime.filter((r) => r.t === BOARD_SUBSCRIBE && r.projectId === projectId).length
 
-describe('one mirror per chat', () => {
-  test('four surfaces of one chat share one read and one subscription', async () => {
+describe('one mirror per project', () => {
+  test('four surfaces of one project share one read and one subscription', async () => {
     const h = await harness()
     const { useBoardTasks, useBoardTask, useBoardChildren } = await import('./useBoard')
     function Board() {
@@ -81,32 +81,32 @@ describe('one mirror per chat', () => {
     expect(backend.reads('s1')).toBe(1)
     expect(subscribes('s1')).toBe(1)
     await h.unmount()
-    expect(backend.realtime.at(-1)).toEqual({ t: BOARD_UNSUBSCRIBE, sessionId: 's1' })
+    expect(backend.realtime.at(-1)).toEqual({ t: BOARD_UNSUBSCRIBE, projectId: 's1' })
   })
 
-  test('two chats never see each other’s cards, and every request names its chat', async () => {
+  test('two projects never see each other’s cards, and every request names its project', async () => {
     const h = await harness()
     const { useBoardTasks } = await import('./useBoard')
     const seen: Record<string, string[]> = {}
-    function Board({ sessionId }: { sessionId: string }) {
-      const titles = useBoardTasks(sessionId).tasks.map((t) => t.title)
+    function Board({ projectId }: { projectId: string }) {
+      const titles = useBoardTasks(projectId).tasks.map((t) => t.title)
       h.React.useEffect(() => {
-        seen[sessionId] = titles
+        seen[projectId] = titles
       })
       return null
     }
     await h.render(
       <>
-        <Board sessionId="s1" />
-        <Board sessionId="s2" />
+        <Board projectId="s1" />
+        <Board projectId="s2" />
       </>,
     )
     await h.React.act(async () =>
-      backend.push({ type: 'task.created', sessionId: 's2', task: card({ id: 'LX-2' }) }),
+      backend.push({ type: 'task.created', projectId: 's2', task: card({ id: 'LX-2' }) }),
     )
     expect(seen.s1).toEqual(['LX-1'])
-    expect(seen.s2).toEqual(['Another chat’s card', 'LX-2'])
-    expect(backend.requests.every((r) => r.sessionId === 's1' || r.sessionId === 's2')).toBe(true)
+    expect(seen.s2).toEqual(['Another project’s card', 'LX-2'])
+    expect(backend.requests.every((r) => r.projectId === 's1' || r.projectId === 's2')).toBe(true)
     await h.unmount()
   })
 
@@ -127,13 +127,13 @@ describe('one mirror per chat', () => {
 
     const other = card({ id: 'LX-1', title: 'Renamed', updatedAt: '2026-09-27T00:00:00.000Z' })
     await h.React.act(async () =>
-      backend.push({ type: 'task.updated', sessionId: 's1', task: other }),
+      backend.push({ type: 'task.updated', projectId: 's1', task: other }),
     )
     expect(renders).toBe(afterRead)
 
     const own = card({ id: 'LX-2', title: 'Renamed', updatedAt: '2026-09-27T00:00:00.000Z' })
     await h.React.act(async () =>
-      backend.push({ type: 'task.updated', sessionId: 's1', task: own }),
+      backend.push({ type: 'task.updated', projectId: 's1', task: own }),
     )
     expect(renders).toBeGreaterThan(afterRead)
     await h.unmount()
@@ -155,7 +155,7 @@ describe('the mirror stays true', () => {
     await h.render(<Board />)
     await h.React.act(async () => {
       const read = reconcileBoard('s1')
-      backend.push({ type: 'task.created', sessionId: 's1', task: card({ id: 'LX-9' }) })
+      backend.push({ type: 'task.created', projectId: 's1', task: card({ id: 'LX-9' }) })
       await read
     })
     expect(ids).toEqual(['LX-1', 'LX-9'])
@@ -166,7 +166,7 @@ describe('the mirror stays true', () => {
     const newer = card({ id: 'LX-1', title: 'New', updatedAt: '2026-09-26T12:00:00.000Z' })
     const older = card({ id: 'LX-1', title: 'Old', updatedAt: '2026-09-26T11:00:00.000Z' })
     const tasks = [newer]
-    expect(applyBoardEvent(tasks, { type: 'task.updated', sessionId: 's1', task: older })).toBe(
+    expect(applyBoardEvent(tasks, { type: 'task.updated', projectId: 's1', task: older })).toBe(
       tasks,
     )
   })

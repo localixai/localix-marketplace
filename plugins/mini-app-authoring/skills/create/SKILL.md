@@ -34,8 +34,8 @@ The request: $ARGUMENTS
 
 3. Follow that printed instruction in its order. It starts with `mini-app doc`, the
    `mini-app-authoring:build` skill: the order of work, and for each kind of app the reference to
-   read and the working example to copy from (a tracker, a board per chat, a dashboard, a canvas
-   board, a game with its own look, an app that joins Localix's file editors and composer). Decide
+   read and the working example to copy from (a tracker, a board per project, a dashboard, a canvas
+   board, a game with its own look, an app that joins Localix's file editors, breadcrumb and terminal). Decide
    the data and the screens, write `shared/model.ts` first, then the rest in one batch, test, draw
    the icon, then `mini-app check <folder>` until every check passes (`mini-app test <folder> <file>`
    reruns one failing test file). After each edit this plugin's hook reports what in that file breaks

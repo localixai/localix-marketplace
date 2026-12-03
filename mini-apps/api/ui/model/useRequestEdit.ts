@@ -1,7 +1,7 @@
 /**
  * The edit buffer for a request tab: a local draft, a dirty flag, and an explicit save.
  *
- * EXPLICIT, not autosave. Requests are shared with the session's agent, which can re-send one
+ * EXPLICIT, not autosave. Requests are shared with the project's agent, which can re-send one
  * mid-turn. Autosaving each keystroke would make a half-typed URL briefly authoritative. A Save
  * button makes the moment of change deliberate; Send also commits the current draft first.
  *
@@ -53,7 +53,7 @@ export function draftFrom(spec: RequestSpec): RequestEdit {
 }
 
 export function useRequestEdit(
-  sessionId: string,
+  projectId: string,
   request: RequestInfo | null,
   onSaved: () => void,
 ) {
@@ -103,7 +103,7 @@ export function useRequestEdit(
       const committed = formatDraftForSave(draft)
       // Reflect formatting immediately; the server response below remains authoritative.
       if (committed !== draft) setDraft(committed)
-      const response = await restApi.update(sessionId, request.name, committed)
+      const response = await restApi.update(projectId, request.name, committed)
       const incoming = { name: response.request.name, draft: draftFrom(response.request.spec) }
       setBaseline(incoming)
       setDraft(incoming.draft)
@@ -118,7 +118,7 @@ export function useRequestEdit(
     } finally {
       setSaving(false)
     }
-  }, [sessionId, request, draft, onSaved])
+  }, [projectId, request, draft, onSaved])
 
   const reset = useCallback(() => {
     if (baseline && request && baseline.name === request.name) setDraft(baseline.draft)

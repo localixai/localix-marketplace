@@ -4,27 +4,27 @@
  */
 import { errorMessage } from '@localixai/mini-app-sdk/ui/utilities'
 import type { SourceControlApi } from './mutations'
-import { EMPTY_SESSION, pickActiveRepo, type SessionGitState } from './sessionState'
+import { EMPTY_PROJECT, pickActiveRepo, type ProjectGitState } from './projectState'
 import { keepFocusedStatus, keepRepos, sameJson } from './snapshotIdentity'
 
 interface ReadTarget {
-  bySession: Record<string, SessionGitState>
-  refresh: (sessionId: string) => Promise<void>
+  byProject: Record<string, ProjectGitState>
+  refresh: (projectId: string) => Promise<void>
 }
 
 type Set<S> = (fn: (s: S) => S | Partial<S>) => void
 
 export interface WorkspaceReads {
   /** Re-fetch repos + the active repo's status/branches. Safe to call concurrently — overlapping calls de-dupe. */
-  refresh: (sessionId: string) => Promise<void>
+  refresh: (projectId: string) => Promise<void>
   /**
    * Re-fetch after any already-running poll. Correctness-sensitive consumers
    * (the commit completion gate) use this so a poll started before the field was
    * focused cannot count as its fresh context read.
    */
-  refreshFresh: (sessionId: string) => Promise<void>
+  refreshFresh: (projectId: string) => Promise<void>
   /** Focus a repo (multi-root) and re-read its status/branches. No-op when already active. */
-  setActiveRepo: (sessionId: string, repoRoot: string) => Promise<void>
+  setActiveRepo: (projectId: string, repoRoot: string) => Promise<void>
 }
 
 export function createWorkspaceReads<S extends ReadTarget>(
@@ -33,10 +33,10 @@ export function createWorkspaceReads<S extends ReadTarget>(
   get: () => S,
 ): WorkspaceReads {
   /**
-   * The workspace read currently in flight per session, and WHICH repo focus it
+   * The workspace read currently in flight per project, and WHICH repo focus it
    * speaks for.
    *
-   * De-duping on the session alone (the Promise, not just a flag) meant a focus
+   * De-duping on the project alone (the Promise, not just a flag) meant a focus
    * change had to WAIT OUT the previous repo's poll: joining it would have
    * returned the old repo's snapshot, which the write guard then discards,
    * leaving the newly selected repo unread. Keyed on the focus too, a switch
@@ -45,23 +45,23 @@ export function createWorkspaceReads<S extends ReadTarget>(
    */
   const inFlight = new Map<string, { focus: string | null; promise: Promise<void> }>()
 
-  const writeSlice = (s: S, sessionId: string, next: SessionGitState): Partial<S> =>
-    ({ bySession: { ...s.bySession, [sessionId]: next } }) as Partial<S>
+  const writeSlice = (s: S, projectId: string, next: ProjectGitState): Partial<S> =>
+    ({ byProject: { ...s.byProject, [projectId]: next } }) as Partial<S>
 
-  async function read(sessionId: string, prev: SessionGitState | undefined): Promise<void> {
-    if (!prev) set((s) => writeSlice(s, sessionId, { ...EMPTY_SESSION, loading: true }))
+  async function read(projectId: string, prev: ProjectGitState | undefined): Promise<void> {
+    if (!prev) set((s) => writeSlice(s, projectId, { ...EMPTY_PROJECT, loading: true }))
     // The focus this read speaks for. Everything it returns is written back only
-    // while the session is STILL focused here — a repo switch that lands
+    // while the project is STILL focused here — a repo switch that lands
     // mid-flight makes this snapshot describe the wrong tree, and `setActiveRepo`
     // issues the authoritative read for the new one.
     const selectionOwner = prev?.activeRepo ?? null
     try {
-      const snapshot = await api.getWorkspace(sessionId, selectionOwner ?? undefined)
+      const snapshot = await api.getWorkspace(projectId, selectionOwner ?? undefined)
       // A transient re-scan failure must not throw away a repository the user
       // already selected: keep the cached inventory when discovery came back
       // empty but we know better. On the FIRST load there is no trustworthy
       // snapshot, so an empty list is simply the truth.
-      const cached = get().bySession[sessionId]?.repos ?? prev?.repos ?? []
+      const cached = get().byProject[projectId]?.repos ?? prev?.repos ?? []
       const repos =
         snapshot.repos.length === 0 &&
         snapshot.status.isRepo &&
@@ -73,10 +73,10 @@ export function createWorkspaceReads<S extends ReadTarget>(
       // every unchanged field ref (downstream memos keyed on `status` still bail)
       // and skip the set() entirely when nothing changed — zero re-renders.
       set((s) => {
-        const cur = s.bySession[sessionId]
+        const cur = s.byProject[projectId]
         if ((cur?.activeRepo ?? null) !== selectionOwner) return s
         const keptRepos = keepRepos(cur?.repos ?? [], repos)
-        const next: SessionGitState = {
+        const next: ProjectGitState = {
           status: keepFocusedStatus(cur?.status ?? null, snapshot.status, keptRepos),
           branches: sameJson(cur?.branches, snapshot.branches)
             ? (cur?.branches ?? null)
@@ -98,15 +98,15 @@ export function createWorkspaceReads<S extends ReadTarget>(
           cur.activeRepo === activeRepo &&
           !cur.loading &&
           cur.error === null
-        return unchanged ? s : writeSlice(s, sessionId, next)
+        return unchanged ? s : writeSlice(s, projectId, next)
       })
     } catch (err) {
       const message = errorMessage(err, 'Could not read source control.')
       set((s) => {
-        const current = s.bySession[sessionId]
+        const current = s.byProject[projectId]
         if ((current?.activeRepo ?? null) !== selectionOwner) return s
-        return writeSlice(s, sessionId, {
-          ...(current ?? EMPTY_SESSION),
+        return writeSlice(s, projectId, {
+          ...(current ?? EMPTY_PROJECT),
           loading: false,
           error: message,
         })
@@ -115,40 +115,40 @@ export function createWorkspaceReads<S extends ReadTarget>(
   }
 
   return {
-    refresh(sessionId) {
-      if (!sessionId) return Promise.resolve()
-      const prev = get().bySession[sessionId]
+    refresh(projectId) {
+      if (!projectId) return Promise.resolve()
+      const prev = get().byProject[projectId]
       const focus = prev?.activeRepo ?? null
-      const existing = inFlight.get(sessionId)
+      const existing = inFlight.get(projectId)
       // Join an in-flight read only when it describes the SAME focus. A read for
       // the repo we just left cannot answer for the one we just picked.
       if (existing?.focus === focus) return existing.promise
       const entry: { focus: string | null; promise: Promise<void> } = {
         focus,
-        promise: read(sessionId, prev).finally(() => {
+        promise: read(projectId, prev).finally(() => {
           // Only the entry this read owns clears itself; a newer focus has
           // already replaced it and must keep its own slot.
-          if (inFlight.get(sessionId) === entry) inFlight.delete(sessionId)
+          if (inFlight.get(projectId) === entry) inFlight.delete(projectId)
         }),
       }
-      inFlight.set(sessionId, entry)
+      inFlight.set(projectId, entry)
       return entry.promise
     },
 
-    async refreshFresh(sessionId) {
-      if (!sessionId) return
+    async refreshFresh(projectId) {
+      if (!projectId) return
       // Awaiting the tracked promise also awaits its `finally`, so the following
       // refresh cannot accidentally join the older read again.
-      await inFlight.get(sessionId)?.promise.catch(() => undefined)
-      await get().refresh(sessionId)
+      await inFlight.get(projectId)?.promise.catch(() => undefined)
+      await get().refresh(projectId)
     },
 
-    async setActiveRepo(sessionId, repoRoot) {
-      if (get().bySession[sessionId]?.activeRepo === repoRoot) return
+    async setActiveRepo(projectId, repoRoot) {
+      if (get().byProject[projectId]?.activeRepo === repoRoot) return
       set((s) => {
-        const current = s.bySession[sessionId] ?? EMPTY_SESSION
+        const current = s.byProject[projectId] ?? EMPTY_PROJECT
         const selected = current.repos.find((repo) => repo.root === repoRoot)
-        return writeSlice(s, sessionId, {
+        return writeSlice(s, projectId, {
           ...current,
           activeRepo: repoRoot,
           // Switch the visible file set atomically with the focus. Branches and
@@ -164,7 +164,7 @@ export function createWorkspaceReads<S extends ReadTarget>(
       // on that focus, so it neither joins nor waits for the previous repo's
       // poll, and whichever lands second is matched against the focus it owned
       // before it is allowed to write.
-      await get().refresh(sessionId)
+      await get().refresh(projectId)
     },
   }
 }

@@ -1,7 +1,6 @@
 import { Database, FolderTree, Table2, Eye, Columns3, Network } from 'lucide-react'
 
 import {
-  resourceMessageBindingDraft,
   localixUriNamespace,
   type MiniAppUiHost,
   type WorkItemLike,
@@ -18,7 +17,6 @@ import {
   DB_TABLE_KIND,
   consolePrefix,
 } from './model/openConsole'
-import { dbConnectionResourceUri } from './model/dbResourceUri'
 import {
   DatabaseLifecycle,
   DatabaseWorkspaceBody,
@@ -34,17 +32,10 @@ import {
 const connectionTint = (item: WorkItemLike) =>
   connectionTextClass(item.payload?.color as string | undefined)
 
-/** A tab that carries a `localix://resource/db/…` URI links exactly that resource to chat. */
-function dbResourceBinding(item: WorkItemLike) {
-  const uri = item.payload?.resourceUri
-  if (typeof uri !== 'string' || localixUriNamespace(uri) !== 'db') return null
-  return resourceMessageBindingDraft({ uri, label: item.title })
-}
-
 /**
  * UI registration for the Database workbench. Contributes its editor-grid
  * `db-console` WorkItem kind, its root Database Workspace, its global-search hit
- * activation, its `@resource:localix://resource/db` node glyphs, and the `.sql`-file editor into the OPEN
+ * activation, its `localix://resource/db` glyphs, and the `.sql`-file editor into the OPEN
  * contrib registries — so core hardcodes the workbench nowhere. Discovered + invoked
  * generically by `shared/contrib/discover.ts` (`registerUi` export), mirroring the
  * container / cluster workbench mini apps. The bodies themselves live in `workItemBodies.tsx`.
@@ -82,7 +73,6 @@ export function registerUi(host: MiniAppUiHost): void {
     restorable: true,
     iconTint: connectionTint,
     agentContext: DATABASE_AGENT_CONTEXT,
-    toMessageBinding: dbResourceBinding,
   })
 
   host.workItems.register({
@@ -92,13 +82,6 @@ export function registerUi(host: MiniAppUiHost): void {
     restorable: true,
     iconTint: connectionTint,
     agentContext: DATABASE_AGENT_CONTEXT,
-    // Dragging a console tab onto chat links its connection as `@resource:localix://resource/db/<id>`.
-    toMessageBinding: (item) => {
-      const connectionId = item.payload?.connectionId
-      if (typeof connectionId !== 'string' || !connectionId) return null
-      const uri = dbConnectionResourceUri(connectionId)
-      return resourceMessageBindingDraft({ uri, label: item.title })
-    },
     // Number a connection's additional consoles ("app", "app 2", …).
     siblingGroupKey: (item) => {
       const connectionId = item.payload?.connectionId
@@ -113,7 +96,6 @@ export function registerUi(host: MiniAppUiHost): void {
     restorable: true,
     iconTint: connectionTint,
     agentContext: DATABASE_AGENT_CONTEXT,
-    toMessageBinding: dbResourceBinding,
   })
 
   host.workItems.register({
@@ -123,7 +105,6 @@ export function registerUi(host: MiniAppUiHost): void {
     restorable: true,
     iconTint: connectionTint,
     agentContext: DATABASE_AGENT_CONTEXT,
-    toMessageBinding: dbResourceBinding,
   })
 
   // The live connection in the titlebar, and its writability — what a query is about to touch.

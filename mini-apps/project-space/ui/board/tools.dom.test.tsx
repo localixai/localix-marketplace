@@ -107,7 +107,7 @@ test('the catalog exposes advanced tools and choosing one arms it and closes the
     await act(async () =>
       root.render(
         <ToolRail
-          sessionId="s"
+          projectId="s"
           tool="select"
           locked={false}
           onTool={(value) => chosen.push(value)}
@@ -155,7 +155,7 @@ test('the shape menu marks the default kind and arms the chosen variant', async 
     await act(async () =>
       root.render(
         <ToolRail
-          sessionId="s"
+          projectId="s"
           tool="shape"
           locked={false}
           onTool={(tool, props) => chosen.push([tool, props])}

@@ -26,8 +26,7 @@ import {
   pickTimeframe,
   saveTimeframe,
 } from './model/timeframePref'
-import { acknowledgeInline, type PublishMessageContext } from '@localixai/mini-app-sdk/ui'
-import { chartMessageContext } from './model/chartMessageContext'
+import { acknowledgeInline } from '@localixai/mini-app-sdk/ui'
 import { DEFAULT_TIMEFRAME } from '../backend/timeframes'
 
 /** Global (not per-market) preference: is the right-hand order-book / ticket column collapsed. */
@@ -42,7 +41,7 @@ const SIDE_PANEL_COLLAPSED_KEY = 'localix.trading.sidePanelCollapsed'
  * to unlock, which is what makes the surface safe to point at any venue.
  */
 export function TradingChartTab({
-  sessionId,
+  projectId,
   connectionId,
   symbol,
   exchangeId,
@@ -50,21 +49,19 @@ export function TradingChartTab({
   connectionName,
   credentialed,
   active = true,
-  publishMessageContext,
 }: {
-  /** The chat this chart belongs to — where a switched market opens and its questions go. */
-  sessionId: string
+  /** The project this chart belongs to — where a switched market opens and its agent asks. */
+  projectId: string
   connectionId: string
   symbol: string
   exchangeId?: string
   /** Tab title; the tab strip renders it, this component does not. */
   name?: string
   connectionName?: string
-  /** The opener's credentialed claim, republished so this chat's titlebar reopens it faithfully. */
+  /** The opener's credentialed claim, republished so this project's titlebar reopens it faithfully. */
   credentialed?: boolean
   /** False while the tab is warm-hidden — every live read parks. */
   active?: boolean
-  publishMessageContext?: PublishMessageContext
 }) {
   const { resolvedTheme } = useTheme()
   // Warm keep-alive awareness: the grid keeps this body mounted (display:none) after a tab
@@ -122,26 +119,22 @@ export function TradingChartTab({
   // The snapshot read-back's source of truth: this tab owns identity + mounted +
   // timeframe in the chart-state store; ChartCanvas publishes the rest under the
   // same key. Unmount keeps the entry as last-known state (mounted: false). Both live
-  // channels are addressed by THIS chat as well as the market — another chat's chart of the
+  // channels are addressed by THIS project as well as the market — another project's chart of the
   // same market is a different chart.
   useEffect(() => {
-    chartStateStore.patch(sessionId, controlKey, {
+    chartStateStore.patch(projectId, controlKey, {
       mounted: true,
       market: { connectionId, symbol, exchangeId, name, connectionName, credentialed },
     })
-    return () => chartStateStore.markUnmounted(sessionId, controlKey)
-  }, [sessionId, controlKey, connectionId, symbol, exchangeId, name, connectionName, credentialed])
+    return () => chartStateStore.markUnmounted(projectId, controlKey)
+  }, [projectId, controlKey, connectionId, symbol, exchangeId, name, connectionName, credentialed])
   useEffect(() => {
-    chartStateStore.patch(sessionId, controlKey, { timeframe })
-  }, [sessionId, controlKey, timeframe])
-  useEffect(() => {
-    if (!publishMessageContext) return
-    publishMessageContext(chartMessageContext(connectionId, symbol, timeframe))
-  }, [connectionId, publishMessageContext, symbol, timeframe])
+    chartStateStore.patch(projectId, controlKey, { timeframe })
+  }, [projectId, controlKey, timeframe])
   // Read at command time, not captured: the subscription below must survive `describe` landing.
   const offeredTimeframes = useEffectEvent((): readonly string[] => describe?.timeframes ?? [])
   useEffect(() => {
-    return chartControlBus.subscribe(sessionId, controlKey, (command) => {
+    return chartControlBus.subscribe(projectId, controlKey, (command) => {
       if (command.type !== 'set_timeframe') return
       const offered = offeredTimeframes()
       // Only a timeframe the venue actually offers — a chart cannot be drawn on a bar size the
@@ -150,7 +143,7 @@ export function TradingChartTab({
       if (offered.length > 0 && !offered.includes(command.timeframe)) return
       chooseTimeframe(command.timeframe)
     })
-  }, [sessionId, controlKey, chooseTimeframe])
+  }, [projectId, controlKey, chooseTimeframe])
 
   // Load the exchange capabilities/timeframes + this market's precision once.
   useEffect(() => {
@@ -288,7 +281,7 @@ export function TradingChartTab({
         // Switching market opens/focuses that market's chart tab in THIS connection, carrying the
         // same connection context a sidebar click would.
         onSelectMarket={(m) =>
-          openTradingChartTab(sessionId, {
+          openTradingChartTab(projectId, {
             connectionId,
             symbol: m.symbol,
             exchangeId,
@@ -326,7 +319,7 @@ export function TradingChartTab({
                 onLoadOlder={() => void loadOlder()}
                 loading={loading}
                 controlKey={controlKey}
-                controlSessionId={sessionId}
+                controlProjectId={projectId}
                 analysisMarket={analysisMarket}
               />
             )}

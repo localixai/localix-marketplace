@@ -15,7 +15,7 @@ import { Relations, Row } from './Relations'
  * also reading about it. With a node selected it describes that node and offers what to do next.
  */
 export function Inspector({
-  sessionId,
+  projectId,
   snapshot,
   detail,
   isLevel,
@@ -23,8 +23,8 @@ export function Inspector({
   onEnter,
   onClear,
 }: {
-  /** The chat the map belongs to — where "Open" opens the source. */
-  sessionId: string
+  /** The project the map belongs to — where "Open" opens the source. */
+  projectId: string
   snapshot: GraphSnapshot
   detail: NodeDetail
   /** The detail is the current level, not a selection. */
@@ -71,8 +71,6 @@ export function Inspector({
         />
       </dl>
 
-      {/* No "add to chat" action: the tab publishes what it shows as the chat's context and
-          replaces it as you move, the host's standard for a workbench surface. */}
       {(hasSource || (!isLevel && canOpen(node.kind))) && (
         <div className="flex flex-wrap gap-1.5">
           {hasSource && (
@@ -81,7 +79,7 @@ export function Inspector({
               variant="field"
               onClick={() =>
                 miniAppWorkspace.openFile({
-                  sessionId,
+                  projectId,
                   path: `${snapshot.root}/${node.path}`,
                   ...(node.line && node.kind !== 'file' ? { line: node.line } : {}),
                 })

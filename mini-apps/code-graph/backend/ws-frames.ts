@@ -28,16 +28,16 @@ const realTimer = (run: () => void, ms: number) => {
 }
 
 /**
- * The map's live stream (`shared/stream.ts`): an open tab subscribes for its chat and is pushed
+ * The map's live stream (`shared/stream.ts`): an open tab subscribes for its project and is pushed
  * the agent's requests, report requests, index revisions and paced indexing progress, instead of
  * polling for each.
  *
- * The project is resolved from the authenticated socket's user and the chat it names — host
+ * The project is resolved from the authenticated socket's user and the project it names — host
  * authority, never a path from the client — the same way Project Space follows its board.
  */
 export function createGraphWsFrames(
   dataDir: string,
-  scope: Pick<WorkspaceScopeHost, 'resolveSessionRoot'>,
+  scope: Pick<WorkspaceScopeHost, 'resolveProjectRoot'>,
   options: GraphWsFramesOptions = {},
 ): { wsFrames: WsFrameContribution[]; onShutdown: () => void } {
   const progressFrameMs = options.progressFrameMs ?? PROGRESS_FRAME_MS
@@ -59,23 +59,23 @@ export function createGraphWsFrames(
         subscribeCommand: GRAPH_SUBSCRIBE,
         unsubscribeCommand: GRAPH_UNSUBSCRIBE,
         frameTag: GRAPH_FRAME_TAG,
-        key: (params) => (typeof params.sessionId === 'string' ? params.sessionId : 'invalid'),
+        key: (params) => (typeof params.projectId === 'string' ? params.projectId : 'invalid'),
         start(params, send, { userId }) {
           const handle: Handle = { stopped: false, release: () => {} }
-          const sessionId = typeof params.sessionId === 'string' ? params.sessionId : null
-          if (!sessionId) return handle
+          const projectId = typeof params.projectId === 'string' ? params.projectId : null
+          if (!projectId) return handle
           active.add(handle)
           const push = (frame: GraphFrame) => send(JSON.stringify(frame))
           void scope
-            .resolveSessionRoot(userId, sessionId)
+            .resolveProjectRoot(userId, projectId)
             .then((root) => {
               if (!root || handle.stopped) return
               const index = projectIndex(dataDir, root)
-              const offAgent = subscribeAgentView(index.root, sessionId, (event) =>
+              const offAgent = subscribeAgentView(index.root, projectId, (event) =>
                 push(
                   event.kind === 'agent'
-                    ? { sessionId, agent: event.agent }
-                    : { sessionId, report: event.ask },
+                    ? { projectId, agent: event.agent }
+                    : { projectId, report: event.ask },
                 ),
               )
               // Progress is paced: the first move goes at once, the latest of the rest when the
@@ -85,7 +85,7 @@ export function createGraphWsFrames(
               const flush = () => {
                 cancelPending = null
                 if (!latest) return
-                push({ sessionId, indexing: latest })
+                push({ projectId, indexing: latest })
                 latest = null
                 cancelPending = setTimer(flush, progressFrameMs)
               }
@@ -97,7 +97,7 @@ export function createGraphWsFrames(
                 cancelPending?.()
                 cancelPending = null
                 latest = null
-                push({ sessionId, revision: status.revision })
+                push({ projectId, revision: status.revision })
               })
               handle.release = () => {
                 offAgent()
@@ -110,7 +110,7 @@ export function createGraphWsFrames(
               // in between announced nothing it heard. One revision frame closes that gap; a
               // refresh still running announces its own end.
               const now = index.snapshot()
-              if (now.state !== 'indexing') push({ sessionId, revision: now.revision })
+              if (now.state !== 'indexing') push({ projectId, revision: now.revision })
             })
             .catch(() => {})
           return handle

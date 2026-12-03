@@ -34,7 +34,7 @@ afterEach(() => {
 const course: LearningCourse = {
   version: 4,
   id: 'course',
-  sessionId: 'S',
+  projectId: 'S',
   bundlePath: 'course.json',
   title: 'Course',
   topic: 'Loops',
@@ -105,15 +105,15 @@ async function harness() {
     timer.mockRestore()
     clear.mockRestore()
   })
-  function Probe({ sessionId }: { sessionId: string }) {
-    const value = useLearningCourse(sessionId, 'course', true)
+  function Probe({ projectId }: { projectId: string }) {
+    const value = useLearningCourse(projectId, 'course', true)
     useEffect(() => {
       current = value
     })
     return null
   }
-  const render = async (sessionId = 'S') => {
-    await act(async () => root.render(<Probe sessionId={sessionId} />))
+  const render = async (projectId = 'S') => {
+    await act(async () => root.render(<Probe projectId={projectId} />))
   }
   await render()
   return {
@@ -190,9 +190,9 @@ test('successful polling preserves a failed submission until retry instead of fl
   }
 })
 
-test('changing sessions during a save loads the new course and ignores the old response', async () => {
+test('changing projects during a save loads the new course and ignores the old response', async () => {
   const late = deferred<LearningCourse>()
-  const next = { ...course, sessionId: 'OTHER', title: 'Other course' }
+  const next = { ...course, projectId: 'OTHER', title: 'Other course' }
   const get = spyOn(learningApi, 'get').mockResolvedValueOnce(course).mockResolvedValueOnce(next)
   const write = spyOn(learningApi, 'completeStep').mockReturnValue(late.promise)
   restores.push(() => {
@@ -208,12 +208,12 @@ test('changing sessions during a save loads the new course and ignores the old r
     expect(view.current().busy).toBe(true)
     await view.render('OTHER')
     expect(view.current().busy).toBe(false)
-    expect(view.current().course?.sessionId).toBe('OTHER')
+    expect(view.current().course?.projectId).toBe('OTHER')
     await view.act(async () => {
       late.resolve(course)
       await saving
     })
-    expect(view.current().course?.sessionId).toBe('OTHER')
+    expect(view.current().course?.projectId).toBe('OTHER')
   } finally {
     await view.unmount()
   }

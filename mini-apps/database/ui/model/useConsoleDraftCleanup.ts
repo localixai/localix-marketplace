@@ -8,7 +8,7 @@ import { draftStoreKey } from './consoleDraft'
  * console" click — as opposed to the primary `database:console:<connId>`, whose draft is a
  * DETERMINISTIC key that must survive close so reopening restores it.
  *
- * Counted on the part AFTER the kind, with the tab's `@<session>` suffix set aside: counting
+ * Counted on the part AFTER the kind, with the tab's `@<project>` suffix set aside: counting
  * colons over the whole id took the kind's own colon for a segment, so the primary console
  * (three segments) read as an extra and closing it deleted its saved draft.
  */
@@ -28,8 +28,8 @@ function extraConsoleIds(items: Record<string, unknown>): Set<string> {
 /** Forget every persisted console draft owned by a connection after that saved
  * connection has actually been deleted. Primary SQL uses `db-console:<id>`, extra SQL
  * appends `:<random>`, while KV/document/search consoles use the bare connection id.
- * A console is a session tab, so its grid id — the draft's key — ends in `@<chat>`; matching
- * only the bare forms left every chat's primary-console draft behind a deleted connection. */
+ * A console is a project tab, so its grid id — the draft's key — ends in `@<project>`; matching
+ * only the bare forms left every project's primary-console draft behind a deleted connection. */
 export function clearConnectionConsoleDrafts(connectionId: string, storage: Storage): void {
   const sqlPrefix = draftStoreKey(`${DB_CONSOLE_KIND}:${connectionId}`)
   const keys: string[] = []

@@ -12,17 +12,17 @@ import type { LearningService } from './service'
 import type { LearningTutor } from './tutor'
 
 const courseId = z.string().trim().min(1).max(120)
-const sessionId = z.string().trim().min(1).max(200)
-const sessionQuery = z.object({ sessionId })
-const courseQuery = z.object({ sessionId, courseId })
+const projectId = z.string().trim().min(1).max(200)
+const projectQuery = z.object({ projectId })
+const courseQuery = z.object({ projectId, courseId })
 const activeBody = z.object({
-  sessionId,
+  projectId,
   courseId,
   lessonId: z.string().trim().min(1).max(120),
   stepId: z.string().trim().min(1).max(120).optional(),
 })
 const progressBody = z.object({
-  sessionId,
+  projectId,
   courseId,
   lessonId: z.string().trim().min(1).max(120),
   status: z.enum(['not-started', 'in-progress', 'completed']),
@@ -30,7 +30,7 @@ const progressBody = z.object({
   confidence: z.number().int().min(1).max(5).optional(),
 })
 const stepBody = z.object({
-  sessionId,
+  projectId,
   courseId,
   lessonId: z.string().trim().min(1).max(120),
   stepId: z.string().trim().min(1).max(120),
@@ -66,13 +66,13 @@ function failure(error: unknown): { error: string; detail?: string } {
 export function createLearningRoutes(service: LearningService, tutor?: LearningTutor) {
   const warm = async (
     userId: string,
-    session: string,
+    project: string,
     course: Awaited<ReturnType<LearningService['get']>>,
-  ) => (course && tutor ? await tutor.warm(userId, session, course.id) : course)
+  ) => (course && tutor ? await tutor.warm(userId, project, course.id) : course)
   return new Hono<MiniAppRouteContext>()
-    .get('/courses', validated('query', sessionQuery), async (c) => {
+    .get('/courses', validated('query', projectQuery), async (c) => {
       try {
-        return c.json({ courses: await service.list(c.env.userId, c.req.valid('query').sessionId) })
+        return c.json({ courses: await service.list(c.env.userId, c.req.valid('query').projectId) })
       } catch (error) {
         return c.json(failure(error), 500)
       }
@@ -82,10 +82,10 @@ export function createLearningRoutes(service: LearningService, tutor?: LearningT
         return c.json({
           course: await warm(
             c.env.userId,
-            c.req.valid('query').sessionId,
+            c.req.valid('query').projectId,
             await service.get(
               c.env.userId,
-              c.req.valid('query').sessionId,
+              c.req.valid('query').projectId,
               c.req.valid('query').courseId,
             ),
           ),
@@ -96,8 +96,8 @@ export function createLearningRoutes(service: LearningService, tutor?: LearningT
     })
     .get('/course/export', validated('query', courseQuery), async (c) => {
       try {
-        const { sessionId: session, courseId: scope } = c.req.valid('query')
-        const serialized = await service.exportPortable(c.env.userId, session, scope)
+        const { projectId: project, courseId: scope } = c.req.valid('query')
+        const serialized = await service.exportPortable(c.env.userId, project, scope)
         if (!serialized) return c.json({ error: 'Course not found' }, 404)
         const safeName = scope.replaceAll(/[^a-zA-Z0-9._-]/g, '-')
         return c.body(serialized, 200, {
@@ -109,7 +109,7 @@ export function createLearningRoutes(service: LearningService, tutor?: LearningT
         return c.json(failure(error), 400)
       }
     })
-    .post('/course/import', validated('query', sessionQuery), async (c) => {
+    .post('/course/import', validated('query', projectQuery), async (c) => {
       try {
         const declaredBytes = Number(c.req.header('content-length') ?? 0)
         if (declaredBytes > MAX_PORTABLE_COURSE_BYTES) {
@@ -121,7 +121,7 @@ export function createLearningRoutes(service: LearningService, tutor?: LearningT
         }
         const course = await service.importPortable(
           c.env.userId,
-          c.req.valid('query').sessionId,
+          c.req.valid('query').projectId,
           serialized,
         )
         return c.json({ course })
@@ -131,11 +131,11 @@ export function createLearningRoutes(service: LearningService, tutor?: LearningT
     })
     .post('/course/active', validated('json', activeBody), async (c) => {
       try {
-        const { sessionId: session, courseId: scope, lessonId, stepId } = c.req.valid('json')
+        const { projectId: project, courseId: scope, lessonId, stepId } = c.req.valid('json')
         const course = await warm(
           c.env.userId,
-          session,
-          await service.setActive(c.env.userId, session, scope, lessonId, stepId),
+          project,
+          await service.setActive(c.env.userId, project, scope, lessonId, stepId),
         )
         return course ? c.json({ course }) : c.json({ error: 'Course not found' }, 404)
       } catch (error) {
@@ -144,11 +144,11 @@ export function createLearningRoutes(service: LearningService, tutor?: LearningT
     })
     .post('/course/progress', validated('json', progressBody), async (c) => {
       try {
-        const { sessionId: session, courseId: scope, ...update } = c.req.valid('json')
+        const { projectId: project, courseId: scope, ...update } = c.req.valid('json')
         const course = await warm(
           c.env.userId,
-          session,
-          await service.updateProgress(c.env.userId, session, scope, update),
+          project,
+          await service.updateProgress(c.env.userId, project, scope, update),
         )
         return course ? c.json({ course }) : c.json({ error: 'Course not found' }, 404)
       } catch (error) {
@@ -158,7 +158,7 @@ export function createLearningRoutes(service: LearningService, tutor?: LearningT
     .post('/course/step', validated('json', stepBody), async (c) => {
       try {
         const {
-          sessionId: session,
+          projectId: project,
           courseId: scope,
           lessonId,
           stepId,
@@ -166,8 +166,8 @@ export function createLearningRoutes(service: LearningService, tutor?: LearningT
         } = c.req.valid('json')
         const course = await warm(
           c.env.userId,
-          session,
-          await service.completeStep(c.env.userId, session, scope, lessonId, stepId, evidence),
+          project,
+          await service.completeStep(c.env.userId, project, scope, lessonId, stepId, evidence),
         )
         return course ? c.json({ course }) : c.json({ error: 'Course not found' }, 404)
       } catch (error) {
@@ -178,13 +178,13 @@ export function createLearningRoutes(service: LearningService, tutor?: LearningT
       try {
         if (!tutor) return c.json({ error: 'The tutor is unavailable.' }, 503)
         const {
-          sessionId: session,
+          projectId: project,
           courseId: scope,
           lessonId,
           stepId,
           response,
         } = c.req.valid('json')
-        const course = await tutor.submit(c.env.userId, session, scope, lessonId, stepId, response)
+        const course = await tutor.submit(c.env.userId, project, scope, lessonId, stepId, response)
         return course ? c.json({ course }) : c.json({ error: 'Course not found' }, 404)
       } catch (error) {
         return c.json(failure(error), 400)

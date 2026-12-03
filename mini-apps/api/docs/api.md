@@ -19,18 +19,17 @@ cannot be resolved is refused as well.
 | Send and inspect       | Resolve the active environment, send the request, and inspect the response | Response bodies are bounded and each request uses the configured timeout      |
 | Import API collections | Preview cURL, OpenAPI, Postman, Insomnia, HAR, or Localix request files    | Compatibility is a supported subset; unsupported values remain visible        |
 | Export to a repository | Write reviewable JSON request files under `.localix/rest/`                 | Recognized credential fields block export; review the snapshot before sharing |
-| Attach API context     | Search, mention, or attach a saved request as an app-owned resource        | Context keeps supported secret references instead of exposing vault values    |
-| Use agent tools        | Manage requests and environments through the app's registered tools        | Tool availability depends on app state, mode, and effective permissions       |
+| Use agent tools        | Manage requests and environments through the `api_client` tool             | The agent knows the collection only through the tool, not the open tabs       |
 
 ## How it works
 
 The workbench keeps a request tree, editable request tabs, response inspection, and saved-request
-history in the workspace. The same saved requests are exposed through the app's search and resource
-providers so a session can return to the owning workbench surface.
+history in the workspace. The same saved requests are found through the app's search, which opens
+the workbench on the request found.
 
 Before sending, the backend resolves supported environment placeholders and `${secret:KEY}` values.
 Secret references are read from the Localix vault only for the operation that needs them. List,
-search, export, and context surfaces retain the reference rather than returning the stored value.
+search and export retain the reference rather than returning the stored value.
 
 Imported literal authentication credentials move into the vault only when the host supplies its
 create-only secret writer. Requests that still contain recognized literal credentials are refused;
@@ -44,12 +43,12 @@ block sending. Substitution is textual, runs once, and does not automatically es
 
 ### Storage and history
 
-Requests live under `.localix/api/` in the session's resolved working directory, with the
-`*.request.json` suffix. Environments are separate files. Sessions that resolve to the same
-directory share this collection; a session ID does not create a separate folder. Keep `.localix/`
+Requests live under `.localix/api/` in the project's working directory, with the
+`*.request.json` suffix. Environments are separate files. Projects on the same directory share
+this collection; a project ID does not create a separate folder. Keep `.localix/`
 ignored by git and use export for deliberate sharing.
 
-Saved-request send history keeps at most ten responses per request, scoped by user and session. It
+Saved-request send history keeps at most ten responses per request, scoped by user and project. It
 lives in backend memory and disappears on restart; older history can also be evicted under memory
 pressure. It is not a durable request log.
 

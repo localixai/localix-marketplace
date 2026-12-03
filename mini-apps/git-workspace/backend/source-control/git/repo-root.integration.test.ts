@@ -7,7 +7,7 @@ import { gitRunner } from './cli'
 import { findRepoRoot } from './repo-root'
 
 /**
- * A session cwd that is a SUBFOLDER of the repo. Status paths are root-relative;
+ * A project cwd that is a SUBFOLDER of the repo. Status paths are root-relative;
  * every op below used to read them relative to the cwd and miss the file.
  */
 describe('git backend from a subfolder cwd', () => {

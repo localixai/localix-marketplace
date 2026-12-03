@@ -1,10 +1,9 @@
 import { elapsed } from '@localixai/mini-app-sdk/agent-wait'
-import { opponentName } from '@localixai/mini-app-sdk/opponent'
 import { turnOf, type Game, type GameEnding, type Move, type GameRecord } from '../../shared/game'
 import { other, type Side } from '../../shared/position'
 
-/** Shared by every game: the wait's clock and the opponent in the person's words. */
-export { elapsed, opponentName }
+/** Shared by every game: the wait's clock. */
+export { elapsed }
 
 /**
  * The game in the PERSON's words — the view's headline and what a screen reader announces.
@@ -24,8 +23,8 @@ export function scoreLine(record: GameRecord): string {
 }
 
 /** "The agent played Nf3." */
-export const moveSentence = (move: Move, game: Pick<Game, 'opponent'>) =>
-  `${move.by === 'you' ? 'You' : opponentName(game)} played ${move.san}.`
+export const moveSentence = (move: Move) =>
+  `${move.by === 'you' ? 'You' : 'The agent'} played ${move.san}.`
 
 /** The headline beside the board. */
 export function headline(game: Game): string {
@@ -52,7 +51,7 @@ export const endingSentence = (game: Game): string => (game.ending ? ENDING[game
 /** What a screen reader hears when the board changes: the last move, then what it means now. */
 export function announcement(game: Game): string {
   const last = game.moves.at(-1)
-  return [last ? moveSentence(last, game) : 'New game.', `${headline(game)}.`].join(' ')
+  return [last ? moveSentence(last) : 'New game.', `${headline(game)}.`].join(' ')
 }
 
 /** Which colour the person plays next game — the other one. */

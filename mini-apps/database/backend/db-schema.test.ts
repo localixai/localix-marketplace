@@ -168,6 +168,14 @@ describe('db_schema tool', () => {
     expect(r.content).toContain('active_users (view)')
   })
 
+  it('names how the connection has been queried lately, with the schema tree', async () => {
+    const recentQueries = async () => ["SELECT * FROM users WHERE email = '…'"]
+    const r = await run(port({ recentQueries }), { connection_id: 'c1' })
+    expect(r.content).toContain('Recent successful query shapes (literal values removed):')
+    expect(r.content).toContain("SELECT * FROM users WHERE email = '…';")
+    expect((await run(port(), { connection_id: 'c1' })).content).not.toContain('Recent')
+  })
+
   it('describes a table: columns, PK, FK and indexes', async () => {
     const r = await run(port(), { connection_id: 'c1', table: 'users' })
     expect(r.isError).toBeFalsy()

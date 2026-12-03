@@ -6,7 +6,7 @@ import { activeLesson, activeStep, courseLessons, nextLesson, stepStage } from '
 const course: LearningCourse = {
   version: 4,
   id: 'course',
-  sessionId: 'session-1',
+  projectId: 'project-1',
   bundlePath: '/data/courses/course/course.json',
   title: 'Systems thinking',
   topic: 'Systems',

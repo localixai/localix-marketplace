@@ -1,15 +1,10 @@
 /** The results half of the console: edit-error banner, the result-tab
- *  strip (draggable into chat), and the active tab's grid / Output log. */
+ *  strip, and the active tab's grid / Output log. */
 import { Table2, Terminal } from 'lucide-react'
 import { TabStrip, type StripTabItem } from '@localixai/kit/tabs'
-import {
-  createMessageBindingDraft,
-  setMessageBindingDrag,
-} from '@localixai/mini-app-sdk/ui/message-binding-drag'
 import { ProblemLine } from '@localixai/mini-app-sdk/ui/components'
 import type { SqlConsoleState } from '../../model/useSqlConsole'
 import type { RowEditTarget } from '../../model/rowMutations'
-import { tabToSnippet } from '../../model/resultSnippet'
 import { SqlResultsView } from '../SqlResultsView'
 import { OutputLogView } from '../OutputLogView'
 import { useDbProblem } from '../../problems'
@@ -70,24 +65,6 @@ export function ResultsArea({
     }
   })
 
-  // Drag ANY result tab into the chat composer — the same way editor tabs / files drag —
-  // as an inline-content `snippet` ref: a query-result tab → its rows as a table, the
-  // Output tab → the whole log. The TabStrip arms `draggable`; we set the payload here.
-  const armTabDrag = (id: string, e: React.DragEvent) => {
-    const tab = c.tabs.find((t) => t.id === id)
-    const snip = tab && tabToSnippet(tab, connectionLabel)
-    if (!snip) return // nothing linkable (e.g. a rows-affected / DDL outcome, or empty log)
-    setMessageBindingDrag(
-      e.dataTransfer,
-      createMessageBindingDraft('snippet', snip.label, snip.label, {
-        content: snip.content,
-        language: 'text',
-      }),
-    )
-    e.dataTransfer.setData('text/plain', snip.content) // plain-text fallback for any text field
-    e.dataTransfer.effectAllowed = 'copy'
-  }
-
   return (
     <div className="flex min-h-0 min-w-0 flex-1">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -98,7 +75,6 @@ export function ResultsArea({
             items={tabItems}
             activeId={c.activeTabId}
             onChange={c.activateTab}
-            onItemDragStart={armTabDrag}
             aria-label="Query results"
           />
         )}

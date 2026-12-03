@@ -1,9 +1,14 @@
 // Client side of the live pod watch, over the SDK's realtime feed, shared by the sidebar hook
 // (`useKubernetes`) and the pod tab so their frame demux / re-subscribe behavior can't drift.
-// Frames arrive on the `w` frame tag (the mini app's `WsFrameContribution`); subscribe/unsubscribe
-// ride the `devops:k8s.watch.subscribe`/`devops:k8s.watch.unsubscribe` WS commands. All sends are
+// Frames arrive on the pod watch's own frame tag (`backend/pod-watch-contract.ts`); subscribe and
+// unsubscribe ride its WS commands. All sends are
 // best-effort — a failed subscribe just leaves the poll fallback in charge.
 import { createRealtimeFeed } from '@localixai/mini-app-sdk/ui/realtime-feed'
+import {
+  POD_WATCH_FRAME_TAG,
+  POD_WATCH_SUBSCRIBE,
+  POD_WATCH_UNSUBSCRIBE,
+} from '../../backend/pod-watch-contract'
 import type {
   KubePod,
   KubeWatchAction,
@@ -34,14 +39,14 @@ interface PodWatchKey {
  * server-side watch does not survive a new socket.
  */
 const podWatchFeed = createRealtimeFeed<PodWatchKey, KubeWatchFrame>({
-  tag: 'w',
+  tag: POD_WATCH_FRAME_TAG,
   subscribe: (key) => ({
-    t: 'devops:k8s.watch.subscribe',
+    t: POD_WATCH_SUBSCRIBE,
     context: key.context || undefined,
     namespace: key.namespace,
   }),
   unsubscribe: (key) => ({
-    t: 'devops:k8s.watch.unsubscribe',
+    t: POD_WATCH_UNSUBSCRIBE,
     context: key.context || undefined,
     namespace: key.namespace,
   }),

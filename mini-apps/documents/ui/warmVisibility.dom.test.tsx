@@ -30,7 +30,7 @@ describe('warm-hidden Documents data sources', () => {
     const { PdfFileTab } = await import('./PdfFileTab')
     const { TableFileTab } = await import('./TableFileTab')
     const fileRead = spyOn(backendClient, 'getFileContent').mockImplementation(
-      async (_sessionId, path) => ({
+      async (_projectId, path) => ({
         path,
         content: '',
         bytes: 0,
@@ -72,8 +72,8 @@ describe('warm-hidden Documents data sources', () => {
       return (
         <WorkItemVisibilityProvider visible={visible}>
           <DocumentFileTab path="/repo/note.docx" />
-          <PdfFileTab path="/repo/report.pdf" sessionId="session-1" />
-          <TableFileTab path="/repo/data.xlsx" sessionId="session-1" />
+          <PdfFileTab path="/repo/report.pdf" projectId="project-1" />
+          <TableFileTab path="/repo/data.xlsx" projectId="project-1" />
         </WorkItemVisibilityProvider>
       )
     }
@@ -94,9 +94,9 @@ describe('warm-hidden Documents data sources', () => {
       root.render(<Surface visible />)
       await settle()
     })
-    // Each specialised viewer resolves its own stable `localix://resource/doc/` context identity:
-    // Office, PDF, and spreadsheet. All three waited for visibility.
-    expect(extract).toHaveBeenCalledTimes(3)
+    // The Office viewer extracts, the PDF viewer reads bytes, the spreadsheet ingests: all three
+    // waited for visibility.
+    expect(extract).toHaveBeenCalledTimes(1)
     expect(fileRead).toHaveBeenCalledTimes(1)
     expect(ingest).toHaveBeenCalledTimes(1)
     expect(meta).toHaveBeenCalledTimes(1)
@@ -108,7 +108,7 @@ describe('warm-hidden Documents data sources', () => {
       root.render(<Surface visible />)
       await settle()
     })
-    expect(extract).toHaveBeenCalledTimes(3)
+    expect(extract).toHaveBeenCalledTimes(1)
     expect(ingest).toHaveBeenCalledTimes(1)
     expect(fileRead).toHaveBeenCalledTimes(2)
     expect(meta).toHaveBeenCalledTimes(2)

@@ -13,7 +13,7 @@ export interface RepoBranch {
    * Absolute path of ANOTHER worktree that has this branch checked out, when one
    * does. Set only for branches NOT current in this cwd — git forbids checking
    * out the same branch in two worktrees, so such a branch can't be switched to
-   * here (e.g. `main`, held by the primary checkout, from a session worktree).
+   * here (e.g. `main`, held by the primary checkout, from a linked worktree).
    */
   worktreePath?: string
 }
@@ -103,9 +103,9 @@ export interface RepoCommit {
  * are NOT noted.
  */
 export interface CommitNote {
-  /** The chat session the commit was made from, when known. */
-  sessionId: string | null
-  /** Session model id at commit time, when resolvable. */
+  /** The project the commit was made from, when known. */
+  projectId: string | null
+  /** The model the commit was made with, when known. */
   model?: string
   /** Optional free-form rationale (the commit subject today). */
   rationale?: string

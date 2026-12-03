@@ -3,9 +3,7 @@ import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promi
 import os from 'node:os'
 import path from 'node:path'
 
-import { learningCourseUri } from '../shared/resource-uri'
 import { formatCourseBundleError, loadCourseBundle } from './course-bundle'
-import { createLearningResourceProvider } from './resource-provider'
 import { LearningService } from './service'
 import { createLearningRoutes } from './routes'
 import { LearningTutor } from './tutor'
@@ -30,16 +28,16 @@ afterEach(async () => {
 test('learning routes resolve user identity per request through MiniAppRouteContext', async () => {
   const storage = await root()
   const seen: string[] = []
-  const service = new LearningService(async (userId, sessionId) => {
+  const service = new LearningService(async (userId, projectId) => {
     seen.push(userId)
-    return path.join(storage, userId, sessionId)
+    return path.join(storage, userId, projectId)
   })
   const routes = createLearningRoutes(service)
 
   expect(
     (
       await routes.request(
-        '/courses?sessionId=session-a',
+        '/courses?projectId=project-a',
         {},
         { userId: 'user-a', projectId: '', cwd: storage },
       )
@@ -48,7 +46,7 @@ test('learning routes resolve user identity per request through MiniAppRouteCont
   expect(
     (
       await routes.request(
-        '/courses?sessionId=session-b',
+        '/courses?projectId=project-b',
         {},
         { userId: 'user-b', projectId: '', cwd: storage },
       )
@@ -57,7 +55,7 @@ test('learning routes resolve user identity per request through MiniAppRouteCont
   expect(seen).toEqual(['user-a', 'user-b'])
 })
 
-test('a tool-time registration uses sessionStorage without requiring a backend host singleton', async () => {
+test('a tool-time registration uses projectStorage without requiring a backend host singleton', async () => {
   const storage = await root()
   const seen: string[] = []
   const ctx = {
@@ -65,17 +63,17 @@ test('a tool-time registration uses sessionStorage without requiring a backend h
     userId: 'user-a',
     cwd: storage,
     defineTool: (definition: unknown) => definition,
-    sessionStorage: {
-      resolveDataDir: async (userId: string, sessionId: string) => {
-        seen.push(`${userId}:${sessionId}`)
-        return path.join(storage, sessionId)
+    projectStorage: {
+      resolveDataDir: async (userId: string, projectId: string) => {
+        seen.push(`${userId}:${projectId}`)
+        return path.join(storage, projectId)
       },
     },
   } as unknown as MiniAppContext
   const backends = register(ctx).backend!
   const routes = (Array.isArray(backends) ? backends[0]! : backends).routeMount!.app
   const result = await routes.request(
-    '/courses?sessionId=TOOL',
+    '/courses?projectId=TOOL',
     {},
     { userId: 'user-a', projectId: '', cwd: storage },
   )
@@ -91,7 +89,7 @@ async function json(file: string, value: unknown): Promise<void> {
 async function completeLearningStep(
   service: LearningService,
   userId: string,
-  sessionId: string,
+  projectId: string,
   courseId: string,
   lessonId: string,
   stepId: string,
@@ -100,7 +98,7 @@ async function completeLearningStep(
     const tutor = new LearningTutor(service, async () => ({ status: 'delivered' }))
     const submitted = await tutor.submit(
       userId,
-      sessionId,
+      projectId,
       courseId,
       lessonId,
       stepId,
@@ -108,7 +106,7 @@ async function completeLearningStep(
     )
     await tutor.review(
       userId,
-      sessionId,
+      projectId,
       courseId,
       stepId,
       submitted!.assessments![stepId]!.submissionId!,
@@ -116,7 +114,7 @@ async function completeLearningStep(
       'Both the cause and returning effect are present.',
     )
   }
-  return service.completeStep(userId, sessionId, courseId, lessonId, stepId, { optionId: 'a' })
+  return service.completeStep(userId, projectId, courseId, lessonId, stepId, { optionId: 'a' })
 }
 
 async function courseBundle(base: string, courseId = 'systems-thinking'): Promise<string> {
@@ -240,7 +238,7 @@ describe('file-authored Learning courses', () => {
     expect(loadCourseBundle(manifest, [workspace])).rejects.toThrow('limit is 10')
   })
 
-  test('imports two independent courses from one session and preserves both', async () => {
+  test('imports two independent courses into one project and preserves both', async () => {
     const workspace = await root()
     const dataDir = path.join(await root(), 'data')
     const service = new LearningService(async () => dataDir)
@@ -254,8 +252,8 @@ describe('file-authored Learning courses', () => {
     }
 
     expect(await service.list('user-a', 'LOCALIX-900')).toMatchObject([
-      { id: 'agent-runtime', sessionId: 'LOCALIX-900' },
-      { id: 'systems-thinking', sessionId: 'LOCALIX-900' },
+      { id: 'agent-runtime', projectId: 'LOCALIX-900' },
+      { id: 'systems-thinking', projectId: 'LOCALIX-900' },
     ])
     expect((await service.get('user-a', 'LOCALIX-900', 'systems-thinking'))?.bundlePath).toContain(
       'systems-thinking/course.json',
@@ -265,7 +263,7 @@ describe('file-authored Learning courses', () => {
   test('exports a shareable course without progress or unrelated files and imports it safely', async () => {
     const workspace = await root()
     const storage = await root()
-    const service = new LearningService(async (_userId, sessionId) => path.join(storage, sessionId))
+    const service = new LearningService(async (_userId, projectId) => path.join(storage, projectId))
     const manifest = await courseBundle(path.join(workspace, '.localix', 'learning-drafts'))
     await writeFile(path.join(path.dirname(manifest), 'private-notes.txt'), 'do not share')
     await service.activateBundle('user-a', 'SOURCE', await loadCourseBundle(manifest, [workspace]))
@@ -405,43 +403,32 @@ describe('file-authored Learning courses', () => {
     expect(repeated?.progress['feedback-loop']).toEqual(first?.progress['feedback-loop'])
   })
 
-  test('resources are visible only inside the owning session', async () => {
+  test('a course is visible only inside the owning project', async () => {
     const workspace = await root()
     const storage = await root()
-    const service = new LearningService(async (_userId, sessionId) => path.join(storage, sessionId))
+    const service = new LearningService(async (_userId, projectId) => path.join(storage, projectId))
     const manifest = await courseBundle(path.join(workspace, '.localix', 'learning-drafts'))
     const source = await loadCourseBundle(manifest, [workspace])
     await service.activateBundle('user-a', 'LOCALIX-900', source)
-    const provider = createLearningResourceProvider(service)
 
-    expect(await provider.listChildren('user-a', null, undefined, { sessionId: 'OTHER' })).toEqual(
-      [],
-    )
-    expect(
-      await provider.listChildren('user-a', null, undefined, {
-        sessionId: 'LOCALIX-900',
-      }),
-    ).toMatchObject([{ uri: learningCourseUri('systems-thinking'), label: 'Systems thinking' }])
-    expect(
-      await provider.expand('user-a', learningCourseUri('systems-thinking'), {
-        sessionId: 'OTHER',
-      }),
-    ).toMatchObject({ ok: false })
-    expect(
-      await provider.expand('user-a', learningCourseUri('systems-thinking'), {
-        sessionId: 'LOCALIX-900',
-      }),
-    ).toMatchObject({ ok: true })
+    expect(await service.list('user-a', 'OTHER')).toEqual([])
+    expect(await service.list('user-a', 'LOCALIX-900')).toMatchObject([
+      { id: 'systems-thinking', title: 'Systems thinking' },
+    ])
+    expect(await service.get('user-a', 'OTHER', 'systems-thinking')).toBeNull()
+    expect(await service.get('user-a', 'LOCALIX-900', 'systems-thinking')).toMatchObject({
+      id: 'systems-thinking',
+    })
   })
 })
 
 describe('course activation and progress are safe', () => {
   test('activation copies the bundle files, never what sits beside course.json', async () => {
     // A course.json at a workspace root used to copy that whole directory — `.git`, `.env` and
-    // all — into session data.
+    // all — into project data.
     const workspace = await root()
     const storage = await root()
-    const service = new LearningService(async (_userId, sessionId) => path.join(storage, sessionId))
+    const service = new LearningService(async (_userId, projectId) => path.join(storage, projectId))
     const manifest = await courseBundle(path.join(workspace, '.localix', 'learning-drafts'))
     const courseDir = path.dirname(manifest)
     await writeFile(path.join(courseDir, '.env'), 'SECRET=1')
@@ -471,7 +458,7 @@ describe('course activation and progress are safe', () => {
     // its stale `completedStepIds` back and erased the completed step.
     const workspace = await root()
     const storage = await root()
-    const service = new LearningService(async (_userId, sessionId) => path.join(storage, sessionId))
+    const service = new LearningService(async (_userId, projectId) => path.join(storage, projectId))
     const manifest = await courseBundle(path.join(workspace, '.localix', 'learning-drafts'))
     await service.activateBundle('user-a', 'S', await loadCourseBundle(manifest, [workspace]))
     await service.completeStep('user-a', 'S', 'systems-thinking', 'feedback-loop', 'core-idea')
@@ -489,7 +476,7 @@ describe('course activation and progress are safe', () => {
 async function activatedCourse() {
   const workspace = await root()
   const storage = await root()
-  const resolve = async (_userId: string, sessionId: string) => path.join(storage, sessionId)
+  const resolve = async (_userId: string, projectId: string) => path.join(storage, projectId)
   const service = new LearningService(resolve)
   const manifest = await courseBundle(workspace)
   const course = await service.activateBundle(
@@ -550,7 +537,7 @@ describe('learner evidence and common tutor wake', () => {
     })
   })
 
-  test('practice HTTP route saves the solution and wakes its owning session through the host port', async () => {
+  test('practice HTTP route saves the solution and wakes its owning project through the host port', async () => {
     const { service, resolve, workspace } = await activatedCourse()
     await service.completeStep('user-a', 'S', 'systems-thinking', 'feedback-loop', 'core-idea')
     await service.completeStep(
@@ -576,7 +563,7 @@ describe('learner evidence and common tutor wake', () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          sessionId: 'S',
+          projectId: 'S',
           courseId: 'systems-thinking',
           lessonId: 'feedback-loop',
           stepId: 'apply-loop',
@@ -592,7 +579,7 @@ describe('learner evidence and common tutor wake', () => {
     expect(wakes).toHaveLength(1)
     expect(wakes[0]).toMatchObject({
       userId: 'user-a',
-      sessionId: 'S',
+      projectId: 'S',
       tools: ['learning_course'],
       key: `review:${attempt.submissionId}`,
     })
@@ -656,7 +643,7 @@ describe('learner evidence and common tutor wake', () => {
     )
     const tutor = new LearningTutor(service, async () => ({
       status: 'missed',
-      reason: 'Session unavailable',
+      reason: 'No chat is open in the project',
     }))
     const failed = await tutor.submit(
       'user-a',

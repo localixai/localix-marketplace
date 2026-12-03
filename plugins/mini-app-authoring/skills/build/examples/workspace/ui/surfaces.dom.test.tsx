@@ -31,7 +31,7 @@ const FILE =
   '### List users\nGET https://api.example.com/users\n\n### Add\nPOST https://api.example.com/users\n\n{"a":1}\n'
 
 const opened: MiniAppOpenFileRequest[] = []
-const spawned: { command: string; sessionId: string; title?: string }[] = []
+const spawned: { command: string; projectId: string; title?: string }[] = []
 const unbinders: (() => void | Promise<void>)[] = []
 afterEach(async () => {
   for (const unbind of unbinders.splice(0).reverse()) await unbind()
@@ -46,20 +46,20 @@ function bindHost(files: Record<string, string>) {
     bindMiniAppUiRuntime({
       workspace: { openFile: (request: MiniAppOpenFileRequest) => opened.push(request) },
       terminal: {
-        spawnCommand: async (request: { command: string; sessionId: string; title?: string }) => {
+        spawnCommand: async (request: { command: string; projectId: string; title?: string }) => {
           spawned.push(request)
           return { terminalId: 't-1' }
         },
       },
       files: {
-        read: async (_session: string, path: string) => ({
+        read: async (_project: string, path: string) => ({
           path,
           content: files[path] ?? '',
           bytes: 0,
           truncated: false,
         }),
         // A live watcher: the panel then never polls for the file.
-        watchWorkspace: (_session: string, handlers: { onLive?: (live: boolean) => void }) => {
+        watchWorkspace: (_project: string, handlers: { onLive?: (live: boolean) => void }) => {
           handlers.onLive?.(true)
           return noop
         },
@@ -70,8 +70,6 @@ function bindHost(files: Record<string, string>) {
       FileTab: ({ path, bottomPanel }) =>
         createElement('div', { 'aria-label': `Editor ${path}` }, bottomPanel),
       TableGrid: () => null,
-      ContextBindingIcon: () => null,
-      ContextBindingPreview: () => null,
       Input: () => null,
       Textarea: () => null,
       ProblemLine: () => null,
@@ -113,17 +111,17 @@ describe('the .http editor', () => {
     bindHost({ 'api/users.http': FILE })
     const { HttpFileTab } = await import('./HttpFileTab')
     const { act, container } = await render(
-      <HttpFileTab sessionId="chat-a" path="api/users.http" />,
+      <HttpFileTab projectId="project-a" path="api/users.http" />,
     )
 
     expect(container.querySelector('[role="status"]')?.textContent).toBe('2 requests')
     await act(async () => byLabel(container, 'Go to Add').click())
-    expect(opened).toEqual([{ sessionId: 'chat-a', path: 'api/users.http', line: 5 }])
+    expect(opened).toEqual([{ projectId: 'project-a', path: 'api/users.http', line: 5 }])
 
     await act(async () => byLabel(container, 'Run Add').click())
     expect(spawned).toEqual([
       {
-        sessionId: 'chat-a',
+        projectId: 'project-a',
         title: 'POST Add',
         command: `curl -sS -i -X POST 'https://api.example.com/users' --data-raw '{"a":1}'`,
       },
@@ -133,13 +131,13 @@ describe('the .http editor', () => {
   test('says how to start when the file holds no request', async () => {
     bindHost({ 'empty.http': '# nothing yet\n' })
     const { HttpFileTab } = await import('./HttpFileTab')
-    const { container } = await render(<HttpFileTab sessionId="chat-a" path="empty.http" />)
+    const { container } = await render(<HttpFileTab projectId="project-a" path="empty.http" />)
     expect(container.querySelector('[role="status"]')?.textContent).toBe('0 requests')
     expect(container.textContent).toContain('Start one with a “### name” line')
   })
 })
 
-describe('the strip above the composer', () => {
+describe('the badge after the project breadcrumb', () => {
   const saved = (id: string, name: string, createdAt: string): SavedRequest => ({
     id,
     name,
@@ -164,65 +162,31 @@ describe('the strip above the composer', () => {
     return urls
   }
 
-  test('counts this chat’s requests and runs one in this chat’s terminal', async () => {
+  test('counts this project’s requests and runs one in this project’s terminal', async () => {
     bindHost({})
     const urls = bindRequests([
       saved('a', 'Old', '2026-11-01T09:00:00.000Z'),
       saved('b', 'New', '2026-11-02T09:00:00.000Z'),
     ])
-    const { RequestsStrip } = await import('./RequestsStrip')
-    const { act, container } = await render(
-      <RequestsStrip sessionId="chat-a" context={{ isFocused: true }} />,
-    )
+    const { RequestsBadge } = await import('./RequestsBadge')
+    const { act, container } = await render(<RequestsBadge projectId="project-a" />)
 
-    expect(urls).toContain('/rpc/example-workspace/requests?sessionId=chat-a')
-    expect(container.textContent).toContain('2 requests · latest: New')
-    await act(async () => byLabel(container, 'Run Old').click())
-    expect(spawned).toEqual([expect.objectContaining({ sessionId: 'chat-a', title: 'GET Old' })])
+    expect(urls.some((url) => url.includes('projectId=project-a'))).toBe(true)
+    expect(container.textContent).toBe('2 requests')
+    await act(async () => byLabel(container, 'Saved requests: 2').click())
+    const rows = [...document.body.querySelectorAll('[role="listitem"]')]
+    expect(rows.map((row) => row.textContent)).toEqual(['GETNew', 'GETOld'])
+    await act(async () => byLabel(document.body, 'Run Old').click())
+    expect(spawned).toEqual([
+      expect.objectContaining({ projectId: 'project-a', title: 'GET Old' }),
+    ])
   })
 
-  test('shows nothing for a composer that is not focused, or a chat with no request', async () => {
+  test('shows nothing while the project has no request', async () => {
     bindHost({})
-    const urls = bindRequests([])
-    const { RequestsStrip } = await import('./RequestsStrip')
-    const background = await render(
-      <RequestsStrip sessionId="chat-a" context={{ isFocused: false }} />,
-    )
-    expect(background.container.textContent).toBe('')
-    expect(urls).toEqual([])
-    const empty = await render(<RequestsStrip sessionId="chat-a" context={{ isFocused: true }} />)
-    expect(empty.container.textContent).toBe('')
-  })
-})
-
-describe('the save tool’s card', () => {
-  const item = (output: unknown, extra: object = {}) =>
-    ({
-      id: 'call-1',
-      type: 'tool_call',
-      tool: 'example_workspace_save_request',
-      input: { name: 'Ping', method: 'GET', url: 'https://example.com/ping' },
-      output,
-      ...extra,
-    }) as never
-
-  test('names what was saved and runs it in the chat it was saved to', async () => {
-    bindHost({})
-    const { SaveRequestCard } = await import('./ToolCard')
-    const { act, container } = await render(
-      <SaveRequestCard item={item({ sessionId: 'chat-a', count: 3 })} />,
-    )
-    expect(container.textContent).toContain('Saved: Ping')
-    expect(container.textContent).toContain('3 requests')
-    await act(async () => byLabel(container, 'Run in terminal').click())
-    expect(spawned).toEqual([expect.objectContaining({ sessionId: 'chat-a', title: 'GET Ping' })])
-  })
-
-  test('offers no Run when the chat it ran in is not known', async () => {
-    bindHost({})
-    const { SaveRequestCard } = await import('./ToolCard')
-    const { container } = await render(<SaveRequestCard item={item('plain text output')} />)
-    expect(container.textContent).toContain('Saved: Ping')
-    expect(container.querySelector('[aria-label="Run in terminal"]')).toBeNull()
+    bindRequests([])
+    const { RequestsBadge } = await import('./RequestsBadge')
+    const { container } = await render(<RequestsBadge projectId="project-a" />)
+    expect(container.textContent).toBe('')
   })
 })

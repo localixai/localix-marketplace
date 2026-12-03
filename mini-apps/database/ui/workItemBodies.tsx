@@ -1,11 +1,7 @@
 import { lazy, Suspense } from 'react'
 
-import type {
-  FileEditorProps,
-  PublishMessageContext,
-  WorkItemLike,
-} from '@localixai/mini-app-sdk/ui'
-import { useWorkItemSessionId } from '@localixai/mini-app-sdk/ui/work-item-session'
+import type { FileEditorProps, WorkItemLike } from '@localixai/mini-app-sdk/ui'
+import { useWorkItemProjectId } from '@localixai/mini-app-sdk/ui/work-item-project'
 import { EmptyHint, LoadingHint } from '@localixai/kit/empty-hint'
 import { DIALECT_KIND } from './model/dialects'
 import { normalizeDatabaseArea } from './model/databaseView'
@@ -41,23 +37,23 @@ const DatabaseWorkspaceLazy = lazy(() =>
 )
 
 /**
- * Every database tab belongs to a chat: a console predicts edits for its chat, and the other tabs
- * open consoles and tables into theirs. The tab's own session is the only answer — the host
- * provides it — and a tab with none has nothing to act for, so it says so instead of guessing.
+ * Every database tab belongs to a project: a console listens for its project's commands, and the
+ * other tabs open consoles and tables into theirs. The tab's own project is the only answer — the
+ * host provides it — and a tab with none has nothing to act for, so it says so instead of guessing.
  */
-const NO_CHAT = <EmptyHint>Open the database from a chat.</EmptyHint>
+const NO_PROJECT = <EmptyHint>Open the database from a project.</EmptyHint>
 
 export function DatabaseWorkspaceBody({ item }: { item: WorkItemLike }) {
-  const sessionId = useWorkItemSessionId()
+  const projectId = useWorkItemProjectId()
   const requestedArea =
     typeof item.payload?.area === 'string' ? normalizeDatabaseArea(item.payload.area) : undefined
   const requestedResourceUri =
     typeof item.payload?.resourceUri === 'string' ? item.payload.resourceUri : undefined
-  if (!sessionId) return NO_CHAT
+  if (!projectId) return NO_PROJECT
   return (
     <Suspense fallback={<LoadingHint>Opening Database Workspace…</LoadingHint>}>
       <DatabaseWorkspaceLazy
-        sessionId={sessionId}
+        projectId={projectId}
         requestedArea={requestedArea}
         requestedResourceUri={requestedResourceUri}
       />
@@ -75,18 +71,12 @@ export function DatabaseLifecycle() {
  * Render a `db-console` WorkItem to the console surface for its engine kind: the full SQL
  * console for SQL engines, or the KV / document / search console for the non-SQL engines.
  */
-export function DbConsoleBody({
-  item,
-  publishMessageContext,
-}: {
-  item: WorkItemLike
-  publishMessageContext: PublishMessageContext
-}) {
-  const sessionId = useWorkItemSessionId()
+export function DbConsoleBody({ item }: { item: WorkItemLike }) {
+  const projectId = useWorkItemProjectId()
   const { consoleId, connectionId, dialect, readonly, dbLabel } = readConsoleItem(item)
   const kind = DIALECT_KIND[dialect]
-  // The consoles read their chat themselves (`useSqlNextEdit`, `useDbConsoleCommands`).
-  if (!sessionId) return NO_CHAT
+  // The consoles read their project themselves (`useDbConsoleCommands`).
+  if (!projectId) return NO_PROJECT
   if (kind !== 'sql') {
     const EngineConsoleTab = ENGINE_CONSOLE_TABS[kind]
     return (
@@ -95,7 +85,6 @@ export function DbConsoleBody({
         consoleId={consoleId}
         connectionId={connectionId}
         dbLabel={dbLabel}
-        publishMessageContext={publishMessageContext}
       />
     )
   }
@@ -107,46 +96,32 @@ export function DbConsoleBody({
       dialect={dialect}
       readonly={readonly}
       dbLabel={dbLabel}
-      publishMessageContext={publishMessageContext}
     />
   )
 }
 
 export function DbConnectionBody({ item }: { item: WorkItemLike }) {
-  const sessionId = useWorkItemSessionId()
+  const projectId = useWorkItemProjectId()
   const connectionId = (item.payload?.connectionId as string) ?? ''
-  if (!sessionId) return NO_CHAT
-  return <DbConnectionTab key={item.id} sessionId={sessionId} connectionId={connectionId} />
+  if (!projectId) return NO_PROJECT
+  return <DbConnectionTab key={item.id} projectId={projectId} connectionId={connectionId} />
 }
 
 /** Render a dedicated table data/structure work item. */
-export function DbTableBody({
-  item,
-  publishMessageContext,
-}: {
-  item: WorkItemLike
-  publishMessageContext: PublishMessageContext
-}) {
-  const sessionId = useWorkItemSessionId()
-  if (!sessionId) return NO_CHAT
-  return (
-    <DbTableTab
-      key={item.id}
-      sessionId={sessionId}
-      publishMessageContext={publishMessageContext}
-      {...readTableItem(item)}
-    />
-  )
+export function DbTableBody({ item }: { item: WorkItemLike }) {
+  const projectId = useWorkItemProjectId()
+  if (!projectId) return NO_PROJECT
+  return <DbTableTab key={item.id} projectId={projectId} {...readTableItem(item)} />
 }
 
 export function DbDiagramBody({ item }: { item: WorkItemLike }) {
-  const sessionId = useWorkItemSessionId()
+  const projectId = useWorkItemProjectId()
   const connectionId = (item.payload?.connectionId as string) ?? ''
-  if (!sessionId) return NO_CHAT
+  if (!projectId) return NO_PROJECT
   return (
     <DbDiagramTab
       key={item.id}
-      sessionId={sessionId}
+      projectId={projectId}
       connectionId={connectionId}
       connectionName={(item.payload?.connectionName as string) ?? connectionId}
       dialect={(item.payload?.dialect as DbDialect) ?? 'sqlite'}
@@ -157,6 +132,6 @@ export function DbDiagramBody({ item }: { item: WorkItemLike }) {
 }
 
 /** Adapt the grid's FileEditorProps to the database-file tab's props. */
-export function DbFileEditorBody({ path, sessionId }: FileEditorProps) {
-  return <DbFileTab path={path} sessionId={sessionId} />
+export function DbFileEditorBody({ path, projectId }: FileEditorProps) {
+  return <DbFileTab path={path} projectId={projectId} />
 }

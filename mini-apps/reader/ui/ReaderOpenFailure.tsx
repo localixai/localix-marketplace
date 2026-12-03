@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
-import { createMessageBindingDraft, runMiniAppAction, toast } from '@localixai/mini-app-sdk/ui'
+import { runMiniAppAction } from '@localixai/mini-app-sdk/ui'
 import { ProblemState } from '@localixai/mini-app-sdk/ui/components'
-import { miniAppNavigation } from '@localixai/mini-app-sdk/ui/runtime'
+import { miniAppWorkspace } from '@localixai/mini-app-sdk/ui/runtime'
 
 import type { ReaderSource } from '../shared/contracts'
 import { readerFileName, readerUnsupportedReason } from '../shared/formats'
@@ -20,15 +20,15 @@ import { useReaderProblem } from './problems'
  * `message: null` while the file is readable.
  */
 export function useReaderOpenFailure({
-  sessionId,
+  projectId,
   source,
   message,
   detail,
   onBack,
   onRetry,
 }: {
-  /** The chat the pane belongs to — where "Open outside Reader" opens the file. */
-  sessionId: string
+  /** The project the pane belongs to — where "Open outside Reader" opens the file. */
+  projectId: string
   source: ReaderSource
   message: string | null
   /** The parser's own words. Event Center only. */
@@ -40,20 +40,12 @@ export function useReaderOpenFailure({
   const name = readerFileName(source)
   const unsupported = readerUnsupportedReason(source) !== null
   const path = 'path' in source ? source.path : null
-  // A rejected navigation used to be an unhandled rejection: the button did nothing, silently.
+  // A throwing host used to be an unhandled rejection: the button did nothing, silently.
   const openOutside = () => {
-    runMiniAppAction(async () => {
-      if (
-        await miniAppNavigation.openBinding(
-          createMessageBindingDraft('file', path!, name),
-          sessionId,
-        )
-      )
-        return
-      toast.error(`Could not open “${name}” outside Reader`, {
-        description: 'Nothing else in the workspace can open this file.',
-      })
-    }, `Could not open “${name}” outside Reader`)
+    runMiniAppAction(
+      () => miniAppWorkspace.openFile({ projectId, path: path! }),
+      `Could not open “${name}” outside Reader`,
+    )
   }
   const problem = useReaderProblem(
     { label: name || 'this file', path: path ?? undefined },

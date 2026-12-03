@@ -1,10 +1,9 @@
 import { RefreshCw } from 'lucide-react'
 import { Button } from '@localixai/kit/button'
 import { GameProblem, GameStatus } from '@localixai/kit/game-status'
-import { OTHER_OPPONENT } from '@localixai/mini-app-sdk/opponent'
 
-import { viewOwesAgentMove, type Opponent, type PlayerView } from '../../shared/game'
-import { announcement, elapsed, headline, opponentName } from './copy'
+import { viewOwesAgentMove, type PlayerView } from '../../shared/game'
+import { announcement, elapsed, headline } from './copy'
 
 /** After this long without the agent's move, the table offers to ask it again. */
 export const PATIENCE_MS = 20_000
@@ -14,7 +13,7 @@ export const PATIENCE_MS = 20_000
  *
  * - {@link TurnStatus} — the two lines in the control row: what the round waits for, how long the
  *   agent has been choosing, and the round with its draws (the score is the numerals below).
- * - {@link TurnProblem} — what stopped the round, over the hands: a failed request, an opponent
+ * - {@link TurnProblem} — what stopped the round, over the hands: a failed request, an agent
  *   that did not answer, a choice that is taking too long, each with its way out.
  *
  * The time is `now` against the moment the agent was asked, so a hidden pane loses nothing.
@@ -45,7 +44,6 @@ export function TurnProblem({
   sending,
   onRetry,
   onRemind,
-  onOpponent,
 }: {
   view: PlayerView
   now: number
@@ -53,7 +51,6 @@ export function TurnProblem({
   sending: boolean
   onRetry: () => void
   onRemind: () => void
-  onOpponent: (opponent: Opponent) => void
 }) {
   if (error)
     return (
@@ -75,33 +72,15 @@ export function TurnProblem({
       Ask again
     </Button>
   )
-  if (waiting?.status === 'unreachable') {
-    const other = OTHER_OPPONENT[view.opponent ?? 'agent']
+  if (waiting?.status === 'unreachable')
     return (
-      <GameProblem
-        title={`${opponentName(view)} did not choose`}
-        description={waiting.reason}
-        actions={
-          <>
-            {askAgain}
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => onOpponent(other.opponent)}
-              disabled={sending}
-            >
-              {other.label}
-            </Button>
-          </>
-        }
-      />
+      <GameProblem title="The agent did not choose" description={waiting.reason} actions={askAgain} />
     )
-  }
   if (waiting === null || now - Date.parse(waiting.since) < PATIENCE_MS) return null
   return (
     <GameProblem
       role="status"
-      title={`${opponentName(view)} is taking a while`}
+      title="The agent is taking a while"
       description="Ask again to wake it, or keep waiting."
       actions={askAgain}
     />

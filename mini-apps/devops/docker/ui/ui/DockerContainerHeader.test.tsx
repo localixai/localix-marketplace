@@ -32,7 +32,7 @@ function model(
 test('shows operational actions only while a container is running', () => {
   const html = renderToStaticMarkup(
     <DockerContainerHeader
-      sessionId="chat-a"
+      projectId="project-a"
       model={model('running')}
       containerId="container-1"
       fallbackName="api"
@@ -49,7 +49,7 @@ test('shows operational actions only while a container is running', () => {
 test('offers Start but no Exec for a stopped container', () => {
   const html = renderToStaticMarkup(
     <DockerContainerHeader
-      sessionId="chat-a"
+      projectId="project-a"
       model={model('exited')}
       containerId="container-1"
       fallbackName="api"

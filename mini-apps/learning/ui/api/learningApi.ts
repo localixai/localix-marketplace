@@ -46,23 +46,23 @@ function currentCourse(course: LearningCourse | null): LearningCourse | null {
 }
 
 export const learningApi = {
-  async list(sessionId: string) {
-    const query = new URLSearchParams({ sessionId })
+  async list(projectId: string) {
+    const query = new URLSearchParams({ projectId })
     const response = await miniAppApiFetch(`${BASE}/courses?${query}`)
     return (await readOr<CourseListResponse>(response)).courses
   },
 
-  async get(sessionId: string, courseId: string): Promise<LearningCourse | null> {
-    const query = new URLSearchParams({ sessionId, courseId })
+  async get(projectId: string, courseId: string): Promise<LearningCourse | null> {
+    const query = new URLSearchParams({ projectId, courseId })
     const response = await miniAppApiFetch(`${BASE}/course?${query}`)
     return currentCourse((await readOr<MaybeCourseResponse>(response)).course)
   },
 
   async exportCourse(
-    sessionId: string,
+    projectId: string,
     courseId: string,
   ): Promise<{ blob: Blob; filename: string }> {
-    const query = new URLSearchParams({ sessionId, courseId })
+    const query = new URLSearchParams({ projectId, courseId })
     const response = await miniAppApiFetch(`${BASE}/course/export?${query}`)
     if (!response.ok) {
       const failure = await response.json().catch(() => null)
@@ -77,11 +77,11 @@ export const learningApi = {
     return { blob: await response.blob(), filename }
   },
 
-  async importCourse(sessionId: string, file: File): Promise<LearningCourse> {
+  async importCourse(projectId: string, file: File): Promise<LearningCourse> {
     if (file.size > MAX_PORTABLE_COURSE_BYTES) {
       throw new LearningApiError('The selected course file is too large.')
     }
-    const query = new URLSearchParams({ sessionId })
+    const query = new URLSearchParams({ projectId })
     const response = await miniAppApiFetch(`${BASE}/course/import?${query}`, {
       method: 'POST',
       headers: {
@@ -90,73 +90,73 @@ export const learningApi = {
       body: file,
     })
     const course = (await readOr<CourseResponse>(response)).course
-    LEARNING_COURSES.invalidate(sessionId)
+    LEARNING_COURSES.invalidate(projectId)
     return course
   },
 
   async setActive(
-    sessionId: string,
+    projectId: string,
     courseId: string,
     lessonId: string,
     stepId?: string,
   ): Promise<LearningCourse> {
     const response = await postJson(`${BASE}/course/active`, {
-      sessionId,
+      projectId,
       courseId,
       lessonId,
       ...(stepId ? { stepId } : {}),
     })
     const course = (await readOr<CourseResponse>(response)).course
-    LEARNING_COURSES.invalidate(sessionId)
+    LEARNING_COURSES.invalidate(projectId)
     return course
   },
 
   async updateProgress(
-    sessionId: string,
+    projectId: string,
     courseId: string,
     update: ProgressUpdate,
   ): Promise<LearningCourse> {
-    const response = await postJson(`${BASE}/course/progress`, { sessionId, courseId, ...update })
+    const response = await postJson(`${BASE}/course/progress`, { projectId, courseId, ...update })
     const course = (await readOr<CourseResponse>(response)).course
-    LEARNING_COURSES.invalidate(sessionId)
+    LEARNING_COURSES.invalidate(projectId)
     return course
   },
 
   async completeStep(
-    sessionId: string,
+    projectId: string,
     courseId: string,
     lessonId: string,
     stepId: string,
     evidence?: StepEvidence,
   ): Promise<LearningCourse> {
     const response = await postJson(`${BASE}/course/step`, {
-      sessionId,
+      projectId,
       courseId,
       lessonId,
       stepId,
       ...evidence,
     })
     const course = (await readOr<CourseResponse>(response)).course
-    LEARNING_COURSES.invalidate(sessionId)
+    LEARNING_COURSES.invalidate(projectId)
     return course
   },
 
   async submitPractice(
-    sessionId: string,
+    projectId: string,
     courseId: string,
     lessonId: string,
     stepId: string,
     response: string,
   ): Promise<LearningCourse> {
     const result = await postJson(`${BASE}/course/practice`, {
-      sessionId,
+      projectId,
       courseId,
       lessonId,
       stepId,
       response,
     })
     const course = (await readOr<CourseResponse>(result)).course
-    LEARNING_COURSES.invalidate(sessionId)
+    LEARNING_COURSES.invalidate(projectId)
     return course
   },
 }

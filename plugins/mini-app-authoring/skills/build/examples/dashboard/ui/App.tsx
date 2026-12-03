@@ -1,6 +1,5 @@
-import { useMemo } from 'react'
 import { BarChart3 } from 'lucide-react'
-import { useAgentContext, useScreenProblem, type ScreenProps } from '@localixai/mini-app-sdk/ui/app'
+import { useScreenProblem, type ScreenProps } from '@localixai/mini-app-sdk/ui/app'
 import { ProblemLine } from '@localixai/mini-app-sdk/ui/components'
 import { usePolledSnapshot } from '@localixai/mini-app-sdk/ui/route-snapshot'
 import { DistributionChart, TrendChart } from '@localixai/mini-app-sdk/ui/stats-charts'
@@ -20,7 +19,7 @@ import {
   formatMonthLong,
 } from '../shared/format'
 import { APP, CATEGORY_LABEL, TOTAL_BUDGET, summarySchema, type Category } from '../shared/model'
-import { budgetsOf, describeSummary, insightsOf } from '../shared/report'
+import { budgetsOf, insightsOf } from '../shared/report'
 import { BudgetRow, DashboardSkeleton } from './parts'
 
 /**
@@ -33,7 +32,7 @@ import { BudgetRow, DashboardSkeleton } from './parts'
  * choose two or four cards and one or two chart columns. The body fills the pane; there is no
  * centred column.
  */
-export function App({ active, publishMessageContext }: ScreenProps) {
+export function App({ active }: ScreenProps) {
   const summary = usePolledSnapshot({
     path: `/rpc/${APP}/summary`,
     schema: summarySchema,
@@ -48,15 +47,6 @@ export function App({ active, publishMessageContext }: ScreenProps) {
     failure: summary.error,
     showingData: data !== null,
   })
-  // The agent is told what the screen shows, in the words the report tool uses.
-  useAgentContext(
-    publishMessageContext,
-    active && data !== null,
-    useMemo(
-      () => (data ? { label: 'Spending', content: describeSummary(data) } : null),
-      [data],
-    ),
-  )
   // Nothing recorded in the whole window: charts of zeros say nothing, so say what to do.
   const nothingYet = data !== null && data.byMonth.every((point) => point.count === 0)
 

@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 /**
  * THE .http FORMAT — the file family this mini app edits, as pure functions. The editor's panel,
- * the chat action and the agent's tools all read and write requests through these, so a request
+ * the content action and the agent's tools all read and write requests through these, so a request
  * means the same thing wherever it appears.
  *
  * A file is requests separated by `###` lines (the text after `###` names the request):
@@ -78,12 +78,6 @@ export function parseHttpFile(text: string): ParsedRequest[] {
   }
   finish()
   return requests
-}
-
-/** The request as `.http` text — what @-mentions give the agent and what a copy pastes. */
-export function formatRequest(request: HttpRequest): string {
-  const head = [`### ${request.name}`, `${request.method} ${request.url}`, ...request.headers]
-  return `${head.join('\n')}${request.body ? `\n\n${request.body}` : ''}\n`
 }
 
 /** Single-quote a word for a POSIX shell: the only character that needs care is the quote. */

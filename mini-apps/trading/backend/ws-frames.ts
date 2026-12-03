@@ -45,8 +45,8 @@ function readEnvelope(
 }
 
 /**
- * The trading live-stream contribution(s). `frameTag` is `'m'` (market data) — distinct
- * from the reserved `s` (session firehose), `k` (kanban), `r` (rpc), and `w` (k8s watch).
+ * The trading live-stream contribution(s). `frameTag` is `'m'` (market data) — not one of
+ * Studio's reserved tags (`w`, `c`, `x`, `d`), nor the chart channel's `tc` (`chart-channel.ts`).
  * The `handle` returned by `start` is the registry's unsubscribe closure, invoked by `stop`.
  */
 export function createTradingWsFrames(registry: TradingStreamRegistry): WsFrameContribution[] {

@@ -2,9 +2,8 @@ import type { NodeKind } from './model'
 import type { NodeSummaryView } from './view'
 
 /**
- * Plain-text rendering shared by the agent's tools, the resource the chat attaches and the context
- * the view publishes — one spelling of a node everywhere, so an id the model reads in one place is
- * the id it can pass back in another.
+ * Plain-text rendering shared by the agent's tools — one spelling of a node everywhere, so an id
+ * the model reads in one place is the id it can pass back in another.
  *
  * Output is budgeted in characters. A tool answer that grows with the project would be fine on a
  * toy repository and flood the context on a real one; past the budget the text stops and says how

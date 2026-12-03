@@ -24,12 +24,12 @@ import {
   type CallClass,
 } from '@localixai/mini-app-sdk/backend'
 import { classifyEnvironmentCall, classifyHttpRequestCall } from './call-class'
-import { COLLECTION_DIR } from './collection/paths'
 import { createHttpRequestTool, type HttpRequestDeps } from './http-request'
 import { createManageEnvironmentTool } from './manage-environment'
 import type { HttpRequestInput } from './http-request-schema'
 import type { ManageEnvironmentInput } from './manage-environment-schema'
-import { API_MINI_APP, API_WORKSPACE_CHANNEL } from './collection-command'
+import type { ApiWorkspaceCommand } from './collection-command'
+import { announceApiWorkspaceCommand } from './workspace-stream'
 
 /** Kept as data so tests can pin the intent routing the model is expected to follow. */
 export const API_TOOL_DESCRIPTION =
@@ -93,37 +93,9 @@ export function createApiTool(deps: HttpRequestDeps): AgentTool {
   return ctx.defineTool({
     name: 'api_client',
     label: 'API client',
-    activeVerb: 'Calling',
-    // Requests are independent and cheap; environments touch one active-pointer. The stricter of
-    // the two wins, because one tool cannot be two execution modes and a concurrent `use` racing
-    // a `save` would decide the active environment by arrival order.
-    executionMode: 'sequential',
     description: API_TOOL_DESCRIPTION,
     inputSchema: buildApiToolSchema(ctx.z),
     mutates: true,
-    /**
-     * A session id only exists in the execution context, after permission planning. When dynamic
-     * scope resolution is enabled, declare the narrow common ancestor of every possible session
-     * collection for mutations. Export remains project-scoped and can use the request body's exact
-     * path. Standalone/unscoped tools keep delegating their exact paths.
-     */
-    permissionPaths: (input) => {
-      const call = (input ?? {}) as { target?: string }
-      if ((input as { action?: unknown } | null)?.action === 'batch') {
-        const operations = (input as { operations?: unknown } | null)?.operations
-        if (!Array.isArray(operations)) return []
-        return [
-          ...new Set(
-            operations.flatMap((operation) =>
-              operation && typeof operation === 'object'
-                ? (apiPermissionPaths(operation as Record<string, unknown>) ?? [])
-                : [],
-            ),
-          ),
-        ]
-      }
-      return apiPermissionPaths(call as Record<string, unknown>)
-    },
     classify: classifyApiClientCall,
 
     async execute(
@@ -133,10 +105,10 @@ export function createApiTool(deps: HttpRequestDeps): AgentTool {
       _onUpdate?: unknown,
       executionContext?: AgentToolExecutionContext,
     ) {
-      // Mini app discovery is cached per project, while collections are owned by sessions. Resolve
-      // once for the whole batch so every operation observes the same exact session scope.
+      // Mini app discovery is cached per project, and so are collections. Resolve once for the
+      // whole batch so every operation observes the same exact project scope.
       const scoped = deps.resolveScope
-        ? await deps.resolveScope(executionContext?.session?.id)
+        ? await deps.resolveScope(executionContext?.project?.id)
         : null
       const requestTool = scoped
         ? createHttpRequestTool({ ...deps, ...scoped, resolveScope: undefined })
@@ -148,6 +120,12 @@ export function createApiTool(deps: HttpRequestDeps): AgentTool {
             userId: deps.userId,
           })
         : environments
+
+      // Tell this project's open workbenches what moved; a call outside any project tells nobody.
+      const projectId = executionContext?.project?.id
+      const announce = (command: ApiWorkspaceCommand) => {
+        if (projectId) announceApiWorkspaceCommand(deps.userId, projectId, command)
+      }
 
       const executeOne = async (operation: ApiOperationInput, callId: string) => {
         const action = operation.action
@@ -161,11 +139,7 @@ export function createApiTool(deps: HttpRequestDeps): AgentTool {
             : ''
         const emitSendPhase = (phase: 'started' | 'completed' | 'failed') => {
           if (!savedSendName) return
-          executionContext?.session?.emitCommand?.(API_MINI_APP, API_WORKSPACE_CHANNEL, {
-            type: 'request_send',
-            name: savedSendName,
-            phase,
-          })
+          announce({ type: 'request_send', name: savedSendName, phase })
         }
 
         emitSendPhase('started')
@@ -200,11 +174,7 @@ export function createApiTool(deps: HttpRequestDeps): AgentTool {
               action === 'delete' ||
               (action === 'import' && operation.save === true)
         if (changed && !result.isError) {
-          executionContext?.session?.emitCommand?.(API_MINI_APP, API_WORKSPACE_CHANNEL, {
-            type: 'collection_changed',
-            target,
-            action,
-          })
+          announce({ type: 'collection_changed', target, action })
         }
         return result
       }
@@ -249,26 +219,6 @@ export function createApiTool(deps: HttpRequestDeps): AgentTool {
       return executeOne(input as ApiOperationInput, toolCallId)
     },
   })
-
-  function apiPermissionPaths(input: Record<string, unknown>): string[] {
-    const call = input as { target?: string }
-    const tool = resolveTarget(call) === 'environment' ? environments : requests
-    const rawAction = (input as { action?: unknown } | null)?.action
-    const action = typeof rawAction === 'string' ? rawAction : ''
-    const writesSessionCollection =
-      action !== 'list' &&
-      action !== 'get' &&
-      action !== 'send' &&
-      action !== 'export' &&
-      !(action === 'import' && !(input as { save?: unknown } | null)?.save)
-    if (deps.resolveScope && writesSessionCollection) {
-      // Relative on purpose: the host resolves declared paths against the executing session's
-      // cwd. `ctx.cwd` can belong to the boot-time mini app load and would point permission rules
-      // at a different workspace than execute ultimately mutates.
-      return [COLLECTION_DIR]
-    }
-    return tool.permissionPaths?.(input) ?? []
-  }
 }
 
 /**

@@ -32,8 +32,6 @@ function bindHostComponents(): () => void {
   return bindMiniAppUiComponents({
     FileTab: Empty,
     TableGrid: Empty,
-    ContextBindingIcon: Empty,
-    ContextBindingPreview: Empty,
     Input: ({ size: _size, ...props }) => <input {...props} />,
     Textarea: (props) => <textarea {...props} />,
     ProblemLine: Problem,
@@ -65,7 +63,7 @@ async function renderFailure(props: {
   const { useReaderOpenFailure } = await import('./ReaderOpenFailure')
   // The hook is the surface now; a host mounts it the way the reading pane does.
   const ReaderOpenFailure = (own: typeof props) =>
-    useReaderOpenFailure({ sessionId: 'session-1', ...own })
+    useReaderOpenFailure({ projectId: 'session-1', ...own })
   const host = document.createElement('div')
   document.body.append(host)
   const root = createRoot(host)

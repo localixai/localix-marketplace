@@ -69,7 +69,7 @@ export interface MenuItem {
 export interface MenuContext {
   space: SpaceDocument
   entered: string | null
-  sessionId: string
+  projectId: string
   reading: BoardReading
   commit: (ops: readonly SpaceOp[]) => void
   edit: (id: string) => void
@@ -121,7 +121,7 @@ function elementSections(ids: readonly string[], context: MenuContext): Sections
     first.push({
       label: 'Open',
       Icon: ExternalLink,
-      run: () => view.open?.(read.props, context.sessionId),
+      run: () => view.open?.(read.props, context.projectId),
     })
 
   if (single && element && !element.locked && read?.status === 'ok')

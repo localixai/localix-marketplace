@@ -1,6 +1,6 @@
 /**
  * Repo-workspace service — the multi-root layer over the single-repo source
- * control. It discovers every git repository under a session's working dir
+ * control. It discovers every git repository under a project's working dir
  * (a container that may hold many sibling repos), resolves a scoped `repoRoot`
  * to a validated cwd, and reports each repo's status for the grouped Changes
  * tree. Kept separate from `SourceControlService` so that stays free of
@@ -13,8 +13,8 @@ import type { RepoWithStatus, SourceControlStatus } from '../contracts'
 import { discoverRepos, type DiscoverOptions } from './discovery'
 
 export interface RepoWorkspaceDeps {
-  /** The session's base working dir — the container to scan (worktree/project/sandbox). */
-  resolveScanRoot: (userId: string, sessionId: string | null) => Promise<string | null>
+  /** The project's base working dir — the container to scan (worktree/project/sandbox). */
+  resolveScanRoot: (userId: string, projectId: string | null) => Promise<string | null>
   /** The VCS backend used to read each repo's status. */
   backend: SourceControlBackend
   /** Discovery options (depth/cap/skip); mainly for tests. */
@@ -26,17 +26,17 @@ export interface RepoWorkspaceDeps {
 }
 
 export interface RepoWorkspaceService {
-  /** Every repo discovered for the session, each with its full status. */
-  listRepoStatuses(userId: string, sessionId: string | null): Promise<RepoWithStatus[]>
+  /** Every repo discovered for the project, each with its full status. */
+  listRepoStatuses(userId: string, projectId: string | null): Promise<RepoWithStatus[]>
   /**
-   * Resolve the cwd a scoped op runs in. `repoRoot` must be one of the session's
+   * Resolve the cwd a scoped op runs in. `repoRoot` must be one of the project's
    * discovered repos. An explicit unknown/forged/stale root fails closed; it must
    * never silently retarget a commit, diff, or model context to the primary repo.
    * With no explicit scope, the base scan root preserves single-repo behaviour.
    */
   resolveRepoCwd(
     userId: string,
-    sessionId: string | null,
+    projectId: string | null,
     repoRoot?: string,
   ): Promise<string | null>
 }
@@ -70,8 +70,8 @@ export function createRepoWorkspaceService(deps: RepoWorkspaceDeps): RepoWorkspa
   }
 
   return {
-    async listRepoStatuses(userId, sessionId) {
-      const scanRoot = await deps.resolveScanRoot(userId, sessionId)
+    async listRepoStatuses(userId, projectId) {
+      const scanRoot = await deps.resolveScanRoot(userId, projectId)
       if (!scanRoot) return []
       const roots = await discoverFor(scanRoot)
       if (roots.length === 0) return []
@@ -94,8 +94,8 @@ export function createRepoWorkspaceService(deps: RepoWorkspaceDeps): RepoWorkspa
       return rows.filter((r): r is RepoWithStatus => r !== null)
     },
 
-    async resolveRepoCwd(userId, sessionId, repoRoot) {
-      const scanRoot = await deps.resolveScanRoot(userId, sessionId)
+    async resolveRepoCwd(userId, projectId, repoRoot) {
+      const scanRoot = await deps.resolveScanRoot(userId, projectId)
       if (!scanRoot) return null
       if (!repoRoot) return scanRoot
       const roots = await discoverFor(scanRoot)

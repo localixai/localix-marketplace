@@ -2,7 +2,7 @@ import type { CallClass, MiniAppContext } from '@localixai/mini-app-sdk/backend'
 import { NODE_KINDS } from '../shared/model'
 import { nodeLine } from '../shared/format'
 import { ROOT_DIR_ID } from '../shared/ids'
-import { graphUri } from '../shared/resource'
+import { GRAPH_URI } from '../shared/resource'
 import { showInView } from './agent-view'
 import {
   describeDetail,
@@ -52,17 +52,12 @@ export function createGraphTools(ctx: MiniAppContext) {
     return { index, published, status }
   }
 
-  const readOnly = {
-    executionMode: 'parallel' as const,
-    mutates: false,
-    permissionPaths: () => [],
-  }
+  const readOnly = { mutates: false, behaviorHints: { readOnlyHint: true } }
 
   return [
     ctx.defineTool({
       name: 'code_graph_overview',
       label: 'Code graph overview',
-      activeVerb: 'Reading the code map',
       description:
         "Map of the project's code at one level: a directory's children with how much depends on them, the strongest dependencies between them, the most depended-on files and any import cycles. Start here to orient in an unfamiliar codebase before reading files.",
       inputSchema: z.object({
@@ -87,7 +82,6 @@ export function createGraphTools(ctx: MiniAppContext) {
     ctx.defineTool({
       name: 'code_graph_search',
       label: 'Search the code graph',
-      activeVerb: 'Searching the code map',
       description:
         'Find classes, functions, methods, files or directories by name, part of a name or path. Results rank exact names first and, among equals, what more code depends on. Use the ids it returns with the other code_graph tools.',
       inputSchema: z.object({
@@ -128,7 +122,6 @@ export function createGraphTools(ctx: MiniAppContext) {
     ctx.defineTool({
       name: 'code_graph_node',
       label: 'Code graph node',
-      activeVerb: 'Reading a node of the code map',
       description:
         'What one node connects to: what it imports, calls, extends or implements, and what imports, calls or extends it — for a class including its methods, for a file or directory everything inside it. Answers "who uses X" and "what does X depend on".',
       inputSchema: z.object({ node: nodeArg }),
@@ -147,7 +140,6 @@ export function createGraphTools(ctx: MiniAppContext) {
     ctx.defineTool({
       name: 'code_graph_impact',
       label: 'Code graph impact',
-      activeVerb: 'Tracing what depends on it',
       description:
         'Everything that depends on a node, transitively, grouped by file with the dependent symbols: the blast radius of changing it. Depth 1 is direct dependents only.',
       inputSchema: z.object({
@@ -169,7 +161,6 @@ export function createGraphTools(ctx: MiniAppContext) {
     ctx.defineTool({
       name: 'code_graph_path',
       label: 'Code graph path',
-      activeVerb: 'Finding how they connect',
       description:
         'The shortest chain of imports, calls and inheritance from one node to another — how a request handler reaches the database, how one module depends on another.',
       inputSchema: z.object({
@@ -198,9 +189,8 @@ export function createGraphTools(ctx: MiniAppContext) {
     ctx.defineTool({
       name: 'code_graph_show',
       label: 'Show in the code graph',
-      activeVerb: 'Showing it on the code map',
       description:
-        "Point this chat's Code Graph view at exact nodes. mode map opens the first node's level, selects it and highlights the others; mode lens opens source cards for up to six declarations in supplied order. Include an optional one-line note. Use code_graph_view inspect to verify the visible result.",
+        "Point this project's Code Graph view at exact nodes. mode map opens the first node's level, selects it and highlights the others; mode lens opens source cards for up to six declarations in supplied order. Include an optional one-line note. Use code_graph_view inspect to verify the visible result.",
       inputSchema: z.object({
         nodes: z
           .array(nodeArg)
@@ -215,16 +205,14 @@ export function createGraphTools(ctx: MiniAppContext) {
             'map highlights nodes; lens opens source cards for up to six declarations, in the supplied order.',
           ),
       }),
-      executionMode: 'sequential',
-      // It points this chat's view (an in-memory command, `agent-view.ts`) and writes nothing
-      // durable; `mutates: true` read as `external` and a plan session refused to show a node.
+      // It points this project's view (an in-memory command, `agent-view.ts`) and writes nothing
+      // durable.
       mutates: false,
       classify: () => VIEW_CALL,
-      permissionPaths: () => [],
       async execute(_toolCallId, input, _signal, _onUpdate, context) {
-        const sessionId = context?.session?.id
-        if (!sessionId)
-          return { content: 'This run has no chat for a Code Graph view.', isError: true }
+        const projectId = context?.project?.id
+        if (!projectId)
+          return { content: 'This call has no project for a Code Graph view.', isError: true }
         const { index, published, status } = await graphOrReason()
         if (!published) return { content: status }
         const matches = input.nodes.map((ref) => findNode(published.graph, ref))
@@ -254,7 +242,7 @@ export function createGraphTools(ctx: MiniAppContext) {
             content: 'The lens accepts up to six source declarations, not files or directories.',
             isError: true,
           }
-        showInView(index.root, sessionId, {
+        showInView(index.root, projectId, {
           scope: lens ? fileId(focus.path) : viewScopeOf(published.graph, focus.id),
           ...(lens ? { trail: found.map((node) => node.id) } : { focus: focus.id, trail: [] }),
           highlight: found.map((node) => node.id),
@@ -265,7 +253,7 @@ export function createGraphTools(ctx: MiniAppContext) {
         return {
           content: `Requested ${lens ? 'source cards' : 'map highlights'} for ${found.length} node(s), starting at ${focus.name}. Use code_graph_view with kind: inspect to confirm what the tab shows.`,
           details: ctx.ui.offer({
-            uri: graphUri(sessionId),
+            uri: GRAPH_URI,
             label: 'Open Code Graph',
             description: input.note,
           }),

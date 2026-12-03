@@ -25,21 +25,21 @@ const ref = z
   .refine(isSafeRef, 'Not a git ref (empty, whitespace or a leading "-").')
 
 /**
- * The scope EVERY source-control request carries: the session whose cwd resolves
+ * The scope EVERY source-control request carries: the project whose cwd resolves
  * the repository, and — in a multi-root project (a container dir holding several
  * repos) — which repo under it to act on. Omitting `repoRoot` targets the
- * session's primary repo, so a single-repo client never mentions it.
+ * project's primary repo, so a single-repo client never mentions it.
  *
  * This pair used to be re-typed in all ~30 schemas below; it has one definition.
  */
 const scoped = z.object({
-  sessionId: z.string().optional(),
-  /** Target repo root for multi-root projects; omitted → the session's primary repo. */
+  projectId: z.string().optional(),
+  /** Target repo root for multi-root projects; omitted → the project's primary repo. */
   repoRoot: z.string().optional(),
 })
 
 /** Nothing beyond the scope — status, branches, log-less reads. */
-export const sessionQuerySchema = scoped
+export const projectQuerySchema = scoped
 
 // --- Reads: diffs, hunks, blame ------------------------------------------------
 

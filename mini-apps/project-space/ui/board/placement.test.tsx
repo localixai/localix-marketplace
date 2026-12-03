@@ -14,8 +14,6 @@ test('every insertable preview has the props and dimensions of the created eleme
   const unbind = bindMiniAppUiComponents({
     FileTab: Empty,
     TableGrid: () => <div>Host table grid</div>,
-    ContextBindingIcon: Empty,
-    ContextBindingPreview: Empty,
     Input: Empty,
     Textarea: Empty,
     ProblemLine: Empty,

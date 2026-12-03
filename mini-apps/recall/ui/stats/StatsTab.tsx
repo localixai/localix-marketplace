@@ -4,11 +4,9 @@ import { Button } from '@localixai/kit/button'
 import { Skeleton } from '@localixai/kit/skeleton'
 import { Metric, Section } from '../Metric'
 import { StateNotice } from '@localixai/kit/state-notice'
-import { describeStats } from '../../shared/describe'
 import { countOf, formatDay, formatDuration, formatPercent } from '../../shared/format'
 import type { Stats } from '../../shared/payloads-more'
 import { useRead } from '../data'
-import { useReportContext } from '../screen-context'
 import { Heat } from '../today/Heat'
 import { Hardest } from './Hardest'
 
@@ -63,7 +61,6 @@ export function StatsTab({
   // A year of days; the grid draws the weeks that fit.
   const heat = useRead('heatmap', { query: { weeks: 53 } })
   const data = stats.data
-  useReportContext(data ? `Stats tab. ${deck === 'all' ? 'All decks.' : `Deck filter ${deck}.`}\n${describeStats(data)}` : null)
   if (!data) {
     return stats.error ? (
       <StateNotice

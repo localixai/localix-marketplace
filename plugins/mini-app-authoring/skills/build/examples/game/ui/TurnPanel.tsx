@@ -2,11 +2,10 @@ import { Circle, CircleAlert, Equal, Flag, RefreshCw, RotateCcw, Trophy } from '
 import { ActivityOrb } from '@localixai/kit/activity-orb'
 import { Button } from '@localixai/kit/button'
 import { GameProblem, GameStatus } from '@localixai/kit/game-status'
-import { OTHER_OPPONENT } from '@localixai/mini-app-sdk/opponent'
 import { cn } from '@localixai/mini-app-sdk/ui/classes'
 
-import { owesAgentMove, type Game, type Opponent } from '../shared/game'
-import { announcement, elapsed, headline, nextOpener, opponentName, scoreLine } from './copy'
+import { owesAgentMove, type Game } from '../shared/game'
+import { announcement, elapsed, headline, nextOpener, scoreLine } from './copy'
 
 /** After this long without the other side's move, the board offers to ask again. */
 export const PATIENCE_MS = 20_000
@@ -16,7 +15,7 @@ export const PATIENCE_MS = 20_000
  *
  * - {@link TurnStatus}: the lines beside the controls. Whose turn, how long the agent has been
  *   thinking, and the score at this table.
- * - {@link TurnProblem}: what stopped the game, over the board. A failed request, an opponent
+ * - {@link TurnProblem}: what stopped the game, over the board. A failed request, an agent
  *   that did not answer, a move that is taking too long, each with its way out.
  * - {@link GameOver}: the card that rises over the board when a game ends. The board stays
  *   visible behind it, so the winning line is part of the result.
@@ -50,7 +49,6 @@ export function TurnProblem({
   sending,
   onRetry,
   onRemind,
-  onOpponent,
 }: {
   game: Game
   now: number
@@ -58,7 +56,6 @@ export function TurnProblem({
   sending: boolean
   onRetry: () => void
   onRemind: () => void
-  onOpponent: (opponent: Opponent) => void
 }) {
   if (error)
     return (
@@ -80,33 +77,15 @@ export function TurnProblem({
       Ask again
     </Button>
   )
-  if (waiting?.status === 'unreachable') {
-    const other = OTHER_OPPONENT[game.opponent ?? 'agent']
+  if (waiting?.status === 'unreachable')
     return (
-      <GameProblem
-        title={`${opponentName(game)} did not move`}
-        description={waiting.reason}
-        actions={
-          <>
-            {askAgain}
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => onOpponent(other.opponent)}
-              disabled={sending}
-            >
-              {other.label}
-            </Button>
-          </>
-        }
-      />
+      <GameProblem title="The agent did not move" description={waiting.reason} actions={askAgain} />
     )
-  }
   if (waiting === null || now - Date.parse(waiting.since) < PATIENCE_MS) return null
   return (
     <GameProblem
       role="status"
-      title={`${opponentName(game)} is taking a while`}
+      title="The agent is taking a while"
       description="Ask again to wake it, or keep waiting."
       actions={askAgain}
     />

@@ -6,7 +6,6 @@ import { Md } from '../Md'
 
 const VERDICT: Record<CheckAnswerResult['verdict'], { label: string; tone: 'success' | 'warning' | 'error' | 'neutral' }> = {
   correct: { label: 'Correct', tone: 'success' },
-  partly: { label: 'Partly right', tone: 'warning' },
   wrong: { label: 'Not quite', tone: 'error' },
   unsure: { label: 'Not sure — you decide', tone: 'neutral' },
 }
@@ -95,7 +94,6 @@ export function CardFace({
               {verdict && (
                 <div role="status" className="flex items-center gap-2">
                   <Chip tone={verdict.tone}>{verdict.label}</Chip>
-                  {check?.by === 'model' && <span className="text-text-faint">checked by AI</span>}
                 </div>
               )}
             </div>

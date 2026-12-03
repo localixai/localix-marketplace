@@ -36,7 +36,6 @@ registerUi({
     register: (entries: Record<string, DedicatedViewerType>) =>
       Object.assign(registeredFormats, entries),
   },
-  sessionEvents: { register: () => {} },
   statusItems: noop,
 } as unknown as MiniAppUiHost)
 

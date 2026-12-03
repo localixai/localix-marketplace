@@ -29,7 +29,7 @@ import { LinkForm } from '../elements/WebLink'
 import type { Tool } from './useTools'
 
 export function ToolCatalog({
-  sessionId,
+  projectId,
   tool,
   locked,
   onTool,
@@ -37,7 +37,7 @@ export function ToolCatalog({
   onAddFiles,
   onShortcuts,
 }: {
-  sessionId: string
+  projectId: string
   tool: Tool
   locked: boolean
   onTool: (tool: Tool, props?: Record<string, unknown>) => void
@@ -134,7 +134,7 @@ export function ToolCatalog({
                 </CommandItem>
                 <CommandItem
                   onSelect={() =>
-                    choose(() => miniAppWorkspace.openFile({ sessionId, path: BOARD_FILE }))
+                    choose(() => miniAppWorkspace.openFile({ projectId, path: BOARD_FILE }))
                   }
                 >
                   <Braces className="size-4" /> Open board file

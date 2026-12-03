@@ -4,7 +4,6 @@ import type { MiniAppContext } from '@localixai/mini-app-sdk/backend'
 import { z } from 'zod'
 import { createHttpRequestTool } from './http-request'
 import { formatImportPreview } from './import-report'
-import { expandCollection } from './resource-provider'
 import { createMemoryCollection } from './collection/testing/memory'
 import type { RequestAuth } from './request-spec'
 import type { EnvironmentService } from './environments/service'
@@ -51,7 +50,6 @@ test.each(auths)('keeps redacted request roster text consistent for %j', async (
   const listed = await tool.execute('call', { action: 'list' })
   expect(listed.content).toBe(expected)
   const requests = await store.list()
-  expect(expandCollection(requests)).toContain(`  ${expected}`)
   const preview = formatImportPreview(
     {
       importer: { name: 'Fixture' },

@@ -10,7 +10,6 @@ import type { useReaderTextSelection } from './useReaderTextSelection'
 
 /** The open book as the annotation, note and link hooks see it. */
 export interface ReaderAnnotatingBook {
-  sessionId: string
   source: ReaderSource
   sourceKey: string
   document: ReaderDocument | null

@@ -4,13 +4,15 @@
  * someone is showing: `schemaStore.invalidate` re-fetches a schema with subscribers and merely
  * forgets one without, and a hidden table page re-reads when it is next shown.
  *
- * Every session's frames count, not only the active chat's: connections and schemas belong to the
- * machine, so an agent working in a background chat still moves what the workbench shows.
+ * Every change of the user counts, whichever project the agent made it in: connections and schemas
+ * belong to the machine, so an agent working in another project still moves what the workbench
+ * shows.
  */
-import { miniAppCommandBus } from '@localixai/mini-app-sdk/ui/commands'
+import { createRealtimeFeed } from '@localixai/mini-app-sdk/ui/realtime-feed'
 import {
-  DATABASE_CHANGES_CHANNEL,
-  DATABASE_MINI_APP,
+  DATABASE_CHANGES_FRAME_TAG,
+  DATABASE_CHANGES_SUBSCRIBE,
+  DATABASE_CHANGES_UNSUBSCRIBE,
   parseDatabaseChange,
   type DatabaseChange,
 } from '../../shared/database-changes'
@@ -37,14 +39,25 @@ export function applyDatabaseChange(change: DatabaseChange): void {
   }
 }
 
+/** One frame of the changes stream: what it names is re-read; anything else is ignored. */
+export function applyDatabaseChangeFrame(json: string): void {
+  const change = parseDatabaseChange(JSON.parse(json))
+  if (change) applyDatabaseChange(change)
+}
+
+/** One stream per page, keyed by nothing: the backend sends the socket user's changes. */
+const changesFeed = createRealtimeFeed<'changes', string>({
+  tag: DATABASE_CHANGES_FRAME_TAG,
+  subscribe: () => ({ t: DATABASE_CHANGES_SUBSCRIBE }),
+  unsubscribe: () => ({ t: DATABASE_CHANGES_UNSUBSCRIBE }),
+  decode: (json) => json,
+})
+
 let registered = false
 
-/** Once per page: the command bus keeps its sinks for the life of the app. */
+/** Once per page: the workbench follows the agent's writes for the life of the app. */
 export function initDatabaseChanges(): void {
   if (registered) return
   registered = true
-  miniAppCommandBus.register(DATABASE_MINI_APP, DATABASE_CHANGES_CHANNEL, (event) => {
-    const change = parseDatabaseChange(event.payload)
-    if (change) applyDatabaseChange(change)
-  })
+  changesFeed.follow('changes', { frame: applyDatabaseChangeFrame })
 }

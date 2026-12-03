@@ -1,16 +1,16 @@
 # Kanban board
 
-A passive task board per chat: epics, tasks, dependencies, checklists, owners and blockers, kept by
-the person and the agent in that chat. The board records work; it never starts it. The product page
+A passive task board per project: epics, tasks, dependencies, checklists, owners and blockers, kept
+by the person and the agent working in that project. The board records work; it never starts it. The product page
 is [docs/task-board.md](docs/task-board.md).
 
-## One board per chat
+## One board per project
 
-The board is a session-scoped work item: each chat has its own, opening it from another chat opens
-that chat's, and deleting the chat removes it. It is stored as `board.json` in the chat's session
-storage (`ctx.sessionStorage`), which the host deletes with the chat. Every route and the tool act
-on the chat the board belongs to — `c.env.sessionId` in a route (set only once the host checked the
-user owns it), the call's own session in the tool.
+The board is a project-scoped work item: each project has its own, opening it from another project
+opens that project's, and deleting the project removes it. It is stored as `board.json` in the
+project's storage (`ctx.projectStorage`), which the host deletes with the project. Every route and
+the tool act on the project the board belongs to — `c.env.projectId` in a route (set only once the
+host checked the user owns it), the call's own project (`context.project`) in the tool.
 
 ## Writes
 
@@ -23,9 +23,10 @@ writes must still reach the board a person has open.
 ## The agent's tool
 
 One tool, `kanban`, with an `action`: `list`, `search`, `create`, `update`, `take`, `complete`,
-`block`, `reorder`, `delete`, `detail`. `take` records the agent the host names for the call, never
-a name from the input. A card another agent should do is handed over with a turn; isolated side work
-can go to a subagent with `Agent`, using `detail` as its prompt. The board never runs it.
+`block`, `reorder`, `delete`, `detail`. A card has one of two owners, the project's agent
+(`agent`) or the person (`user`); `take` assigns it to the agent, and a card the person owns waits
+for them. Isolated side work can go to a subagent, using `detail` as its prompt. The board never
+runs it.
 
 Each move has one action: `take` (dependencies, owner) reaches `in_progress`, `complete` reaches
 `done`, `block` reaches `blocked`; `update` edits a card and moves it only to `backlog`, `ready` or
@@ -55,14 +56,14 @@ it to `ready` for its new owner.
 | `shared/tool.ts`        | The tool's name, actions and result details.                         |
 | `backend/operations.ts` | Every write as a pure function.                                      |
 | `backend/store.ts`      | One board file: ordered writes, atomic saves, announcements.         |
-| `backend/service.ts`    | Input validation, agent assignment, one operation per write.         |
+| `backend/service.ts`    | Input validation, owner assignment, one operation per write.         |
 | `backend/tools.ts`      | The `kanban` tool.                                                   |
 | `backend/tool-input.ts` | Which fields each action reads; the moves `update` leaves to others. |
 | `backend/describe.ts`   | The board as the model reads it; card reference resolution.          |
 | `backend/routes.ts`     | The view's routes.                                                   |
 | `backend/ws-frames.ts`  | The live stream, checked against the socket's user.                  |
-| `backend/references.ts` | The `@resource:` provider and the search provider.                   |
-| `ui/register.tsx`       | Work items, rail, anchors, search, tool card, composer strip.        |
+| `backend/references.ts` | The search provider.                                                 |
+| `ui/register.tsx`       | Work items, rail, anchors, search, the comment action.               |
 
 ## Source of truth
 

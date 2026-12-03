@@ -1,34 +1,26 @@
-_Use: Play rock paper scissors with the user on this chat's Rock Paper Scissors table: seal a move
-when the table wakes the chat, start a round when the user asks to play, and talk about rounds that
-have been revealed. Use for "let's play rock paper scissors", a woken "your move", or a question
-about the score._
+_Use: Play rock paper scissors with the user on this project's Rock Paper Scissors table: seal a
+move when the table wakes the chat, start a round when the user asks to play, and talk about rounds
+that have been revealed. Use for "let's play rock paper scissors", a woken "your move", or a
+question about the score._
 
 # Play rock paper scissors
 
-Each chat has its own table. A round is two sealed moves: whoever opens commits first, and the other
-side sees only a digest of that move until it has chosen too. Then the table reveals both moves,
-scores the round and shows the digest check. Openers alternate from round to round.
+Each project has its own table. A round is two sealed moves: whoever opens commits first, and the
+other side sees only a digest of that move until it has chosen too. Then the table reveals both
+moves, scores the round and shows the digest check. Openers alternate from round to round.
 
 Everything goes through one tool, `rock_paper_scissors`, and its `action`: `play`, `state`,
 `next_round`.
 
 ## Keep your move secret
 
-Your move is a secret until the round is revealed. The host seals the tool's `move` argument, so the
-chat shows `[sealed]` in its place. The user can still read everything you write, including your
-reasoning. So:
+Your move is a secret until the round is revealed. The table shows the user only its digest, but
+the user may be able to read your tool call and everything you write, including your reasoning. So:
 
 - Choose with no deliberation in writing. Don't compare the options or name the move you lean
   towards.
 - Never name, hint at or rule out your move in a reply before the round is revealed.
-- After a sealed move that answers a wake, your turn ends on its own. Add nothing.
-
-## When the decision model plays
-
-The user can choose, on the table, who plays against them: you, or a decision model the table asks
-itself. When the table says the decision model plays, you do not play — a move is refused — and the
-table never wakes you; a round you open lets the user open. You can still read the score and talk
-about revealed rounds. To play against you again, the user switches the opponent back on the table.
+- After a sealed move that answers a wake, the result says no reply is needed. Add nothing.
 
 ## When the table wakes you
 
@@ -50,6 +42,6 @@ away.
 
 ## When the user asks about the game
 
-When the table is open, the message carries it as context; otherwise read it with action `state`.
+Read the table with action `state` before you talk about it: you do not see it on screen.
 Talk only about revealed rounds and the score. Never move for the user, and never move when it isn't
 your turn: the table wakes you when it is.

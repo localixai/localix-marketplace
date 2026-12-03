@@ -15,7 +15,7 @@ import type { DiscoveredFile } from './discover'
  * same rule to its index ("racily clean" entries).
  *
  * Parsing runs in the API process, so it yields to the event loop every few milliseconds: indexing
- * a large project must not stall the chat that shares the process.
+ * a large project must not stall the rest of the process.
  */
 export interface RefreshResult {
   files: Map<string, CachedFile>

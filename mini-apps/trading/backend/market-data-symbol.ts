@@ -30,6 +30,7 @@ import {
   type MarketDataResult,
 } from './market-data-schema'
 import { DEFAULT_TIMEFRAME } from './timeframes'
+import { technicalsLines, tradesLines } from './market-data-extras'
 
 /** Mode 3: one market in depth — quote, constraints, carry, candles, book, slippage. */
 export async function quoteSymbol(
@@ -227,6 +228,9 @@ export async function quoteSymbol(
       lines.push(`- pair vs ${input.compare_with}: unavailable (${errText(err)}).`)
     }
   }
+
+  if (input.trades) lines.push(...(await tradesLines(port, target, symbol, found)))
+  if (input.technicals) lines.push(...(await technicalsLines(port, target, symbol, timeframe)))
 
   const details: MarketDataDetails = {
     connection: target.name,

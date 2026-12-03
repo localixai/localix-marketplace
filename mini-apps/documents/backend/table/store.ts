@@ -31,7 +31,7 @@ export interface TableSource {
 export interface TableRecord {
   id: string
   userId: string
-  sessionId: string
+  projectId: string
   title?: string
   columns: TableColumn[]
   rowCount: number
@@ -42,7 +42,7 @@ export interface TableRecord {
 
 export interface SaveTableInput {
   userId: string
-  sessionId: string
+  projectId: string
   title?: string
   columns: TableColumn[]
   rows: TableRow[]
@@ -128,7 +128,7 @@ export function createTableStore(options: TableStoreOptions): TableStore {
       const record: TableRecord = {
         id,
         userId: input.userId,
-        sessionId: input.sessionId,
+        projectId: input.projectId,
         title: input.title,
         columns: input.columns,
         rowCount: input.rows.length,

@@ -1,4 +1,4 @@
-Read this when you give the agent its tools and guide, tell it what the screen shows, wake it from the screen, or let the app make a small judgment itself.
+Read this when you give the agent its tools and guide, wake it from the screen, or search the app's own items.
 
 # The agent side
 
@@ -9,14 +9,14 @@ Read this when you give the agent its tools and guide, tell it what the screen s
 - Permissions and effects
 - `guide.md`
 - Commands
-- Telling the agent what the screen shows
+- What the agent knows of the screen
 - Handing the agent a moment: `askAgent`
-- Putting text in the composer
-- Silent judgments: `decide` and meaning
-- Hooks and context providers
+- Understanding belongs to the agent; search is the app's
 - No own chat
 
 ## Tools
+
+The agent is the person's own (Claude Code, Codex or another ACP agent, run by localixd). Localix serves every enabled mini app's tools to it as one MCP server, `localix-studio`: a tool's `name` (prefixed by the app), its `description`, its `inputSchema` as JSON Schema and its `label` as the title. The tools are the only way the agent reaches the app.
 
 One tool per thing the person can do on the screen, so the agent can do everything the person can. Name them `<snake>_<verb>` (`meal_log_add`, `budget_set_limit`), unique across mini apps.
 
@@ -26,17 +26,14 @@ export function createTools(ctx: MiniAppContext, meals: Meals) {
     ctx.defineTool({
       name: 'meal_log_add',
       label: 'Log a meal',
-      activeVerb: 'Logging',
       description: 'Log one dish: its name and estimated kcal. Answers with today’s total.',
       // The shared input schema with descriptions added: never a looser copy.
       inputSchema: mealInputSchema.extend({
         name: mealInputSchema.shape.name.describe('The dish, as the person would name it.'),
         kcal: mealInputSchema.shape.kcal.describe('Estimated kcal for the portion shown.'),
       }),
-      executionMode: 'sequential',
       mutates: true,
       classify: () => ({ effect: 'host' }),
-      permissionPaths: () => [],
       async execute(_toolCallId, input) {
         const meal = await meals.add(input)
         return { content: `Logged ${meal.name}: ${meal.kcal} kcal.\n${describeDay(await meals.list())}` }
@@ -48,19 +45,16 @@ export function createTools(ctx: MiniAppContext, meals: Meals) {
 
 | Field | Rule |
 | --- | --- |
-| `name`, `label`, `activeVerb` | `<snake>_<verb>`; a short label; the verb shown while it runs ("Logging") |
+| `name`, `label` | `<snake>_<verb>`; a short label, the MCP tool's title |
 | `description` | What it does and what it answers. When to use it belongs in `guide.md` |
 | `inputSchema` | The shared schema with `.describe()` per field, so the agent sees the limits the collection keeps. Build it with `ctx.z` or the shared `zod` |
-| `executionMode` | `'sequential'` for a write, `'parallel'` for a read. A writer that declares nothing runs as sequential |
 | `mutates` | `true` for a write |
-| `execute(toolCallId, input, signal, onUpdate, context)` | `context.session.id` is the chat; `context.session.agent` is `{ agentId, name }`, the speaker the host bound |
-| `behaviorHints` | `{ idempotentHint: false }` when the same input changes state each time (a list of moves); otherwise the host's repeat guard stops the run on the eighth identical call |
+| `execute(toolCallId, input, signal, onUpdate, context)` | `context.project.id` is the project the call runs in; act on that project's data, never another's |
+| `behaviorHints` | `{ readOnlyHint, destructiveHint, idempotentHint, openWorldHint }`, passed on as MCP annotations; `{ idempotentHint: false }` when the same input changes state each time (a list of moves) |
 
 Give the agent a read tool (`…_list` with ids) and a find tool (`…_find`, by meaning, see below) beside the writes.
 
-A tool with several actions (`action: 'move' | 'resign'`) keeps the callable surface compact: use one tool with an `action` field and `classifyByAction({ move: { effect: 'session' }, view: { effect: 'read' } })`. `classifyByAction` on an input with no `action` field calls every use `external`.
-
-Who acted comes from `ctx.agents.list(userId, sessionId)` or `context.session.agent`, never from model or client input. Store the agent's `agentId`, not its name.
+A tool with several actions (`action: 'move' | 'resign'`) keeps the callable surface compact: use one tool with an `action` field and `classifyByAction({ move: { effect: 'session' }, view: { effect: 'read' } })`. `classifyByAction` on an input with no `action` field calls every use `external`. The agent's harness may call tools side by side: a write that must not race another keeps its own order (`openJsonStore`'s `update`, a collection's writes).
 
 ## What a tool answers
 
@@ -74,28 +68,28 @@ Answer with **what changed and where things stand** (today's total, what is left
 | A step the model could not predict (a random tile, a sunk ship) | Skip it or stop the batch there; do not fail the call |
 | Control passes to someone else mid-batch (a new game the person opened) | Stop the batch and report success |
 | A lookup that finds nothing | A plain answer, not an error |
-| The screen shows the result already (a move on a board) | Return `terminate: true` so the agent's turn ends |
+| The screen shows the result already (a move on a board) | Say in the content that no reply is needed: a tool cannot end the agent's turn |
 
-`isError` shows in the transcript as a failed call; keep it for a call that did nothing because the model got it wrong. Writes that depend on each other stay sequential. A tool that produced something to look at offers it with `ctx.ui.offer({ uri, label })` as `details`; the agent gives the person that link.
+`isError` shows in the transcript as a failed call; keep it for a call that did nothing because the model got it wrong. `contentParts` adds images (`{ type: 'image', data, mediaType }`) beside the text. A tool that produced something to look at offers it with `ctx.ui.offer({ uri, label })` as `details`; the agent gives the person that link.
 
 ## Permissions and effects
 
-`classify` says where a call's effect lands, so a session that refuses network effects still allows a board card.
+`mutates`, `classify` and `behaviorHints` become the MCP tool's annotations (`readOnlyHint`, `destructiveHint`, …); the agent's harness decides from them whether to ask the person.
 
 | `effect` | For |
 | --- | --- |
 | `read` | observes; changes nothing |
 | `view` | ephemeral UI: a camera move, a chart drawing |
-| `session` | state owned by this chat and deleted with it: a board card, a game move |
-| `files` | files on disk (declare them in `permissionPaths`) |
-| `host` | the app's own durable data beyond one chat |
+| `session` | the app's own state in this project: a board card, a game move |
+| `files` | files on disk |
+| `host` | the app's own durable data beyond one project |
 | `external` | a process, the network, a message, money; also the answer for an unknown call |
 
-Add `irreversible: true` for a delete. A tool that declares neither `classify` nor `mutates` is `external`. `permissionPaths: () => []` for a tool that touches no files; a tool that writes files returns the paths it may write, widest when unsure. Secrets go through the vault (`ctx.host.resolveSecret`), never `config` defaults; no network call the guide does not mention. Use `safeFetch`/`resolveExecutable` + `toolEnv()` for outbound work.
+Add `irreversible: true` for a delete. A tool that declares neither `classify` nor `mutates` is `external`. Secrets go through the vault (`ctx.host.resolveSecret`), never `config` defaults; no network call the guide does not mention. Use `safeFetch`/`resolveExecutable` + `toolEnv()` for outbound work.
 
 ## `guide.md`
 
-The prompt lists each enabled app in one line (its manifest `description`) and marks it when it has a guide; the agent reads the guide with `MiniAppGuide` before it first uses the app. A tool's description says what it does; the guide says **when** to use it and **what to tell the person**.
+The MCP server's instructions list each enabled app in one line (its manifest `description`); the agent reads an app's guide with the `mini_app_guide` tool before it first uses the app. A tool's description says what it does; the guide says **when** to use it and **what to tell the person**.
 
 ```markdown
 _Use: Keep the person's meals and answer what they ate. Use when they send a meal photo, say what
@@ -111,8 +105,7 @@ Each tool answers with today's total. Tell the person what changed in one line, 
 
 # Answer about the day
 
-While the Meals tab is open the person's message carries what it shows. Answer from it; call
-`meal_log_list` when nothing is attached.
+Read the day with `meal_log_list` before you answer: you do not see the Meals tab.
 ```
 
 Rules:
@@ -125,54 +118,45 @@ Rules:
 
 ## Commands
 
-A command is a macro the person picks from the slash menu: `/<app>:<command>`. Declare it in `mini-app.json` (see `manifest.md`) with a `prompt` that names the tool, and pickers for its arguments:
+A command is a macro the person runs as a slash command in the agent's chat. Declare it in `mini-app.json` (see `manifest.md`) as `{ description, prompt }`, with a `prompt` that names the tool. Studio's MCP server serves it to the person's harness as an MCP prompt `<app>__<command>` with one optional argument, `arguments` (in Claude Code: `/mcp__localix-studio__<app>__<command> <what you type>`); the host replaces `${arguments}` in the `prompt` with what the person typed:
 
 ```json
 "commands": {
   "log": {
     "description": "Log a meal",
-    "prompt": "Log this meal with meal_log_add: $ARGUMENTS",
-    "argumentHint": "<what you ate>",
-    "featured": true,
-    "activateTools": ["meal_log_add"]
+    "prompt": "Log this meal with meal_log_add: ${arguments}"
   }
 }
 ```
 
-Use a command for a recurring request the person types often ("plan my week", "adapt this lesson"); a picker (`type: 'choice'`) for a bounded choice. `activateTools` switches on up to eight deferred tools while it runs.
+Use a command for a recurring request the person types often ("plan my week", "adapt this lesson"). It carries free text only, so a bounded choice is for the agent to ask, not for the command to offer, and the prompt names the tools the agent needs rather than switching them on.
 
-## Telling the agent what the screen shows
+## What the agent knows of the screen
 
-While a tab is open, the person's next message carries what the screen shows, so "this one" means something. Two parts:
+Nothing it does not read with a tool. A screen cannot attach what it shows to the person's message (the chat takes files only), so "this one" means something only if a tool can answer it:
+
+- Answer with the same shared function the screen draws from (`describeDay(items)`), so the tool and the screen never disagree.
+- Give the read tool what the person is looking at when it matters: the selected item's id is state the backend can keep (a `selected` field the screen writes), not something the agent sees.
+- `agentContext` on a work item (`ui/register.tsx`) is metadata: what the surface is, its tools, one to three next steps. Write it so it holds when the agent has never seen the tab.
 
 ```tsx
-// ui/App.tsx: the content, from the SAME shared function the tools answer with
-useAgentContext(
-  publishMessageContext,
-  active && !meals.loading,
-  useMemo(() => ({ label: 'Meals', content: describeDay(meals.items) }), [meals.items]),
-)
-
-// ui/register.tsx: the tools and when to call which, while the tab is open
 agentContext: {
-  description: 'Meals: today’s list on screen, each meal with its id.',
+  description: 'Meals: today’s meals, each with its id.',
   tools: ['meal_log_add', 'meal_log_list', 'meal_log_update', 'meal_log_remove'],
-  nextSteps: ['To change a meal, call meal_log_update with the id from the published list.'],
+  nextSteps: ['To change a meal, read its id with meal_log_list, then call meal_log_update.'],
 },
 ```
 
-The context clears when the tab hides. For a selected item, a resource the agent can open or a file, publish bindings (`resourceMessageBindingDraft({ uri, label })`) with `publishMessageContext({ strategy: 'replace', bindings })`. `agentContext` can be a function of the work item when each open item has its own (a task card).
-
 ## Handing the agent a moment: `askAgent`
 
-When something happens that the agent should act on (a button that needs judgment, a watched value crossing a line, the person's move in a game), the route hands the moment to the agent in that chat:
+When something happens that the agent should act on (a button that needs judgment, a watched value crossing a line, the person's move in a game), the route hands the moment to the chat open in that project:
 
 ```ts
 routes.post('/ask', validated('json', z.object({ question: z.string() })), async (c) => {
-  if (!c.env.sessionId) return c.json({ error: 'Open this in a chat.' }, 400)
+  if (!c.env.projectId) return c.json({ error: 'Open this in a project.' }, 400)
   const outcome = await askAgent(ctx, {
     userId: c.env.userId,
-    sessionId: c.env.sessionId,
+    projectId: c.env.projectId,
     message: `The person asked from the screen: ${c.req.valid('json').question}`,
     tools: ['meal_log_add'],
     key: 'ask',
@@ -181,62 +165,31 @@ routes.post('/ask', validated('json', z.object({ question: z.string() })), async
 })
 ```
 
-The screen sends `?sessionId=` from `useWorkItemSessionId()` and registers with `scope: 'chat'`.
+The screen sends `?projectId=` from `useWorkItemProjectId()` (`@localixai/mini-app-sdk/ui/work-item-project`) and registers its work item with `scope: 'project'`; the host resolves it into `c.env.projectId`, `''` outside a project.
 
 | Rule | Why |
 | --- | --- |
 | Never from your own tool | the agent's call would wake the agent, whose next call would wake it again |
 | `message` is 1 to 2000 characters; `tools` at most 6, only this app's | the host refuses a request that breaks the contract |
 | `key` (letters, digits, `.:_-`, up to 120) makes a double click one delivery | it joins a wake still waiting; after the turn ran the same key is new |
-| Read the outcome: `delivered`, `missed` (no such chat), `refused`, `failed` | `delivered` means admitted, not answered. Show the person what happened on `missed` or `failed`; no automatic retry |
+| Read the outcome: `delivered`, `missed` (no chat open in the project), `refused`, `failed` | `delivered` means admitted, not answered. Show the person what happened on `missed` or `failed`; no automatic retry |
 | Call it from a route | it answers `missed` when the load cannot wake a chat (a run's tool load has no `ctx.host`) |
 
-The woken turn is marked "via Mini app"; the agent answers with the tools you named. For a game, the turn table (`createTurnTable`, `decisionTurns`) does this for a board per chat; see `examples/game/`.
+The agent answers with the tools you named. For a game, the turn table (`createTurnTable`, `askAgentForTurn`) does this for a board per project, and `tableAnswer` answers its routes with `TableRef` (`{ userId, projectId }`); see `examples/game/`.
 
-## Putting text in the composer
+## Understanding belongs to the agent; search is the app's
 
-The screen can also speak for the person, in their chat, without a model call of its own: a button that drafts a question in the composer. This is screen code (`@localixai/mini-app-sdk/ui/runtime`):
+A mini app keeps state and shows it; it has no model of its own, and neither does the host. Anything that needs understanding (which column a card belongs in, whether a typed answer means the same, the other side's move in a game) is the chat agent's: in a tool, take the agent's pick as the tool's input; for an event no agent sees (a click, a timer), wake it with `askAgent` from a route and let it answer through your tools. Keep a deterministic path for when no chat is open: `askAgent` answers `missed`, and the app goes on without the answer (the person decides, or the item stays where it is).
 
-```ts
-miniAppComposer.insert({ sessionId, text: `Why did ${symbol} move today?` }) // appends to the draft
-miniAppComposer.insert({ sessionId, text, bindings: [resourceMessageBindingDraft({ uri, label })] })
-```
-
-`sessionId` is required: without it the text goes to whichever composer has focus. Kit buttons do the common cases: `ComposerCommandButton` (`@localixai/kit/composer-command-button`, inserts a slash command or text) and `ResourceContextButton` (`@localixai/kit/resource-context-button`, "ask about this" for a resource URI). `submit: true` sends the message at once and `internal: true` hides machine-written text from the transcript while the model still sees it (both as used by `trading`; **not verified beyond that app**). Prefer inserting without `submit` so the person can edit and send.
-
-## Silent judgments: `decide` and meaning
-
-Small, frequent judgments the app makes itself (which column, which of a few options) with no chat turn:
-
-```ts
-const { pick, by } = await decide(ctx, {
-  userId, sessionId,                       // c.env.userId, c.env.sessionId
-  purpose: 'triage',
-  state: { title: card.title, due: card.due, overdue },  // facts code can compute
-  question: 'Which column does this card belong in?',
-  options: { todo: 'Not started', doing: 'Being worked on', done: 'Finished' },
-  fallback: 'todo',
-})
-```
-
-`by` is `'model'`, or `'fallback'` (below `confidence`, default 0.7, or when no model answers) with a `reason` (`unavailable`, `deadline`, `unsure`, `no-host`…): always go on with the fallback. It bills the person's chat under Decisions; never call a model of your own. **In a tool the agent is already a model:** when it can name the pick, take it as the tool's input and keep `decide` for the screen and for events no agent sees.
-
-By meaning, free, on this computer's embedding model:
+Search over the app's own items, free, on this computer:
 
 - A collection's `search(item)` and `collection.search(text)`: the find tool.
-- `rankByMeaning(ctx, query, items, (item) => text)` → `{ items, by: 'model' | 'fallback' }`: nearest first, or the given order while the model is not ready.
 - The semantic index: `registerSource({ collection, label, version, scan, read })` to index items that are not a collection, `changed(collection, ids)`, `query`, `embed`, `rank(query, [{ key, text }], { task })`, `status()`. `embed` and `rank` return `null` until ready. Read it as `ctx.semantic ?? ctx.host?.semantic`: newer hosts give `ctx.semantic` to every load, a tool's too; older ones only `ctx.host.semantic` on the boot load. Register sources from the boot load only (`ctx.host` is set there). Always keep a non-semantic path.
 
 Say in the find tool's description that it is empty while search is not ready, and have it tell the agent to list instead.
 
-## Hooks and context providers
-
-Return them from `register`; each invocation is isolated and capped at five seconds. Use them only when a tool and a guide cannot do the job.
-
-- `hooks`: `onSessionStart`, `onUserMessage`, `onPreToolCall`, `onPostToolCall`, `onAssistantMessage`, `onSessionEnd`, `onSubagentStop`, `onHitlRequest`, `onHitlResolved`, `onHumanAssigned`. Report a standing problem a person must fix with `ctx.reportProblem?.({ message, detail?, source? })`, not `ctx.log`.
-- `contextProviders` (in `backend`): text the host adds to a prompt when a resource of yours is attached, with a budget. `createResourceContextProvider({ id, namespace, expander: resourceProvider, accepts, destinations: ['chat', 'subagent'], sensitivity: 'project', maxTokens: 1200 })` reuses the resource provider's `expand` (see `workspace.md`). Describe relations and state, not what the file tools already read.
-- `promptSections` (manifest, up to 3, 2,000 characters each) for static prompt text.
+Report a standing problem a person must fix with `ctx.reportProblem?.({ message, detail?, source? })`, not `ctx.log`. There are no hooks into the agent's run and no prompt context providers: the agent is not Localix's to hook, and it learns the app from its guide and its tools.
 
 ## No own chat
 
-The Localix chat is the conversation. Do not add a message list, a prompt box that calls a model, a transcript or an API key to the app. To talk to the agent: tools for it to call, a context the screen publishes, `askAgent` from a route for events, `miniAppComposer.insert` or a kit composer button for the person's own words. A game against the agent is the person's move in the app, a wake, and the agent's reply through the game's tool (`examples/game/`).
+The Localix chat is the conversation. Do not add a message list, a prompt box that calls a model, a transcript or an API key to the app. To talk to the agent: tools for it to call, a guide that says when, and `askAgent` from a route for events. A game against the agent is the person's move in the app, a wake, and the agent's reply through the game's tool (`examples/game/`).

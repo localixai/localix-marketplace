@@ -10,7 +10,7 @@ import type { Tool } from './useTools'
 
 /** Everyday creation tools, board navigation and a separate history group. */
 export function ToolRail({
-  sessionId,
+  projectId,
   tool,
   toolProps,
   locked,
@@ -27,7 +27,7 @@ export function ToolRail({
   onShortcuts,
   onPresent,
 }: {
-  sessionId: string
+  projectId: string
   tool: Tool
   toolProps?: Record<string, unknown>
   locked: boolean
@@ -109,7 +109,7 @@ export function ToolRail({
           )
         })}
         <ToolCatalog
-          sessionId={sessionId}
+          projectId={projectId}
           tool={tool}
           locked={locked}
           onTool={onTool}

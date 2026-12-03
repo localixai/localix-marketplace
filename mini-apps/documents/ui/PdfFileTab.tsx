@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
 import { FileWarning } from 'lucide-react'
-import type { PublishMessageContext } from '@localixai/mini-app-sdk/ui'
 import { miniAppFiles } from '@localixai/mini-app-sdk/ui/runtime'
 import { miniAppApiUrl } from '@localixai/mini-app-sdk/ui/transport'
 import { LoadingHint } from '@localixai/kit/empty-hint'
@@ -8,20 +7,17 @@ import { StateNotice } from '@localixai/kit/state-notice'
 import { baseName } from '@localixai/mini-app-sdk/ui/utilities'
 import { useWorkItemVisible } from '@localixai/mini-app-sdk/ui/visibility'
 import { PDF_CONTENT_TYPE } from '@localixai/mini-app-sdk/ui/file-types'
-import { documentsApi } from './api/documentsApi'
 import { documentFailure } from './failure'
 import { useDocumentProblem } from './problems'
-import { usePublishDocContext } from './usePublishDocContext'
 
 interface PdfFileTabProps {
   path: string
-  /** The session this tab belongs to (its grid scope) — every file tab is opened into one. */
-  sessionId: string
+  /** The project this tab belongs to (its grid scope) — every file tab is opened into one. */
+  projectId: string
   /** A stored (dropped/uploaded) PDF served by content id — path-free web open path. */
   mediaId?: string
   /** Original filename, for the header/title when opened by mediaId (path is empty). */
   name?: string
-  publishMessageContext?: PublishMessageContext
 }
 
 type PdfLoadState =
@@ -44,24 +40,16 @@ function base64ToBlob(b64: string, mimeType: string): Blob {
  * object URL and hand it to the browser's native PDF viewer (PDFium under Chromium /
  * WKWebView) via an <iframe>. No editing — a PDF is a rendered artifact.
  */
-export function PdfFileTab({
-  path,
-  sessionId,
-  mediaId,
-  name,
-  publishMessageContext,
-}: PdfFileTabProps) {
+export function PdfFileTab({ path, projectId, mediaId, name }: PdfFileTabProps) {
   const workItemVisible = useWorkItemVisible()
   const label = name ?? baseName(path)
   const [state, setState] = useState<PdfLoadState>({ status: 'loading' })
-  const [contextId, setContextId] = useState<string>()
   const [reloadNonce, setReloadNonce] = useState(0)
   const mediaUrl = mediaId ? miniAppApiUrl(`/rpc/media/${encodeURIComponent(mediaId)}`) : null
 
   // Mounted with a stable key by the registry, so 'loading' is the correct initial
   // state; Retry resets it explicitly (below) — no synchronous setState in the effect.
   const retry = useCallback(() => {
-    setContextId(undefined)
     setState({ status: 'loading' })
     setReloadNonce((n) => n + 1)
   }, [])
@@ -72,7 +60,7 @@ export function PdfFileTab({
     let cancelled = false
     let objectUrl: string | null = null
     miniAppFiles
-      .read(sessionId, path, { full: true })
+      .read(projectId, path, { full: true })
       .then((res) => {
         if (cancelled) return
         // The reader caps binary docs at 30 MB and returns `truncated` with empty
@@ -92,29 +80,7 @@ export function PdfFileTab({
       cancelled = true
       if (objectUrl) URL.revokeObjectURL(objectUrl)
     }
-  }, [sessionId, path, reloadNonce, mediaId, workItemVisible])
-
-  // Native PDF rendering and model-readable extraction are separate concerns.
-  // The extractor is content-addressed/cached and yields the provider-owned
-  // `localix://resource/doc` identity; the raw PDF bytes never enter the composer binding.
-  useEffect(() => {
-    if (!workItemVisible || contextId) return
-    let cancelled = false
-    documentsApi
-      .extract(mediaId ? { mediaId } : { path })
-      .then((res) => {
-        if (!cancelled) setContextId(res.id)
-      })
-      .catch(() => {
-        // Preview can still be useful when text extraction is unavailable. In
-        // that case no false model-readable binding is published.
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [contextId, mediaId, path, reloadNonce, workItemVisible])
-
-  usePublishDocContext(publishMessageContext, contextId, label)
+  }, [projectId, path, reloadNonce, mediaId, workItemVisible])
 
   const problem = useDocumentProblem({
     label,

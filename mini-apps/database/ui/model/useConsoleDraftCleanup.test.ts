@@ -42,13 +42,13 @@ describe('connection console draft cleanup', () => {
 })
 
 describe('which closed console loses its draft', () => {
-  it('only an extra console is throwaway; the primary keeps its draft, in any chat', () => {
+  it('only an extra console is throwaway; the primary keeps its draft, in any project', () => {
     // The kind `database:console` has its own colon, so counting colons over the whole id read
     // the primary console as an extra and closing it deleted its saved draft.
     expect(isExtraConsoleId(consolePrefix('conn'))).toBe(false)
-    expect(isExtraConsoleId(`${consolePrefix('conn')}@chat-a`)).toBe(false)
+    expect(isExtraConsoleId(`${consolePrefix('conn')}@project-a`)).toBe(false)
     expect(isExtraConsoleId(`${consolePrefix('conn')}:r4nd`)).toBe(true)
-    expect(isExtraConsoleId(`${consolePrefix('conn')}:r4nd@chat-a`)).toBe(true)
+    expect(isExtraConsoleId(`${consolePrefix('conn')}:r4nd@project-a`)).toBe(true)
     expect(isExtraConsoleId('database:table:conn:public:users')).toBe(false)
   })
 })

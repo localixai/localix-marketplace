@@ -44,7 +44,7 @@ const nodeTypes = { [ELEMENT_NODE]: ElementNode }
 
 export interface SpaceBoardProps {
   view: SpaceView
-  sessionId: string
+  projectId: string
   apply: (ops: readonly SpaceOp[]) => void
   undo: () => void
   redo: () => void
@@ -55,7 +55,7 @@ export interface SpaceBoardProps {
 
 export function SpaceBoard({
   view,
-  sessionId,
+  projectId,
   apply,
   undo,
   redo,
@@ -73,7 +73,7 @@ export function SpaceBoard({
   const { message, announce } = useAnnouncer()
   const boardCamera = useBoardCamera({
     root,
-    sessionId,
+    projectId,
     view,
     remote,
     selected: board.selected,
@@ -85,14 +85,14 @@ export function SpaceBoard({
   const flow = useReadingFlow(board.nodes, board.edges, reading.lit)
   const trace = traceSummary(space, reading)
   useBoardAnnouncements(space, remote, trace, announce)
-  const io = useBoardIO({ sessionId, space, selected: board.selected, commit: board.commit })
+  const io = useBoardIO({ projectId, space, selected: board.selected, commit: board.commit })
   const tools = useTools({ space, commit: board.commit, select: board.select, setEditing })
   const create = useCreate({ space, commit: board.commit, select: board.select, setEditing })
 
   usePublishBoardSelection(board.selected, onSelection)
 
   const { actions, selectedElements, selectedEdge } = useElementActions({
-    sessionId,
+    projectId,
     apply: board.commit,
     grow: create.grow,
     focus: (id) => boardCamera.focusOn([id]),
@@ -145,7 +145,7 @@ export function SpaceBoard({
     copyBoardImage(root.current, space, ids, renderWindow.drawAll, mode)
   const menuContext: MenuContext = {
     space,
-    sessionId,
+    projectId,
     reading,
     copyImage: image('copy'),
     saveImage: image('save'),
@@ -234,7 +234,7 @@ export function SpaceBoard({
             space={space}
             ids={selectedElements}
             entered={board.entered}
-            sessionId={sessionId}
+            projectId={projectId}
             commit={board.commit}
             onEdit={setEditing}
             reading={reading}
@@ -252,7 +252,7 @@ export function SpaceBoard({
           />
         )}
         <ToolRail
-          sessionId={sessionId}
+          projectId={projectId}
           tool={tools.tool}
           toolProps={tools.toolProps}
           locked={tools.locked}

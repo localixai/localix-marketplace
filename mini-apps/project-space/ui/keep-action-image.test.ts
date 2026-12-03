@@ -11,7 +11,7 @@ test('generated media and inline images are kept as files; remote URLs and proje
       requests.push(path)
       if (path.startsWith('/rpc/media/'))
         return new Response(new Uint8Array([1, 2, 3]), { headers: { 'content-type': 'image/png' } })
-      expect(new URL(path, 'https://local.test').searchParams.get('sessionId')).toBe('origin-chat')
+      expect(new URL(path, 'https://local.test').searchParams.get('projectId')).toBe('origin-chat')
       bodies.push(init?.body as Blob)
       return Response.json({ path: '.localix/project-space/files/image.png' })
     },

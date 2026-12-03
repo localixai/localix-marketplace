@@ -39,7 +39,7 @@ describe('opening a changed file', () => {
     for (const path of ['logo.PNG', 'guide.pdf', 'clip.mp4', 'sound.wav', 'report.docx']) {
       for (const status of ['modified', 'added', 'untracked'] as const) {
         await openChangedFile('s', file(path, { status }), status === 'added', '/other/repo/')
-        expect(openFile).toHaveBeenLastCalledWith({ sessionId: 's', path: `/other/repo/${path}` })
+        expect(openFile).toHaveBeenLastCalledWith({ projectId: 's', path: `/other/repo/${path}` })
       }
     }
     expect(openDiff).not.toHaveBeenCalled()
@@ -48,7 +48,7 @@ describe('opening a changed file', () => {
 
   test('opens unknown tracked binary formats using Git’s binary flag', async () => {
     await openChangedFile('s', file('data.custom', { binary: true }), true, '/repo')
-    expect(openFile).toHaveBeenCalledWith({ sessionId: 's', path: '/repo/data.custom' })
+    expect(openFile).toHaveBeenCalledWith({ projectId: 's', path: '/repo/data.custom' })
     expect(openDiff).not.toHaveBeenCalled()
   })
 
@@ -60,7 +60,7 @@ describe('opening a changed file', () => {
       { staged: false, untracked: true },
       '/repo',
     )
-    expect(openFile).toHaveBeenCalledWith({ sessionId: 's', path: '/repo/data.custom' })
+    expect(openFile).toHaveBeenCalledWith({ projectId: 's', path: '/repo/data.custom' })
     expect(openDiff).not.toHaveBeenCalled()
   })
 
@@ -70,7 +70,7 @@ describe('opening a changed file', () => {
       expect(openDiff).toHaveBeenLastCalledWith(
         expect.objectContaining({
           path: `/repo/${path}`,
-          staging: { sessionId: 's', path, mode: 'staged', repoRoot: '/repo' },
+          staging: { projectId: 's', path, mode: 'staged', repoRoot: '/repo' },
         }),
       )
     }
@@ -91,7 +91,7 @@ describe('opening a changed file', () => {
 
   test('keeps the conflict resolver accessible', async () => {
     await openChangedFile('s', file('code.ts', { status: 'conflicted' }), false, '/repo')
-    expect(openFile).toHaveBeenCalledWith({ sessionId: 's', path: '/repo/code.ts' })
+    expect(openFile).toHaveBeenCalledWith({ projectId: 's', path: '/repo/code.ts' })
     expect(openDiff).not.toHaveBeenCalled()
   })
 })

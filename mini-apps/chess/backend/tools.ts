@@ -9,14 +9,14 @@ import {
   statusLine,
 } from '../shared/describe'
 import { MoveRefused, owesAgentMove, type Game } from '../shared/game'
-import { gameUri } from '../shared/resource'
-import type { ChatRef } from './ask-agent'
+import { GAME_URI } from '../shared/resource'
+import type { TableRef } from './ask-agent'
 import type { GameService } from './game-service'
 
 /**
  * Without a classifier the tool's static `mutates: true` read as `external`, so a read-only plan
  * session refused even `state`. Reading the board is a read; every other action changes only
- * this chat's game, which is deleted with the chat — `session`. A batch answers its widest step.
+ * this project's game, the app's own state — `session`. A batch answers its widest step.
  */
 export const classifyChessCall = classifyByAction({
   state: { effect: 'read' },
@@ -32,41 +32,45 @@ export const classifyChessCall = classifyByAction({
  * schemas and four names the model has to choose between, for what is one conversation with one
  * board. None of the actions wakes anyone: the agent calling the tool is already the turn.
  *
- * Every action acts on the board of the chat the call RUNS in — the session the host names in the
- * call's context — so an agent in one chat can never touch another chat's board.
+ * Every action acts on the board of the project the call RUNS in — the project the host names in
+ * the call's context — so an agent in one project can never touch another project's board.
  *
- * A move that answers the board's wake ENDS the turn (`terminate`) while the game goes on: the
+ * A move that answers the board's wake says that no reply is needed while the game goes on: the
  * board shows the move, and a chat line repeating it would be a second model call per move that
  * told the user nothing the board did not. The last move of a game, a move the user asked for in
- * chat, and a resignation keep the reply — there is something to say. A refused move never ends
- * the turn: the agent has to act on the board as it now is.
+ * chat, and a resignation ask for the reply — there is something to say. A refused move shows
+ * the board as it now is, so the agent acts on that.
  */
 
 /**
- * What the agent is asked when a game ends. Lessons belong in the host's memory, not in this chat:
- * the chat (and its board) may be deleted, and what the agent learned about how this person plays
- * should outlive it. One note per game, updated — a note per game played would bury the rest.
+ * What the agent is asked when a game ends. What the agent learned about how this person plays
+ * belongs in its own memory, where it keeps one, so it outlives the conversation. One note per
+ * game, updated — a note per game played would bury the rest.
  */
 export const GAME_OVER_ASK =
-  'The game is over. Tell the user in one short line, and offer another game. If this game showed you something about how this user plays that you did not know, keep it in your memory — update your one note on Chess rather than adding another.'
+  'The game is over. Tell the user in one short line, and offer another game. If this game showed you something about how this user plays that you did not know, and you keep a memory across conversations, update your one note on Chess there rather than adding another.'
 
-type Result = { content: string; isError?: boolean; terminate?: boolean; details?: unknown }
+type Result = { content: string; isError?: boolean; details?: unknown }
 
 const gameOver = (game: Game) => [GAME_OVER_ASK, recordLine(game.record)].filter(Boolean).join(' ')
 
+/** What a move that answered the board's wake says while the game goes on. */
+const NO_REPLY =
+  'The board shows your move; no reply is needed. It wakes you when the user has played.'
+
 function afterMove(game: Game, ends: boolean): string {
   const said = [lastMoveLine(game), statusLine(game)].filter(Boolean).join(' ')
-  if (ends) return `${said}\n\n${drawBoard(game)}`
+  if (ends) return `${said}\n\n${drawBoard(game)}\n\n${NO_REPLY}`
   const next =
     game.status === 'playing' ? 'The board wakes you when the user has moved.' : gameOver(game)
   return [said, '', drawBoard(game), '', next].join('\n')
 }
 
-/** The table a tool call acts on: the chat the call runs in. */
-function chatOf(ctx: MiniAppContext, context: { session?: { id: string } } | undefined): ChatRef {
-  const sessionId = context?.session?.id
-  if (!sessionId) throw new MoveRefused('Chess is played in a chat; this call has none.')
-  return { userId: ctx.userId, sessionId }
+/** The table a tool call acts on: the project the call runs in. */
+function tableOf(ctx: MiniAppContext, context: { project?: { id: string } } | undefined): TableRef {
+  const projectId = context?.project?.id
+  if (!projectId) throw new MoveRefused('Chess is played in a project; this call has none.')
+  return { userId: ctx.userId, projectId }
 }
 
 export function createGameTools(ctx: MiniAppContext, games: GameService) {
@@ -77,42 +81,40 @@ export function createGameTools(ctx: MiniAppContext, games: GameService) {
     reason: ctx.z.string().max(200).optional(),
   })
   const actions = {
-    async move(chat: ChatRef, move: string | undefined): Promise<Result> {
+    async move(table: TableRef, move: string | undefined): Promise<Result> {
       if (!move) throw new MoveRefused('Name the move: `move` with one of the legal moves in SAN.')
-      const { game, answered } = await games.agentMove(chat, move)
+      const { game, answered } = await games.agentMove(table, move)
       const ends = answered && game.status === 'playing'
-      return { content: afterMove(game, ends), ...(ends ? { terminate: true } : {}) }
+      return { content: afterMove(game, ends) }
     },
-    async state(chat: ChatRef): Promise<Result> {
-      return { content: describeGame(await games.read(chat)) }
+    async state(table: TableRef): Promise<Result> {
+      return { content: describeGame(await games.read(table)) }
     },
-    async new_game(chat: ChatRef, userPlays: 'white' | 'black'): Promise<Result> {
-      const game = await games.agentNewGame(chat, userPlays)
+    async new_game(table: TableRef, userPlays: 'white' | 'black'): Promise<Result> {
+      const game = await games.agentNewGame(table, userPlays)
       const agentFirst = userPlays === 'black'
       return {
         content: [
-          'A new game is on this chat’s board.',
-          game.opponent === 'decision'
-            ? 'The decision model plays the other colour at this table, so the user plays white and moves first, and you do not move.'
-            : agentFirst
-              ? 'You play white and move first: call chess with action "move" now.'
-              : 'The user plays white and moves first; the board wakes you after their move.',
+          'A new game is on this project’s board.',
+          agentFirst
+            ? 'You play white and move first: call chess with action "move" now.'
+            : 'The user plays white and moves first; the board wakes you after their move.',
           recordLine(game.record),
           '',
           drawBoard(game),
-          ...(agentFirst && game.opponent !== 'decision' ? ['', legalLine(game)] : []),
+          ...(agentFirst ? ['', legalLine(game)] : []),
         ]
           .filter((line) => line !== null)
           .join('\n'),
         details: ctx.ui.offer({
-          uri: gameUri(chat.sessionId),
+          uri: GAME_URI,
           label: 'Open Chess',
-          description: 'This chat’s board',
+          description: 'This project’s board',
         }),
       }
     },
-    async resign(chat: ChatRef, reason: string | undefined): Promise<Result> {
-      const game = await games.agentResign(chat)
+    async resign(table: TableRef, reason: string | undefined): Promise<Result> {
+      const game = await games.agentResign(table)
       return {
         content: [
           `You resigned${reason ? ` — ${reason}` : ''}. The user won.`,
@@ -127,14 +129,13 @@ export function createGameTools(ctx: MiniAppContext, games: GameService) {
     ctx.defineTool({
       name: 'chess',
       label: 'Chess',
-      activeVerb: 'Playing chess',
       description:
-        'Play chess with the user on this chat’s board. Use one action or up to 16 sequential actions. A move stops the batch when the turn passes to the user. "state" reads the board and legal moves; "new_game" starts a game; "resign" gives up.',
+        'Play chess with the user on this project’s board. Use one action or up to 16 sequential actions. A move stops the batch when the turn passes to the user. "state" reads the board and legal moves; "new_game" starts a game; "resign" gives up.',
       inputSchema: ctx.z.object({
         action: ctx.z
           .enum(['move', 'state', 'new_game', 'resign'])
           .optional()
-          .describe('What to do on this chat’s board.'),
+          .describe('What to do on this project’s board.'),
         move: ctx.z
           .string()
           .min(2)
@@ -152,14 +153,12 @@ export function createGameTools(ctx: MiniAppContext, games: GameService) {
           .describe('For "resign": one short sentence on why the game is lost.'),
         actions: ctx.z.array(stepSchema).min(1).max(16).optional().describe('Actions in order.'),
       }),
-      executionMode: 'sequential',
       mutates: true,
       classify: classifyChessCall,
-      permissionPaths: () => [],
       async execute(_toolCallId, input, _signal, _onUpdate, context) {
-        let chat: ChatRef | null = null
+        let table: TableRef | null = null
         try {
-          chat = chatOf(ctx, context)
+          table = tableOf(ctx, context)
           if (input.actions && input.action)
             throw new MoveRefused('Use either action or actions, not both.')
           if (!input.actions && !input.action)
@@ -180,16 +179,16 @@ export function createGameTools(ctx: MiniAppContext, games: GameService) {
             try {
               switch (step.action) {
                 case 'move':
-                  result = await actions.move(chat, step.move)
+                  result = await actions.move(table, step.move)
                   break
                 case 'state':
-                  result = await actions.state(chat)
+                  result = await actions.state(table)
                   break
                 case 'new_game':
-                  result = await actions.new_game(chat, step.userPlays ?? 'white')
+                  result = await actions.new_game(table, step.userPlays ?? 'white')
                   break
                 case 'resign':
-                  result = await actions.resign(chat, step.reason)
+                  result = await actions.resign(table, step.reason)
                   break
               }
             } catch (error) {
@@ -206,9 +205,8 @@ export function createGameTools(ctx: MiniAppContext, games: GameService) {
             if (result.details) details = result.details
             // A new game the user opens hands the turn over as surely as a move does.
             if (
-              result.terminate ||
               (input.actions && step.action === 'resign') ||
-              (input.actions && step.action !== 'state' && !owesAgentMove(await games.read(chat)))
+              (input.actions && step.action !== 'state' && !owesAgentMove(await games.read(table)))
             )
               break
           }
@@ -219,7 +217,7 @@ export function createGameTools(ctx: MiniAppContext, games: GameService) {
           }
         } catch (error) {
           if (!(error instanceof MoveRefused)) throw error
-          const board = chat ? `\n\n${describeGame(await games.read(chat))}` : ''
+          const board = table ? `\n\n${describeGame(await games.read(table))}` : ''
           return { content: `${error.message}${board}`, isError: true }
         }
       },

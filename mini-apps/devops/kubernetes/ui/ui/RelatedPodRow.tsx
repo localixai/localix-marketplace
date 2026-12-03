@@ -1,14 +1,13 @@
 import { Boxes } from 'lucide-react'
 import { cn } from '@localixai/mini-app-sdk/ui/classes'
-import { useWorkItemSessionId } from '@localixai/mini-app-sdk/ui/work-item-session'
+import { useWorkItemProjectId } from '@localixai/mini-app-sdk/ui/work-item-project'
 import { StatusDot } from '@localixai/kit/status-dot'
 import type { KubePod } from '../../backend/contracts'
-import { ResourceDragRow } from '../../../ui/ResourceDragRow'
+import { OpenableRow } from '../../../ui/OpenableRow'
 import { ResourceListHeader } from '../../../ui/ResourceListHeader'
 import { podDotClass, podStatusLabel } from '../model/groupPods'
 import { formatResourceAge } from '../../../ui/model/resourceAge'
 import { openKubernetesPodTab } from '../model/openTab'
-import { buildK8sPodUri } from '../model/resourceLink'
 
 export const RELATED_POD_GRID =
   'grid grid-cols-[minmax(0,1fr)_7rem] items-center gap-2 @sm:grid-cols-[minmax(0,1fr)_11rem]'
@@ -32,21 +31,18 @@ export function RelatedPodRow({
   context?: string
   showNamespace?: boolean
 }) {
-  // The pod tab opens in the chat of the tab this row sits in; with none there is nowhere to open.
-  const sessionId = useWorkItemSessionId()
+  // The pod tab opens in the project of the tab this row sits in; with none, nowhere to open.
+  const projectId = useWorkItemProjectId()
   const open = () => {
-    if (sessionId) openKubernetesPodTab(sessionId, pod.name, pod.namespace, context, pod)
+    if (projectId) openKubernetesPodTab(projectId, pod.name, pod.namespace, context, pod)
   }
   return (
-    <ResourceDragRow
-      uri={buildK8sPodUri({ context, namespace: pod.namespace, name: pod.name })}
-      label={pod.name}
+    <OpenableRow
       onOpen={open}
       className={cn(RELATED_POD_GRID, 'group/row px-3 py-1.5 hover:bg-surface-hover')}
     >
       <button
         type="button"
-        data-resource-drag-surface
         className="flex min-w-0 flex-1 items-center gap-2 rounded-sm text-left outline-none focus-ring"
         title={`Open ${pod.namespace}/${pod.name}`}
         onClick={open}
@@ -73,6 +69,6 @@ export function RelatedPodRow({
         )}
         <span title="Age">{formatResourceAge(pod.createdAt) || '—'}</span>
       </span>
-    </ResourceDragRow>
+    </OpenableRow>
   )
 }

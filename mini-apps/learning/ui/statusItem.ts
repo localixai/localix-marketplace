@@ -12,10 +12,10 @@ import { openLearningCourse, openLearningLibrary } from './model/openCourse'
 const WORKSPACE_KIND = 'learning:workspace'
 const COURSE_KIND = 'learning:course'
 
-/** Keyed by SESSION: a course is stored and resolved inside the chat that owns it. */
-// Every write goes through `learningApi`, and every write invalidates the session it touched. So
+/** Keyed by PROJECT: a course is stored and resolved inside the project that owns it. */
+// Every write goes through `learningApi`, and every write invalidates the project it touched. So
 // a completed step moves the titlebar without this ever asking a second time on its own.
-const courses = createSharedResource<CourseSummary[]>((sessionId) => learningApi.list(sessionId), {
+const courses = createSharedResource<CourseSummary[]>((projectId) => learningApi.list(projectId), {
   topic: LEARNING_COURSES,
 })
 
@@ -25,25 +25,25 @@ function progressOf(course: CourseSummary): string | null {
 }
 
 /**
- * How far through a course this session is.
+ * How far through a course this project is.
  *
  * A progress fraction is the rare number that is BOTH live and slow: it moves only when a person
  * finishes something, which is exactly the rhythm chrome should reflect. And it is the number a
  * study surface is worst at showing you — it lives inside the course tab, which is the one place
  * you cannot see while doing anything else.
  *
- * No courses in this session, no control. The mini app is silent for every chat that is not
+ * No courses in this project, no control. The mini app is silent for every project that is not
  * studying.
  */
-export function useLearningStatusItem(sessionId: string | null): StatusItemState | null {
+export function useLearningStatusItem(projectId: string | null): StatusItemState | null {
   const workspace = useMiniAppWorkspace()
-  const list = courses.use(sessionId)
+  const list = courses.use(projectId)
 
   const focusedId = workspace.focusedId
   const focusedKind = focusedId ? workspace.items[focusedId]?.kind : undefined
   const active = focusedKind === WORKSPACE_KIND || focusedKind === COURSE_KIND
 
-  if (!sessionId || !list || list.length === 0) return null
+  if (!projectId || !list || list.length === 0) return null
 
   // Most recently touched first — the course you are actually in.
   const ordered = [...list].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
@@ -70,13 +70,13 @@ export function useLearningStatusItem(sessionId: string | null): StatusItemState
         }
       : {}),
     active,
-    onClick: () => openLearningCourse(sessionId, current.id, current.title),
+    onClick: () => openLearningCourse(projectId, current.id, current.title),
     menu: [
       {
         id: 'library',
         label: 'Open Learning Studio',
         icon: GraduationCap,
-        onSelect: () => openLearningLibrary(sessionId),
+        onSelect: () => openLearningLibrary(projectId),
       },
       { separator: true },
       ...statusMenuList({
@@ -89,9 +89,9 @@ export function useLearningStatusItem(sessionId: string | null): StatusItemState
           // a column, so several courses can be compared at a glance.
           ...(progressOf(course) ? { hint: progressOf(course)! } : {}),
           selected: course.id === current.id,
-          onSelect: () => openLearningCourse(sessionId, course.id, course.title),
+          onSelect: () => openLearningCourse(projectId, course.id, course.title),
         }),
-        onOverflow: () => openLearningLibrary(sessionId),
+        onOverflow: () => openLearningLibrary(projectId),
         overflowLabel: (hidden) => `${hidden} more courses…`,
       }),
     ],

@@ -1,30 +1,26 @@
 import { useEffect, useState } from 'react'
 import { Button } from '@localixai/kit/button'
 import { EmptyHint, LoadingHint } from '@localixai/kit/empty-hint'
-import { snippetMessageBindingDraft, type PublishMessageContext } from '@localixai/mini-app-sdk/ui'
 import type { Resume } from '../shared/schema'
 import type { RevisionRecord } from '../shared/file-contract'
-import { exportDocument } from '../shared/format'
 import { resumeApi } from './api'
 import { ChoiceMenu } from './ChoiceMenu'
 import { Preview } from './Preview'
 
 export function HistoryPanel({
-  sessionId,
+  projectId,
   resume,
   dirty,
   pending,
   onRestore,
   onClose,
-  publishMessageContext,
 }: {
-  sessionId: string
+  projectId: string
   resume: Resume
   dirty: boolean
   pending: boolean
   onRestore: (revision: string) => void
   onClose: () => void
-  publishMessageContext?: PublishMessageContext
 }) {
   const [records, setRecords] = useState<Omit<RevisionRecord, 'document'>[] | null>(null)
   const [selected, setSelected] = useState(resume.revision)
@@ -34,7 +30,7 @@ export function HistoryPanel({
   const [confirm, setConfirm] = useState(false)
   const [refresh, setRefresh] = useState(0)
   // A new resume, revision or retry starts the list from "loading": reset while rendering.
-  const listKey = `${sessionId}\u0000${resume.id}\u0000${resume.revision}\u0000${refresh}`
+  const listKey = `${projectId}\u0000${resume.id}\u0000${resume.revision}\u0000${refresh}`
   const [listedKey, setListedKey] = useState(listKey)
   if (listedKey !== listKey) {
     setListedKey(listKey)
@@ -43,7 +39,7 @@ export function HistoryPanel({
   }
   useEffect(() => {
     let live = true
-    void resumeApi.history(sessionId, resume.id).then(
+    void resumeApi.history(projectId, resume.id).then(
       (items) => {
         if (live) setRecords(items)
       },
@@ -55,8 +51,8 @@ export function HistoryPanel({
     return () => {
       live = false
     }
-  }, [sessionId, resume.id, resume.revision, refresh])
-  const recordKey = `${sessionId}\u0000${resume.id}\u0000${selected}\u0000${refresh}`
+  }, [projectId, resume.id, resume.revision, refresh])
+  const recordKey = `${projectId}\u0000${resume.id}\u0000${selected}\u0000${refresh}`
   const [openedKey, setOpenedKey] = useState(recordKey)
   if (openedKey !== recordKey) {
     setOpenedKey(recordKey)
@@ -65,7 +61,7 @@ export function HistoryPanel({
   }
   useEffect(() => {
     let live = true
-    void resumeApi.revision(sessionId, resume.id, selected).then(
+    void resumeApi.revision(projectId, resume.id, selected).then(
       (item) => {
         if (live) {
           setRecord(item)
@@ -82,21 +78,7 @@ export function HistoryPanel({
     return () => {
       live = false
     }
-  }, [sessionId, resume.id, selected, refresh])
-  useEffect(() => {
-    if (!record) return
-    publishMessageContext?.({
-      strategy: 'replace',
-      bindings: [
-        snippetMessageBindingDraft({
-          label: `${record.document.title} · saved history`,
-          language: 'text',
-          content: `Historical resume snapshot. ID: ${resume.id}. Revision: ${record.revision}. This is not the current editor state.\n\n${exportDocument(record.document, 'text')}`,
-        }),
-      ],
-    })
-    return () => publishMessageContext?.(null)
-  }, [record, resume.id, resume.document.title, publishMessageContext])
+  }, [projectId, resume.id, selected, refresh])
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2">

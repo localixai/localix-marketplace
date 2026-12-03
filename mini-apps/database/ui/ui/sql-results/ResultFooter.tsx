@@ -2,8 +2,7 @@ import { WorkbenchStatusBar, WorkbenchStatusItem } from '@localixai/kit/workbenc
 import { fmtMs, rowCountLabel, TRUNCATED_HINT } from './format'
 
 /** Compact status line: row count + query duration. The footer rule already separates this
- * metadata from the grid, so the status itself deliberately has no nested pill. It carries no
- * "Drag to chat" grip: the visible result reaches the chat on its own (`consoleContext.ts`).
+ * metadata from the grid, so the status itself deliberately has no nested pill, and no drag grip.
  *
  * Bought from the shared status bar rather than measured here: this row closes the SQL
  * result pane, and the row that closes the sibling table pane (`TableDataWorkspace`) is a

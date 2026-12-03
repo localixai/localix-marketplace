@@ -53,7 +53,7 @@ describe('commit provenance notes', () => {
 
   test('writeCommitNote then readCommitNote returns the parsed payload', async () => {
     const note: CommitNote = {
-      sessionId: 'sess-1',
+      projectId: 'sess-1',
       model: 'deepseek-v4-flash',
       rationale: 'fix the bug',
       createdAt: '2026-06-23T00:00:00.000Z',
@@ -75,7 +75,7 @@ describe('commit provenance notes', () => {
   })
 
   test('writeCommitNote -f overwrites an existing note', async () => {
-    const updated: CommitNote = { sessionId: 'sess-2', createdAt: '2026-06-23T01:00:00.000Z' }
+    const updated: CommitNote = { projectId: 'sess-2', createdAt: '2026-06-23T01:00:00.000Z' }
     await writeCommitNote(run, notedHash, updated)
     expect(await readCommitNote(run, notedHash)).toEqual(updated)
   })
@@ -128,7 +128,7 @@ describe('commit provenance notes', () => {
       calls++
       return run(args)
     }
-    await writeCommitNote(spy, '--evil', { sessionId: null, createdAt: 'x' })
+    await writeCommitNote(spy, '--evil', { projectId: null, createdAt: 'x' })
     expect(await readCommitNote(spy, 'a b')).toBeNull()
     expect(calls).toBe(0)
   })

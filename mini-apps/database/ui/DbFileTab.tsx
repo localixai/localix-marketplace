@@ -94,11 +94,11 @@ function useDatabaseFileConnection(path: string) {
   return opened?.path === path ? opened.result : null
 }
 
-export function DbFileTab({ path, sessionId }: { path: string; sessionId: string }) {
+export function DbFileTab({ path, projectId }: { path: string; projectId: string }) {
   const state = useDatabaseFileConnection(path)
 
   if (!path) return <EmptyHint>This database has no file path to open.</EmptyHint>
   if (!state) return <LoadingHint>Opening {fileName(path)}…</LoadingHint>
   if (!state.ok) return <EmptyHint>{state.message}</EmptyHint>
-  return <DbConnectionTab sessionId={sessionId} connectionId={state.connectionId} />
+  return <DbConnectionTab projectId={projectId} connectionId={state.connectionId} />
 }

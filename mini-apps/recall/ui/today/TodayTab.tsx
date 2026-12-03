@@ -11,11 +11,8 @@ import { Hero } from './Hero'
 import { SortDialog } from './SortDialog'
 import type { Read } from '../data'
 import type { StudyTarget } from '../nav'
-import { useReportContext } from '../screen-context'
 import type { Deck } from '../../shared/model'
 import type { DeckSummary, TodaySummary } from '../../shared/payloads'
-import { describeOverview } from '../../shared/describe'
-import { utcOffset } from '../format'
 
 export interface TodayActions {
   onStudy: (target: StudyTarget | null) => void
@@ -48,7 +45,6 @@ export function TodayTab({
   const [editing, setEditing] = useState<{ deck: Deck | null } | null>(null)
   const [removing, setRemoving] = useState<DeckSummary | null>(null)
   const data = today.data
-  useReportContext(data ? describeOverview(data, { actual: null, target: 0 }, new Date(now), utcOffset()) : null)
 
   if (!data) {
     return today.error ? (

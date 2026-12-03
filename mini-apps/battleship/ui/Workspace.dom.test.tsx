@@ -1,8 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test'
-import type { PublishedMessageContext } from '@localixai/mini-app-sdk/ui'
-import { bindMiniAppUiRuntime, type MiniAppUiRuntime } from '@localixai/mini-app-sdk/ui/runtime'
 import { bindMiniAppUiTransport } from '@localixai/mini-app-sdk/ui/transport'
-import { WorkItemSessionProvider } from '@localixai/mini-app-sdk/ui/work-item-session'
+import { WorkItemProjectProvider } from '@localixai/mini-app-sdk/ui/work-item-project'
 import { registerDom } from '@localixai/kit/testing'
 
 import { applyShot, newGame, viewFor, type Game } from '../shared/game'
@@ -38,8 +36,7 @@ const FLEET: Ship[] = [
 
 /**
  * A backend made of the real rules that answers — as the real routes do — with the PERSON's view
- * only. The ACTIVE session the runtime reports is a different chat from the board's own: the
- * board must never address it.
+ * only.
  */
 function fakeBackend(unreachable?: string) {
   let game: Game = newGame({
@@ -54,9 +51,6 @@ function fakeBackend(unreachable?: string) {
     request: async (path, init) => {
       const body = init?.body ? JSON.parse(init.body as string) : undefined
       requests.push({ path, ...(body ? { body } : {}) })
-      if (path.startsWith('/rpc/battleship/game/opponent')) {
-        game = { ...game, opponent: (body as { opponent: Game['opponent'] }).opponent }
-      }
       if (path.startsWith('/rpc/battleship/game/fire')) {
         const fired = applyShot(game, 'you', (body as { cell: number }).cell, AT)
         game =
@@ -72,36 +66,29 @@ function fakeBackend(unreachable?: string) {
       return Response.json(viewFor(game, 'you'))
     },
   })
-  const unbindRuntime = bindMiniAppUiRuntime({
-    sessions: { list: () => [], subscribe: () => () => {} },
-  } as unknown as MiniAppUiRuntime)
   return {
     requests,
     agentFires: (name: string) => {
       game = applyShot(game, 'agent', cellAt(name)!, AT)
     },
-    unbind: () => {
-      unbindTransport()
-      unbindRuntime()
-    },
+    unbind: () => unbindTransport(),
   }
 }
 
-async function mount(sessionId: string | null, unreachable?: string) {
+async function mount(projectId: string | null, unreachable?: string) {
   const { act } = await import('react')
   const { createRoot } = await import('react-dom/client')
   const { Workspace } = await import('./Workspace')
   const backend = fakeBackend(unreachable)
-  let context: PublishedMessageContext | null = null
   const host = document.createElement('div')
   document.body.append(host)
   const root = createRoot(host)
   const render = (active = true) =>
     act(async () =>
       root.render(
-        <WorkItemSessionProvider sessionId={sessionId}>
-          <Workspace active={active} publishMessageContext={(next) => (context = next)} />
-        </WorkItemSessionProvider>,
+        <WorkItemProjectProvider projectId={projectId}>
+          <Workspace active={active} />
+        </WorkItemProjectProvider>,
       ),
     )
   await render()
@@ -117,7 +104,6 @@ async function mount(sessionId: string | null, unreachable?: string) {
     backend,
     enemy,
     own,
-    context: () => context,
     poll: async () => {
       await render(false)
       await render(true)
@@ -130,8 +116,8 @@ async function mount(sessionId: string | null, unreachable?: string) {
   }
 }
 
-test('a hit keeps the shot, a miss wakes the board’s own chat, and the agent’s shot lands', async () => {
-  const view = await mount('s1')
+test('a hit keeps the shot, a miss wakes the board’s own project, and the agent’s shot lands', async () => {
+  const view = await mount('p1')
   try {
     expect(view.host.querySelector('h1')?.textContent).toBe('Battleship')
     expect(view.host.textContent).toContain('Your shot')
@@ -145,8 +131,8 @@ test('a hit keeps the shot, a miss wakes the board’s own chat, and the agent�
     await view.act(async () => view.enemy('J10')!.click())
     expect(view.host.textContent).toContain('Aiming')
     expect(view.enemy('B2')?.getAttribute('aria-disabled')).toBe('true')
-    // Every request names the board's chat, never the active one.
-    expect(view.backend.requests.every(({ path }) => path.endsWith('sessionId=s1'))).toBe(true)
+    // Every request names the board's own project.
+    expect(view.backend.requests.every(({ path }) => path.endsWith('projectId=p1'))).toBe(true)
 
     view.backend.agentFires('J9')
     await view.poll()
@@ -157,19 +143,8 @@ test('a hit keeps the shot, a miss wakes the board’s own chat, and the agent�
   }
 })
 
-test('what the board tells the agent never names the person’s ships', async () => {
-  const view = await mount('s1')
-  try {
-    const context = JSON.stringify(view.context())
-    expect(context).toContain('Their fleet is hidden from you.')
-    for (const cell of FLEET.flatMap((s) => s.cells)) expect(context).not.toContain(cellName(cell))
-  } finally {
-    await view.unmount()
-  }
-})
-
 test('the fleet can be placed anew before the first shot, not after', async () => {
-  const view = await mount('s1')
+  const view = await mount('p1')
   const shuffle = () =>
     Array.from(view.host.querySelectorAll('button')).find((b) =>
       b.textContent?.includes('New fleet'),
@@ -183,10 +158,10 @@ test('the fleet can be placed anew before the first shot, not after', async () =
   }
 })
 
-test('a board that belongs to no chat says so, and asks the server nothing', async () => {
+test('a board that belongs to no project says so, and asks the server nothing', async () => {
   const view = await mount(null)
   try {
-    expect(view.host.textContent).toContain('Open the board from a chat')
+    expect(view.host.textContent).toContain('Open the board in a project')
     expect(view.backend.requests).toEqual([])
   } finally {
     await view.unmount()
@@ -194,17 +169,16 @@ test('a board that belongs to no chat says so, and asks the server nothing', asy
 })
 
 test('the control row says who fires at the person’s fleet, beside the new game', async () => {
-  const view = await mount('s1')
+  const view = await mount('p1')
   try {
-    expect(view.host.querySelector('[aria-label="Opponent: Chat agent"]')).not.toBeNull()
     expect(view.host.querySelector('[aria-label="New game"]')).not.toBeNull()
   } finally {
     await view.unmount()
   }
 })
 
-test('an opponent that did not fire says why over the boards, not in the control row', async () => {
-  const view = await mount('s1', 'This app cannot wake a chat.')
+test('an agent that did not fire says why over the boards, not in the control row', async () => {
+  const view = await mount('p1', 'This app cannot wake a chat.')
   try {
     await view.act(async () => view.enemy('J10')!.click())
 
@@ -217,9 +191,8 @@ test('an opponent that did not fire says why over the boards, not in the control
 
     const button = (label: string) =>
       Array.from(problem.querySelectorAll('button')).find((b) => b.textContent?.includes(label))
-    expect(button('Ask again')).toBeDefined()
-    await view.act(async () => button('Use the decision model')!.click())
-    expect(view.backend.requests.some(({ path }) => path.includes('/game/opponent'))).toBe(true)
+    await view.act(async () => button('Ask again')!.click())
+    expect(view.backend.requests.some(({ path }) => path.includes('/game/remind'))).toBe(true)
   } finally {
     await view.unmount()
   }

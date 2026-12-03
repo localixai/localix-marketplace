@@ -2,8 +2,8 @@ import { z } from 'zod'
 
 /**
  * THE MODEL — what the app keeps, shared by the backend, the agent's tools and the screen. The
- * backend stores what these schemas allow, the screen reads the same shapes, and what the agent is
- * told comes from `describeForAgent`, so the person and the agent always see the same thing.
+ * backend stores what these schemas allow, the screen reads the same shapes, and what the agent's
+ * tools answer comes from `describeForAgent`.
  *
  * Start your app here: rename `Item` after what it holds (a meal, a deal, a word to learn), give it
  * that thing's fields, and add the rules it computes. Pure functions only — no storage, network or

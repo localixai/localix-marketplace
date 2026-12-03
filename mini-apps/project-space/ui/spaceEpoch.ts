@@ -10,9 +10,9 @@ export class SpaceEpoch {
   private generation = 0
   private read = 0
 
-  /** The board `sessionId` is now the one on screen; everything begun before is stale. */
-  begin(sessionId: string | null): void {
-    this.owner = sessionId
+  /** The board `projectId` is now the one on screen; everything begun before is stale. */
+  begin(projectId: string | null): void {
+    this.owner = projectId
     this.generation++
     this.read++
   }
@@ -34,13 +34,13 @@ export class SpaceEpoch {
     return ++this.read
   }
 
-  /** Still on `sessionId`, and no other board was opened since `generation` was marked. */
-  holds(sessionId: string, generation: number): boolean {
-    return this.owner === sessionId && this.generation === generation
+  /** Still on `projectId`, and no other board was opened since `generation` was marked. */
+  holds(projectId: string, generation: number): boolean {
+    return this.owner === projectId && this.generation === generation
   }
 
-  /** Still on `sessionId`, and no newer read has begun since `sequence`. */
-  latest(sessionId: string, sequence: number): boolean {
-    return this.owner === sessionId && this.read === sequence
+  /** Still on `projectId`, and no newer read has begun since `sequence`. */
+  latest(projectId: string, sequence: number): boolean {
+    return this.owner === projectId && this.read === sequence
   }
 }

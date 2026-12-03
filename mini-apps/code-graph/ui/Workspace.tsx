@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useState } from 'react'
-import { MessageSquareOff, Network, Sparkles } from 'lucide-react'
+import { FolderX, Network, Sparkles } from 'lucide-react'
 import { cn } from '@localixai/mini-app-sdk/ui/classes'
-import type { PublishMessageContext } from '@localixai/mini-app-sdk/ui'
 import { Button } from '@localixai/kit/button'
 import { LoadingHint } from '@localixai/kit/empty-hint'
 import { StateNotice } from '@localixai/kit/state-notice'
@@ -11,7 +10,6 @@ import { fileId } from '../shared/ids'
 import { LENS_KINDS, type CodeCard } from '../shared/lens'
 import type { NodeSummaryView, ViewNode } from '../shared/view'
 import type { LevelCrumb } from './Breadcrumbs'
-import { graphMessageContext } from './bindings'
 import { GraphCanvas } from './canvas/GraphCanvas'
 import { FirstBuild } from './FirstBuild'
 import { Inspector } from './inspector/Inspector'
@@ -23,9 +21,9 @@ import { useGraph } from './useGraph'
 import { usePaneWidth } from './usePaneWidth'
 
 /**
- * The map of this chat's project: one row of navigation, the level on the canvas, the inspector
- * at the side, the quiet facts underneath. Publishes exactly what is on screen as the agent's
- * context and clears it the moment the tab is not the one being looked at.
+ * The map of this project's code: one row of navigation, the level on the canvas, the inspector
+ * at the side, the quiet facts underneath. The agent reads what is on screen through
+ * `code_graph_view` (inspect), which asks this tab for its camera.
  */
 const INSPECTOR_KEY = 'code-graph:inspector-open'
 /** Below this the inspector floats over the map instead of taking a column from it. */
@@ -41,26 +39,11 @@ function readInspectorOpen(): boolean {
   }
 }
 
-export function Workspace({
-  active = true,
-  publishMessageContext,
-}: {
-  active?: boolean
-  publishMessageContext?: PublishMessageContext
-}) {
+export function Workspace({ active = true }: { active?: boolean }) {
   const graph = useGraph(active)
   const { snapshot } = graph
   const [paneRef, wide] = usePaneWidth<HTMLDivElement>(SIDE_BY_SIDE_PX)
   const [inspectorOpen, setInspectorOpen] = useState(readInspectorOpen)
-
-  useEffect(() => {
-    if (!active || !snapshot) {
-      publishMessageContext?.(null)
-      return
-    }
-    publishMessageContext?.(graphMessageContext(snapshot))
-    return () => publishMessageContext?.(null)
-  }, [active, snapshot, publishMessageContext])
 
   const toggleInspector = useCallback(() => {
     setInspectorOpen((open) => {
@@ -139,17 +122,17 @@ export function Workspace({
     [graph, snapshot?.view?.breadcrumb, lensTrail],
   )
 
-  // Opened in the chat this map belongs to (the tab's own session), never the one in front.
+  // Opened in the project this map belongs to (the tab's own), never the one in front.
   const openFile = useCallback(
     (card: CodeCard) => {
-      if (!graph.sessionId) return
+      if (!graph.projectId) return
       miniAppWorkspace.openFile({
-        sessionId: graph.sessionId,
+        projectId: graph.projectId,
         path: `${snapshot?.root ?? ''}/${card.node.path}`,
         line: card.startLine,
       })
     },
-    [graph.sessionId, snapshot?.root],
+    [graph.projectId, snapshot?.root],
   )
 
   // Escape clears the search and the selection from anywhere inside the map. The root is a group
@@ -168,12 +151,12 @@ export function Workspace({
     return () => rootElement.removeEventListener('keydown', listener)
   }, [rootElement])
 
-  if (!graph.sessionId) {
+  if (!graph.projectId) {
     return (
       <StateNotice
-        icon={MessageSquareOff}
-        title="No chat for this map"
-        body="The Code Graph maps the project of a chat. Open it from a chat to see that project."
+        icon={FolderX}
+        title="No project for this map"
+        body="The Code Graph maps a project's code. Open it in a project to see its map."
       />
     )
   }
@@ -268,7 +251,7 @@ export function Workspace({
             )}
           >
             <Inspector
-              sessionId={graph.sessionId}
+              projectId={graph.projectId}
               snapshot={snapshot}
               detail={selection}
               isLevel={

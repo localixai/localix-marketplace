@@ -121,7 +121,7 @@ describe('planChartCommand — wire payload → open + bus commands', () => {
 })
 
 const commandEvent = (over: Partial<MiniAppCommandEvent>): MiniAppCommandEvent => ({
-  sessionId: 's-1',
+  projectId: 's-1',
   active: true,
   payload: payload({ action: 'set_timeframe', timeframe: '4h' }),
   commandId: `cmd-${Math.random()}`,
@@ -130,7 +130,7 @@ const commandEvent = (over: Partial<MiniAppCommandEvent>): MiniAppCommandEvent =
 })
 
 describe('handleChartCommandEvent — the sink + placement policy', () => {
-  test('a command opens/focuses the chart IN the issuing chat and publishes its state changes', () => {
+  test('a command opens/focuses the chart IN the issuing project and publishes its state changes', () => {
     const opened: unknown[] = []
     const unregister = registerInspectorHandler((req) => opened.push(req))
     const received: ChartControlCommand[] = []
@@ -152,16 +152,16 @@ describe('handleChartCommandEvent — the sink + placement policy', () => {
     }
   })
 
-  test("chat A's agent command never reaches chat B's chart of the same market", () => {
-    // Both chats hold BTC. Keyed by market alone, A's `set_timeframe` also moved B's chart.
+  test("project A's agent command never reaches project B's chart of the same market", () => {
+    // Both projects hold BTC. Keyed by market alone, A's `set_timeframe` also moved B's chart.
     const unregister = registerInspectorHandler(() => {})
     const tabId = tradingChartTabId('public:hyperliquid', 'BTC/USDC:USDC')
     const inA: ChartControlCommand[] = []
     const inB: ChartControlCommand[] = []
-    const offA = chartControlBus.subscribe('chat-a', tabId, (c) => inA.push(c))
-    const offB = chartControlBus.subscribe('chat-b', tabId, (c) => inB.push(c))
+    const offA = chartControlBus.subscribe('project-a', tabId, (c) => inA.push(c))
+    const offB = chartControlBus.subscribe('project-b', tabId, (c) => inB.push(c))
     try {
-      handleChartCommandEvent(commandEvent({ sessionId: 'chat-a', active: false }))
+      handleChartCommandEvent(commandEvent({ projectId: 'project-a', active: false }))
       expect(inA).toEqual([{ type: 'set_timeframe', timeframe: '4h' }])
       expect(inB).toEqual([])
     } finally {
@@ -171,16 +171,16 @@ describe('handleChartCommandEvent — the sink + placement policy', () => {
     }
   })
 
-  test('a BACKGROUND chat’s command opens in THAT chat, never the one on screen', () => {
-    // The chart is a session tab: opening it in the issuing chat cannot put it in front of the
-    // chat being read, and skipping the open dropped the command once the bus buffer expired.
+  test('a BACKGROUND project’s command opens in THAT project, never the one on screen', () => {
+    // The chart is a project tab: opening it in the issuing project cannot put it in front of the
+    // project being read, and skipping the open dropped the command once the bus buffer expired.
     const opened: unknown[] = []
     const unregister = registerInspectorHandler((req) => opened.push(req))
     const received: ChartControlCommand[] = []
     const tabId = tradingChartTabId('public:hyperliquid', 'BTC/USDC:USDC')
     const unsubscribe = chartControlBus.subscribe('s-background', tabId, (c) => received.push(c))
     try {
-      handleChartCommandEvent(commandEvent({ active: false, sessionId: 's-background' }))
+      handleChartCommandEvent(commandEvent({ active: false, projectId: 's-background' }))
       expect(opened).toHaveLength(1)
       expect(opened[0]).toMatchObject({ workKind: 'trading:chart', scope: 's-background' })
       expect(received).toEqual([{ type: 'set_timeframe', timeframe: '4h' }])
@@ -209,7 +209,7 @@ describe('handleChartCommandEvent — snapshot (read-only round-trip)', () => {
   const snapshotEvent = (over: Partial<MiniAppCommandEvent>): MiniAppCommandEvent =>
     commandEvent({ payload: payload({ action: 'snapshot' }), ...over })
 
-  test('replies with the tab state and NEVER opens/focuses — even from the active session', () => {
+  test('replies with the tab state and NEVER opens/focuses — even from the active project', () => {
     const opened: unknown[] = []
     const unregister = registerInspectorHandler((req) => opened.push(req))
     const tabId = tradingChartTabId('public:hyperliquid', 'BTC/USDC:USDC')

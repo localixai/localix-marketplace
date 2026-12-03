@@ -24,7 +24,7 @@ import { ConfirmDialog } from '@localixai/kit/confirm-dialog'
 import { saveJSON } from '@localixai/mini-app-sdk/ui/storage'
 import type { RequestInfo } from '../backend/contracts'
 import type { useEnvironments } from './model/useEnvironments'
-import { useRequests, type RequestsState } from './model/useRequests'
+import { useRequests } from './model/useRequests'
 import { useRequestActions } from './model/useRequestActions'
 import { filterRequests, GROUP_MODES, persisted, SORT_MODES } from './model/sidebarModes'
 import { RequestsHeaderActions } from './ui/RequestsHeaderActions'
@@ -37,32 +37,25 @@ import { RequestRow } from './ui/RequestRow'
 import { RequestTree } from './ui/RequestTree'
 
 export function RestApiSidebar({
-  sessionId,
+  projectId,
   activeName,
   onSelect,
   environments: environmentState,
   onManageEnvironments,
-  onRequestsStateChange,
 }: {
-  /** The chat whose project's collection this lists — the workspace tab's session. */
-  sessionId: string
+  /** The project whose collection this lists — the workspace tab's own. */
+  projectId: string
   /** The request the workspace is showing — the row that reads as selected. */
   activeName?: string
   /** Move the workspace onto a request. Every path that MINTS one selects it too. */
   onSelect: (name?: string) => void
   environments: ReturnType<typeof useEnvironments>
   onManageEnvironments: () => void
-  /** Reuse the navigator's single fetch stream for workspace-level agent context. */
-  onRequestsStateChange?: (state: RequestsState) => void
 }) {
-  const { requests, folders, loading, error, refresh } = useRequests(sessionId)
+  const { requests, folders, loading, error, refresh } = useRequests(projectId)
   const { refresh: refreshEnvironments } = environmentState
   const [filter, setFilter] = useState('')
   const [importOpen, setImportOpen] = useState(false)
-
-  useEffect(() => {
-    onRequestsStateChange?.({ requests, folders, loading, error })
-  }, [error, folders, loading, onRequestsStateChange, requests])
 
   // Files can disappear outside this pane (agent/delete, git update, editor). Never leave the
   // request half pointing at a raw `request_not_found` after the navigator has reconciled.
@@ -125,7 +118,7 @@ export function RestApiSidebar({
     remove,
     manage,
   } = useRequestActions({
-    sessionId,
+    projectId,
     requests,
     activeName,
     onSelect,
@@ -136,24 +129,24 @@ export function RestApiSidebar({
   const renderRow = (request: RequestInfo, displayName?: string) => (
     <RequestRow
       key={request.name}
-      sessionId={sessionId}
+      projectId={projectId}
       request={request}
       displayName={displayName}
       busy={!!pending[request.name]}
       active={request.name === activeName}
       onOpen={() => onSelect(request.name)}
-      onOpenInTab={() => openRestRequestTab(sessionId, request.name)}
+      onOpenInTab={() => openRestRequestTab(projectId, request.name)}
       onDelete={() => setConfirmDelete(request.name)}
       onDuplicate={() =>
         manage(request.name, () =>
-          restApi.duplicate(sessionId, request.name).then((dup) => {
+          restApi.duplicate(projectId, request.name).then((dup) => {
             onSelect(dup.name)
           }),
         )
       }
       onRename={(to) =>
         manage(request.name, () =>
-          restApi.rename(sessionId, request.name, to).then((renamed) => {
+          restApi.rename(projectId, request.name, to).then((renamed) => {
             if (activeName === request.name) onSelect(renamed.name)
           }),
         )
@@ -229,7 +222,7 @@ export function RestApiSidebar({
                 // so this is the same route the rename box uses, and it reports a clash the same way.
                 onMove={(from, to) =>
                   manage(from, () =>
-                    restApi.rename(sessionId, from, to).then((moved) => {
+                    restApi.rename(projectId, from, to).then((moved) => {
                       if (activeName === from) onSelect(moved.name)
                     }),
                   )
@@ -283,7 +276,7 @@ export function RestApiSidebar({
       />
 
       <ImportDialog
-        sessionId={sessionId}
+        projectId={projectId}
         open={importOpen}
         onOpenChange={setImportOpen}
         onImported={async (res) => {

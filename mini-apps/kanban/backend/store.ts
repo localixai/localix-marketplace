@@ -10,7 +10,7 @@ import {
 } from '../shared/contracts'
 
 /**
- * One chat's board on disk, and the one place its writes are ordered and announced.
+ * One project's board on disk, and the one place its writes are ordered and announced.
  *
  * Three failures shape it:
  *

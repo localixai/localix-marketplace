@@ -1,6 +1,6 @@
 # Code Graph
 
-Code Graph is a navigable map of a chat's project: directories, files and symbols joined by their
+Code Graph is a navigable map of a project's code: directories, files and symbols joined by their
 imports, calls and inheritance. Use it to orient in an unfamiliar codebase, to see what depends on
 something before you change it, or to follow how one part of the code reaches another.
 
@@ -20,7 +20,7 @@ something before you change it, or to follow how one part of the code reaches an
 
 | Operation               | How                                                                       | Boundary                                                         |
 | ----------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| Open the map            | **Code Graph** in the rail overflow, or ask the agent about the code      | One map per chat; it maps the chat's project directory.          |
+| Open the map            | **Code Graph** in the rail overflow, or ask the agent about the code      | One map per project; it maps the project's directory.            |
 | Move between levels     | Click a folder or file once; use the breadcrumb to climb to an ancestor   | A folder shows up to 6 of its children inside it.                |
 | Revisit a place         | Use Back and Forward beside the breadcrumb, or Alt+← and Alt+→            | Restores the level, selection and call trail.                    |
 | Move the camera         | Scroll or two fingers pan; pinch or ⌘/Ctrl + scroll zoom; Shift+1 fits    | Large levels open at reading scale; Shift+0 or the % shows 100%. |
@@ -32,7 +32,7 @@ something before you change it, or to follow how one part of the code reaches an
 | Find a symbol           | `/` focuses search; it ranks exact names first, then what more code uses  | Matching is lexical over names and paths.                        |
 | Filter                  | The filter menu toggles edge kinds and dependencies outside the project   | Filters change what is drawn, never the layout.                  |
 | Open the source         | **Open** in the inspector opens the file at the symbol's line             | —                                                                |
-| Share it with the agent | Automatic: the tab publishes the level and selection as the chat context  | Replaced on every move, cleared when the tab is not in view.     |
+| Share it with the agent | The agent asks the open tab with `code_graph_view` (inspect)              | It reads the level, selection and visible nodes, nothing more.   |
 
 In a code card, drag over the source to select text and copy it with ⌘C/Ctrl+C. The **Copy code**
 button in the header copies the visible source without line numbers or navigation labels. If the
@@ -40,7 +40,7 @@ card is truncated, open the source in the editor to access the remaining lines.
 
 The agent can narrow `code_graph_search` to a file or directory with `scope`. Showing a target with
 `code_graph_show` requires unambiguous references; `mode: "lens"` opens up to six declaration cards,
-while `mode: "map"` highlights nodes at their level. Each chat controls its own tab.
+while `mode: "map"` highlights nodes at their level. The agent controls the project's map.
 
 `code_graph_view` reads the visible tab's level, call trail, selection, zoom and visible node ids.
 It can focus drawn nodes, fit the board, zoom, pan by screen fractions, or frame a board rectangle.
@@ -73,7 +73,7 @@ accept:
    the repository's `.git/info/exclude` and the global excludes file (`core.excludesFile`, else
    `~/.config/git/ignore`), so it needs neither git nor ripgrep. Dependency and build directories
    (`node_modules`, `dist`, `.venv`, …) are always skipped. An open map hears file changes in the
-   chat's project and re-indexes about a second and a half after them; edits under skipped
+   project and re-indexes about a second and a half after them; edits under skipped
    directories and `.git` do not trigger a walk.
 2. **Extraction** parses each file with tree-sitter compiled to WebAssembly and records its symbols,
    imports, call sites and bases. A file whose size and modification time are unchanged is not read

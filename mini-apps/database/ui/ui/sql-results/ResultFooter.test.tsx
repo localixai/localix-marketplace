@@ -13,7 +13,7 @@ describe('ResultFooter', () => {
 
     expect(html).toContain('50 of 125 rows')
     expect(html).toContain('18 ms')
-    // The result reaches the chat on its own; the footer offers no drag grip.
+    // The footer offers no drag grip.
     expect(html).not.toContain('Drag')
     expect(html).not.toContain('rounded-full')
     expect(html).not.toContain('bg-surface-raised')

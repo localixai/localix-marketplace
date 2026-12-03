@@ -21,12 +21,12 @@ afterAll(async () => {
 })
 
 /**
- * The item is drawn per chat, and both Reader tab kinds are session kinds. Opened without a
- * session, the host had to guess one — and a book revealed from chat A's titlebar landed in
- * whichever chat was in front. These cases pin that every open names the item's own chat, and that
- * an item with no chat offers nothing rather than guessing.
+ * The item is drawn per project, and both Reader tab kinds are project kinds. Opened without a
+ * project, the host had to guess one — and a book revealed from project A's titlebar landed in
+ * whichever project was in front. These cases pin that every open names the item's own project,
+ * and that an item with no project offers nothing rather than guessing.
  */
-async function renderItem(sessionId: string | null) {
+async function renderItem(projectId: string | null) {
   const opened: MiniAppWorkItemRequest[] = []
   const snapshot = {
     items: { 'reader:book:a': { kind: 'reader:book', id: 'reader:book:a', title: 'Dune' } },
@@ -41,7 +41,7 @@ async function renderItem(sessionId: string | null) {
   } as unknown as MiniAppUiRuntime)
   let latest: StatusItemState | null = null
   function Probe() {
-    const value = useReaderStatusItem(sessionId)
+    const value = useReaderStatusItem(projectId)
     // Read by the test once the commit is done, not written while rendering.
     useEffect(() => {
       latest = value
@@ -59,22 +59,22 @@ async function renderItem(sessionId: string | null) {
   return { item: () => latest as StatusItemState | null, opened, cleanup }
 }
 
-test('every open names the chat the item is drawn for', async () => {
-  const { item, opened, cleanup } = await renderItem('chat-a')
+test('every open names the project the item is drawn for', async () => {
+  const { item, opened, cleanup } = await renderItem('project-a')
   try {
     item()!.onClick?.()
     const library = item()!.menu?.find((entry) => 'id' in entry && entry.id === 'library')
     ;(library as { onSelect: () => void }).onSelect()
     expect(opened).toMatchObject([
-      { workKind: 'reader:book', id: 'reader:book:a', scope: 'chat-a' },
-      { workKind: 'reader:workspace', id: 'reader:workspace', scope: 'chat-a' },
+      { workKind: 'reader:book', id: 'reader:book:a', scope: 'project-a' },
+      { workKind: 'reader:workspace', id: 'reader:workspace', scope: 'project-a' },
     ])
   } finally {
     await cleanup()
   }
 })
 
-test('without a chat there is no item — nothing to guess a session for', async () => {
+test('without a project there is no item — nothing to guess one for', async () => {
   const { item, cleanup } = await renderItem(null)
   try {
     expect(item()).toBeNull()

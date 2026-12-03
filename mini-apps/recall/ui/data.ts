@@ -12,7 +12,6 @@ import {
 } from 'react'
 import { useStoreSnapshot } from '@localixai/mini-app-sdk/ui/store-snapshot'
 import { MiniAppApiError, miniAppApiFetch, unwrapMiniAppResponse } from '@localixai/mini-app-sdk/ui/transport'
-import { useWorkItemSessionId } from '@localixai/mini-app-sdk/ui/work-item-session'
 import {
   api,
   pathOf,
@@ -40,8 +39,6 @@ export interface CallOptions<K extends JsonRoute> {
   params?: Record<string, string>
   query?: QueryOf<K>
   body?: BodyOf<K>
-  /** The work item's chat, for the routes that ask the decision model. */
-  sessionId?: string | null
 }
 
 export const messageOf = (error: unknown, fallback = 'Something went wrong.'): string =>
@@ -59,8 +56,7 @@ export async function call<K extends JsonRoute>(
   name: K,
   options: CallOptions<K> = {},
 ): Promise<ResponseOf<K>> {
-  const query = { ...(options.query as object | undefined), sessionId: options.sessionId }
-  const path = pathOf(name, options.params, query as Record<string, string | undefined>)
+  const path = pathOf(name, options.params, options.query as Record<string, string | undefined>)
   const init: RequestInit = { method: api[name].method }
   if (options.body !== undefined) {
     init.body = JSON.stringify(options.body)
@@ -88,7 +84,6 @@ interface Shared {
   revision: number
   /** Re-read the revision now, after this screen wrote. */
   bump: () => void
-  sessionId: string | null
   active: boolean
 }
 const DataContext = createContext<Shared | null>(null)
@@ -101,10 +96,9 @@ export function useShared(): Shared {
 
 /** Holds the revision every read keys on. The screen mounts it once. */
 export function DataProvider({ active, children }: { active: boolean; children: ReactNode }) {
-  const sessionId = useWorkItemSessionId()
   const snapshot = useStoreSnapshot({
     miniApp: APP,
-    sessionId: null,
+    projectId: null,
     path: pathOf('revision'),
     schema: revisionSchema,
     intervalMs: null,
@@ -114,19 +108,17 @@ export function DataProvider({ active, children }: { active: boolean; children: 
   const revision = snapshot.snapshot?.revision ?? 0
   const bump = snapshot.refresh
   const value = useMemo(
-    () => ({ revision, bump, sessionId, active }),
-    [revision, bump, sessionId, active],
+    () => ({ revision, bump, active }),
+    [revision, bump, active],
   )
   return createElement(DataContext.Provider, { value }, children)
 }
 
-/** `call` bound to the work item's chat, for writes and one-off reads made from a handler. */
+/** `call` for writes and one-off reads made from a handler. */
 export function useCall() {
-  const { sessionId } = useShared()
   return useCallback(
-    <K extends JsonRoute>(name: K, options: CallOptions<K> = {}) =>
-      call(name, { sessionId, ...options }),
-    [sessionId],
+    <K extends JsonRoute>(name: K, options: CallOptions<K> = {}) => call(name, options),
+    [],
   )
 }
 
@@ -157,12 +149,11 @@ export function useRead<K extends JsonRoute>(
   const [again, setAgain] = useState(0)
   const latest = useRef(options)
   latest.current = options
-  const sessionId = options.sessionId === undefined ? shared.sessionId : options.sessionId
-  const key = JSON.stringify([name, options.params, options.query, sessionId])
+  const key = JSON.stringify([name, options.params, options.query])
   useEffect(() => {
     if (!enabled || !shared.active) return
     let live = true
-    call(name, { ...latest.current, sessionId })
+    call(name, latest.current)
       .then((value) => {
         if (!live) return
         setData(value)
@@ -182,7 +173,7 @@ export function useRead<K extends JsonRoute>(
     return () => {
       live = false
     }
-  }, [key, name, sessionId, shared.revision, shared.active, enabled, again])
+  }, [key, name, shared.revision, shared.active, enabled, again])
   const refresh = useCallback(() => setAgain((n) => n + 1), [])
   return { data, error, gone, loading: enabled && answered !== key && data === null, refresh }
 }

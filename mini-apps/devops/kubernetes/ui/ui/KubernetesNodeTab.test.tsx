@@ -46,7 +46,7 @@ test('ignores a snapshot for another node instead of showing stale details', () 
   expect(html).not.toContain('v1.32.0')
 })
 
-test('related pod rows stay draggable without restoring a Link column', () => {
+test('related pod rows open without restoring a Link column', () => {
   const pod = {
     name: 'api-0',
     namespace: 'apps',
@@ -56,7 +56,8 @@ test('related pod rows stay draggable without restoring a Link column', () => {
     createdAt: '2026-07-28T00:00:00Z',
   } as KubePod
   const html = renderToStaticMarkup(<RelatedPodRow pod={pod} context="local" showNamespace />)
-  expect(html).toContain('role="listitem" draggable="true"')
+  expect(html).toContain('role="listitem"')
+  expect(html).not.toContain('draggable="true"')
   expect(html).toContain('apps · Running')
   expect(html).not.toContain('data-resource-column="link"')
 })

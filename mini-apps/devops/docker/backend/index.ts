@@ -5,8 +5,8 @@
  * API when the daemon is directly reachable, the CLI as the compatibility fallback, re-probed so a
  * daemon started after the app is picked up. It is contributed as a `BackendSubsystem`.
  * The boot-time loader
- * (`loadMiniAppBackends`) mounts the route (`/rpc/docker`), registers the resource
- * (`localix://resource/docker`) + global-search providers, and calls `onShutdown` on shutdown.
+ * (`loadMiniAppBackends`) mounts the route (`/rpc/docker`), registers the global-search provider
+ * (its hits are `localix://resource/docker` links the UI anchor opens), and calls `onShutdown`.
  *
  * It contributes NO agent tool. `docker_inspect` wrapped read verbs of a CLI the agent
  * already runs through `bash`, and paid ~220 tokens of schema on every request to do it.
@@ -17,9 +17,7 @@
  */
 import { createDockerService } from './service'
 import { createDockerRoutes } from './routes'
-import { createDockerResourceProvider } from './resource-provider'
 import { createDockerSearchProvider } from './search-provider'
-import { createDockerContextProvider } from './context-provider'
 import { createLazyDockerBackend } from './backend-selection'
 import { createDockerEventsHub, type DockerEventsHub } from './events-stream'
 import {
@@ -54,8 +52,6 @@ export async function register(): Promise<MiniAppRegistration> {
       {
         id: 'devops:docker',
         routeMount: { path: '/rpc/docker', app: createDockerRoutes(service) },
-        resourceProvider: createDockerResourceProvider(service),
-        contextProviders: [createDockerContextProvider(service)],
         searchProvider: createDockerSearchProvider({
           listContainers: () =>
             service

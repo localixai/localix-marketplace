@@ -10,20 +10,15 @@ type Items = Collection<Item, (typeof itemsSpec)['input']['shape']>
  * where things stand, so the agent can tell the person in one sentence.
  *
  * Rules every tool here keeps:
- * - `mutates` and `classify` say what it changes: `host` for the app's own data.
- * - `executionMode: 'sequential'` for a tool that writes; reads may run in parallel.
+ * - `mutates` and `classify` say what it changes: `host` for the app's own data. The host turns
+ *   them into the MCP tool's annotations, and the agent's harness decides whether to ask.
  * - `isError: true` only for a call that did nothing because the input was wrong.
  */
 export function createTools(ctx: MiniAppContext, items: Items) {
   const { z } = ctx
   const list = async () => describeForAgent(await items.list())
-  const write = {
-    executionMode: 'sequential',
-    mutates: true,
-    classify: () => ({ effect: 'host' as const }),
-    permissionPaths: () => [],
-  } as const
-  const read = { executionMode: 'parallel', mutates: false, permissionPaths: () => [] } as const
+  const write = { mutates: true, classify: () => ({ effect: 'host' as const }) } as const
+  const read = { mutates: false } as const
   const notFound = {
     content: 'No item has that id. Read template_list_items for the ids.',
     isError: true,
@@ -33,7 +28,6 @@ export function createTools(ctx: MiniAppContext, items: Items) {
       ...write,
       name: 'template_add_item',
       label: 'Add an item',
-      activeVerb: 'Adding',
       description: 'Add one item: a title and an optional note. Answers with the whole list.',
       // The shared schema with descriptions added: the agent is shown the limits the list keeps.
       inputSchema: itemInputSchema.extend({
@@ -48,7 +42,6 @@ export function createTools(ctx: MiniAppContext, items: Items) {
       ...read,
       name: 'template_list_items',
       label: 'List items',
-      activeVerb: 'Reading the list',
       description: 'Read every item with its id, open ones first.',
       inputSchema: z.object({}),
       async execute() {
@@ -59,7 +52,6 @@ export function createTools(ctx: MiniAppContext, items: Items) {
       ...write,
       name: 'template_update_item',
       label: 'Change an item',
-      activeVerb: 'Changing',
       description:
         'Change one item by its id: its title, its note, or whether it is done. Fields left out stay as they are.',
       inputSchema: itemInputSchema.partial().extend({ id: z.string().min(1) }),
@@ -73,7 +65,6 @@ export function createTools(ctx: MiniAppContext, items: Items) {
       ...write,
       name: 'template_remove_item',
       label: 'Remove an item',
-      activeVerb: 'Removing',
       description: 'Remove one item by its id. Answers with the whole list.',
       inputSchema: z.object({ id: z.string().min(1) }),
       async execute(_toolCallId, { id }) {
@@ -85,7 +76,6 @@ export function createTools(ctx: MiniAppContext, items: Items) {
       ...read,
       name: 'template_find_items',
       label: 'Find items',
-      activeVerb: 'Searching the list',
       description:
         'Find items by meaning ("the one about the dentist"). Empty while the embedding model is not ready: then list the items instead.',
       inputSchema: z.object({ query: z.string().min(1).describe('What to look for.') }),

@@ -3,15 +3,13 @@ import { ActivityOrb } from '@localixai/kit/activity-orb'
 import { Button } from '@localixai/kit/button'
 import { GameProblem, GameStatus } from '@localixai/kit/game-status'
 import { cn } from '@localixai/mini-app-sdk/ui/classes'
-import { OTHER_OPPONENT } from '@localixai/mini-app-sdk/opponent'
 
-import { owesAgentShot, type Opponent, type PlayerView } from '../../shared/game'
+import { owesAgentShot, type PlayerView } from '../../shared/game'
 import {
   announcement,
   elapsed,
   headline,
   nextOpener,
-  opponentName,
   scoreLine,
   shotSentence,
 } from './copy'
@@ -25,7 +23,7 @@ export const PATIENCE_MS = 30_000
  * - {@link TurnStatus} — the two lines beside the controls: whose shot, how long the agent has been
  *   aiming, and the last shot fired with the score at this table.
  * - {@link TurnProblem} — what stopped the game, over the top of the boards: a failed request, an
- *   opponent that did not answer, a shot that is taking too long, each with its way out.
+ *   agent that did not answer, a shot that is taking too long, each with its way out.
  * - {@link GameOver} — the card that rises when a game ends, with the result and the next game.
  *   The boards stay visible behind it, and the agent's whole fleet is shown on them.
  *
@@ -43,7 +41,7 @@ export function TurnStatus({ view, now }: { view: PlayerView; now: number }) {
         title={headline(view)}
         suffix={thinking && waiting ? `· ${elapsed(now - Date.parse(waiting.since))}` : undefined}
         // The last thing that happened, so a glance tells the story; the tallies show the rest.
-        detail={`${last ? shotSentence(last, view) : 'Fleets are placed — fire at the agent’s waters.'}${scoreLine(view.record)}`}
+        detail={`${last ? shotSentence(last) : 'Fleets are placed — fire at the agent’s waters.'}${scoreLine(view.record)}`}
       />
       {/* Heard, not seen: the shot just fired and what it means, once per change. */}
       <p aria-live="polite" className="sr-only">
@@ -60,7 +58,6 @@ export function TurnProblem({
   sending,
   onRetry,
   onRemind,
-  onOpponent,
 }: {
   view: PlayerView
   now: number
@@ -68,7 +65,6 @@ export function TurnProblem({
   sending: boolean
   onRetry: () => void
   onRemind: () => void
-  onOpponent: (opponent: Opponent) => void
 }) {
   if (error)
     return (
@@ -90,33 +86,15 @@ export function TurnProblem({
       Ask again
     </Button>
   )
-  if (waiting?.status === 'unreachable') {
-    const other = OTHER_OPPONENT[view.opponent ?? 'agent']
+  if (waiting?.status === 'unreachable')
     return (
-      <GameProblem
-        title={`${opponentName(view)} did not fire`}
-        description={waiting.reason}
-        actions={
-          <>
-            {askAgain}
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => onOpponent(other.opponent)}
-              disabled={sending}
-            >
-              {other.label}
-            </Button>
-          </>
-        }
-      />
+      <GameProblem title="The agent did not fire" description={waiting.reason} actions={askAgain} />
     )
-  }
   if (waiting === null || now - Date.parse(waiting.since) < PATIENCE_MS) return null
   return (
     <GameProblem
       role="status"
-      title={`${opponentName(view)} is taking a while`}
+      title="The agent is taking a while"
       description="Ask again to wake it, or keep waiting."
       actions={askAgain}
     />

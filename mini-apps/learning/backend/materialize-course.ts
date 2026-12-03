@@ -1,14 +1,14 @@
 import type { LearningCourse } from '../shared/contracts'
 import type { LoadedCourseBundle } from './course-bundle'
-import type { SessionCourseState } from './course-state'
+import type { ProjectCourseState } from './course-state'
 import { lessons, lessonUnlocked, stepUnlocked } from '../shared/progression'
 import { stepRevision } from './step-revision'
 
 export function materializeCourse(
-  sessionId: string,
+  projectId: string,
   bundlePath: string,
   bundle: LoadedCourseBundle,
-  state: SessionCourseState | null,
+  state: ProjectCourseState | null,
 ): LearningCourse {
   const all = lessons(bundle)
   const lessonIds = new Set(all.map((lesson) => lesson.id))
@@ -27,7 +27,7 @@ export function materializeCourse(
     ...bundle.outline,
     version: 4,
     id: bundle.id,
-    sessionId,
+    projectId,
     bundlePath,
     modules: bundle.modules,
     createdAt: state?.createdAt ?? now,

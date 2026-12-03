@@ -1,12 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 
 import type { Market } from '../../backend/contracts'
-import { acceptedDragKind, registerDom } from '@localixai/kit/testing'
-import {
-  MESSAGE_BINDING_MIME,
-  composerDropHint,
-  readMessageBindingDrag,
-} from '@localixai/mini-app-sdk/ui/message-binding-drag'
+import { registerDom } from '@localixai/kit/testing'
 
 let teardown: () => Promise<void>
 
@@ -28,31 +23,8 @@ const MARKET: Market = {
   limits: {},
 }
 
-function fakeDataTransfer() {
-  const store = new Map<string, string>()
-  let dragImageSet = false
-  return {
-    effectAllowed: 'none',
-    setData(type: string, value: string) {
-      store.set(type, value)
-    },
-    getData(type: string) {
-      return store.get(type) ?? ''
-    },
-    get types() {
-      return [...store.keys()]
-    },
-    setDragImage() {
-      dragImageSet = true
-    },
-    get dragImageSet() {
-      return dragImageSet
-    },
-  } as unknown as DataTransfer & { types: string[]; dragImageSet: boolean }
-}
-
-describe('Trading market → agent link contract', () => {
-  test('makes the market row a canonical resource drag and preserves its favourite action', async () => {
+describe('a market row', () => {
+  test('opens its chart, and its favourite action toggles without opening it', async () => {
     const React = await import('react')
     const { act } = React
     const { createRoot } = await import('react-dom/client')
@@ -67,7 +39,6 @@ describe('Trading market → agent link contract', () => {
       await act(async () => {
         root.render(
           <PublicMarketRow
-            connectionId="public:hyperliquid"
             market={MARKET}
             favourite={false}
             onOpen={() => {
@@ -81,61 +52,19 @@ describe('Trading market → agent link contract', () => {
         )
       })
 
-      const row = host.querySelector<HTMLElement>('[data-market-resource-uri]')!
-      const marketButton = Array.from(row.querySelectorAll<HTMLButtonElement>('button')).find(
+      const favouriteButton = host.querySelector<HTMLButtonElement>('[data-market-row-action]')!
+      const marketButton = Array.from(host.querySelectorAll<HTMLButtonElement>('button')).find(
         (button) => !button.hasAttribute('data-market-row-action'),
       )!
-      const favouriteButton = row.querySelector<HTMLButtonElement>('[data-market-row-action]')!
-      expect(row.getAttribute('draggable')).toBe('true')
-      expect(row.dataset.marketResourceUri).toBe(
-        'localix://resource/trade/public%3Ahyperliquid/markets/BTC%2FUSDC%3AUSDC',
-      )
+      // Nothing about a market row is dragged into the chat any more.
+      expect(host.querySelector('[draggable="true"]')).toBeNull()
 
-      const transfer = fakeDataTransfer()
-      await act(async () => {
-        marketButton.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
-        const event = new Event('dragstart', { bubbles: true, cancelable: true })
-        Object.defineProperty(event, 'dataTransfer', { value: transfer })
-        marketButton.dispatchEvent(event)
-        expect(event.defaultPrevented).toBe(false)
-      })
-
-      expect(transfer.types).toContain(MESSAGE_BINDING_MIME)
-      expect(acceptedDragKind(transfer.types, { messageBinding: true, attach: false })).toBe(
-        'resource',
-      )
-      expect(composerDropHint('resource')).toBe('Link resource to message')
-      expect(transfer.effectAllowed).toBe('copy')
-      expect(transfer.getData('text/plain')).toBe(
-        '@resource:localix://resource/trade/public%3Ahyperliquid/markets/BTC%2FUSDC%3AUSDC',
-      )
-      expect(transfer.dragImageSet).toBe(true)
-      expect(readMessageBindingDrag(transfer)?.target).toMatchObject({
-        kind: 'resource',
-        label: 'BTC/USDC:USDC',
-        uri: 'localix://resource/trade/public%3Ahyperliquid/markets/BTC%2FUSDC%3AUSDC',
-      })
-      expect(document.documentElement.dataset.localixAgentLinkDrag).toBe('resource')
-
-      await act(async () => {
-        const event = new Event('dragend', { bubbles: true })
-        Object.defineProperty(event, 'dataTransfer', { value: transfer })
-        marketButton.dispatchEvent(event)
-      })
-      expect(document.documentElement.dataset.localixAgentLinkDrag).toBeUndefined()
-
-      const blockedTransfer = fakeDataTransfer()
-      await act(async () => {
-        favouriteButton.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
-        const event = new Event('dragstart', { bubbles: true, cancelable: true })
-        Object.defineProperty(event, 'dataTransfer', { value: blockedTransfer })
-        favouriteButton.dispatchEvent(event)
-        expect(event.defaultPrevented).toBe(true)
-        favouriteButton.click()
-      })
+      await act(async () => favouriteButton.click())
       expect(favouriteToggles).toBe(1)
       expect(opens).toBe(0)
-      expect(blockedTransfer.types).toHaveLength(0)
+
+      await act(async () => marketButton.click())
+      expect(opens).toBe(1)
     } finally {
       await act(async () => root.unmount())
       host.remove()

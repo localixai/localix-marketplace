@@ -1,11 +1,11 @@
 # Use Source Control
 
-Source Control reads and changes Git repositories from a chat's working directory. Use it to inspect
+Source Control reads and changes Git repositories from a project's working directory. Use it to inspect
 diffs, stage work, commit, manage branches and stashes, and synchronize tracking remotes without
 leaving the workspace.
 
-**Scope:** Git is the only backend. Every operation targets the chat the Git tab or control belongs
-to, or one repository discovered beneath that chat's working directory.
+**Scope:** Git is the only backend. Every operation targets the project the Git tab or control belongs
+to, or one repository discovered beneath that project's working directory.
 
 ![Reviewing the release readiness changes in a local demo repository alongside the working-tree summary and commit controls](assets/review--2026-10-08.png)
 
@@ -53,9 +53,9 @@ behavior.
 
 ## How it works
 
-The API resolves the working directory of the session the request names. If that directory is inside
-a repository, operations run at its nearest repository root and can affect files outside the session
-subfolder. An optional repository root must match a repository found beneath that directory, so a
+The API resolves the working directory of the project the request names. If that directory is
+inside a repository, operations run at its nearest repository root and can affect files outside the
+project subfolder. An optional repository root must match a repository found beneath that directory, so a
 request cannot redirect an operation to an unrelated server path.
 
 Repository discovery scans breadth-first to four directory levels and returns at most 200
@@ -63,17 +63,16 @@ repositories. It skips hidden, dependency, build, coverage, target, and vendor d
 repository found below the scan root becomes a boundary and is not searched for further nested
 repositories.
 
-The Git tab belongs to the chat it was opened from and always shows that chat's repository, even
-after you switch to another chat. A chat's repository is read while that chat's pane is focused and
-while its Git tab is visible. It refreshes about two seconds after files change in the chat's
-project — a branch switch or a `git add` in the terminal included — and when the session's project
-changes, the window regains focus, or a run ends. A change made while the surface is hidden is read
-when it shows again.
+The Git tab belongs to the project it was opened from and always shows that project's repository,
+even after you switch to another project. A project's repository is read while its workspace is
+shown and while its Git tab is visible. It refreshes about two seconds after files change in the
+project — a branch switch or a `git add` in the terminal included — and when the window regains
+focus. A change made while the surface is hidden is read when it shows again.
 
-For a local project a slow two-minute poll is only a backstop; for a remote session, or when the
-file watcher is unavailable, it polls every 6 seconds during a run or pending directory resolution
-and every 30 seconds while idle. Non-repositories keep the idle discovery probe, so a new repository
-appears automatically after `git init` without reopening the chat. The changed-file pill appears
+For a local project a slow two-minute poll is only a backstop; for a remote project, or when the
+file watcher is unavailable, it polls every 6 seconds during pending directory resolution and every
+30 seconds otherwise. Non-repositories keep the idle discovery probe, so a new repository appears
+automatically after `git init` without reopening the project. The changed-file pill appears
 only when there are uncommitted changes; the branch control remains available for a clean
 repository.
 
@@ -107,14 +106,13 @@ A failed later step does not undo earlier successful Git commands.
 
 | Control                 | Default                                                            | Effect                                                                              |
 | ----------------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
-| Source Control access   | Title-bar action or **Open Source Control** in the command palette | The title-bar action appears when its session resolves to a Git repository          |
+| Source Control access   | Title-bar action or **Open Source Control** in the command palette | The title-bar action appears when its project resolves to a Git repository          |
 | Commit shortcut         | `Mod+Enter`                                                        | Runs Commit or Amend from the focused commit box; configurable in keyboard settings |
-| Inline completion route | Off                                                                | Completes commit text when the route is enabled and a provider/model resolves       |
 | GitHub pull requests    | Unavailable without `gh` authentication                            | Run `gh auth login`; the repository must also resolve through a GitHub remote       |
 
 ## Limits
 
-- Source Control requires an open session and the Git executable. The backend-neutral contracts do
+- Source Control requires an open project and the Git executable. The backend-neutral contracts do
   not provide another version-control implementation.
 - Ahead and behind counts come from local tracking refs. They can remain stale until Fetch
   completes.
@@ -135,7 +133,7 @@ A failed later step does not undo earlier successful Git commands.
 ## Related guides
 
 - [Workspace](https://localix.ai/docs/features--workspace)
-- [Sessions and projects](https://localix.ai/docs/features--sessions-and-projects)
+- [Projects](https://localix.ai/docs/features--sessions-and-projects)
 
 ## Source of truth
 

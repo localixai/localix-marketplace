@@ -2,7 +2,7 @@ import { lazy, Suspense } from 'react'
 import { Gauge } from 'lucide-react'
 
 import type { MiniAppUiHost, WorkItemLike } from '@localixai/mini-app-sdk/ui'
-import { useWorkItemSessionId } from '@localixai/mini-app-sdk/ui/work-item-session'
+import { useWorkItemProjectId } from '@localixai/mini-app-sdk/ui/work-item-project'
 import { EmptyHint, LoadingHint } from '@localixai/kit/empty-hint'
 import type { DockerResourceView } from '../docker/ui/model/dockerView'
 import type { K8sResourceView } from '../kubernetes/ui/model/viewState'
@@ -17,14 +17,14 @@ const DevOpsWorkspaceLazy = lazy(() =>
 )
 
 /**
- * The workspace is a session kind. Its rows open container and pod tabs whose Exec shells into a
- * chat's terminal; as one global tab it opened them for whichever chat was on screen, so a click
- * in a workspace kept for chat A put the tab — and its shell — in chat B. It now acts for the chat
- * the host says it belongs to, and without one it has nowhere to open anything.
+ * The workspace is a project kind. Its rows open container and pod tabs whose Exec shells into a
+ * project's terminal; as one global tab it opened them for whichever project was on screen, so a
+ * click in a workspace kept for project A put the tab — and its shell — in project B. It acts for
+ * the project the host says it belongs to, and without one it has nowhere to open anything.
  */
 function DevOpsWorkspaceBody({ item, visible }: { item: WorkItemLike; visible: boolean }) {
-  const sessionId = useWorkItemSessionId()
-  if (!sessionId) return <EmptyHint>Open the DevOps workspace from a chat.</EmptyHint>
+  const projectId = useWorkItemProjectId()
+  if (!projectId) return <EmptyHint>Open the DevOps workspace in a project.</EmptyHint>
   const area = item.payload?.area
   const dockerResource = item.payload?.dockerResource
   const kubernetesResource = item.payload?.kubernetesResource

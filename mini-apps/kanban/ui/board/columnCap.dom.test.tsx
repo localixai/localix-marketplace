@@ -81,7 +81,7 @@ async function harness() {
   const tasks = board()
   let api: ReturnType<typeof useKanbanDrag> | undefined
   function Probe() {
-    const drag = useKanbanDrag('s1', tasks, tasks, async (moves) => void sent.push(moves))
+    const drag = useKanbanDrag(tasks, tasks, async (moves) => void sent.push(moves))
     React.useEffect(() => {
       api = drag
     })
@@ -174,7 +174,7 @@ describe('a quick move is one request the rules allow', () => {
       {
         method: 'POST',
         path: '/rpc/kanban/moves',
-        sessionId: 's1',
+        projectId: 's1',
         body: { moves: [{ id: 'LX-1', status: 'ready', sortOrder: 8 }] },
       },
     ])

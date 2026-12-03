@@ -1,4 +1,4 @@
-import { useEffect, useState, type Dispatch, type RefObject, type SetStateAction } from 'react'
+import { useEffect, useState, type RefObject } from 'react'
 import { acknowledgeInline } from '@localixai/mini-app-sdk/ui'
 import { loadJSON } from '@localixai/mini-app-sdk/ui/storage'
 
@@ -58,7 +58,6 @@ export function useReaderDocumentLoading({
   initialChapter,
   onUnreadable,
   clearSelection,
-  setVisiblePassage,
   position,
   articleRef,
 }: {
@@ -68,7 +67,6 @@ export function useReaderDocumentLoading({
   initialChapter: number | undefined
   onUnreadable: ((source: ReaderSource) => void) | undefined
   clearSelection: () => void
-  setVisiblePassage: Dispatch<SetStateAction<string>>
   position: Pick<
     ReaderPosition,
     'setScrollFraction' | 'pendingChapterFractionRef' | 'modeSwitchFractionRef'
@@ -144,7 +142,6 @@ export function useReaderDocumentLoading({
     let cancelled = false
     setLoading(true)
     clearSelection()
-    setVisiblePassage('')
     setScrollFraction(0)
     void readerApi
       .chapter(source, chapterIndex)
@@ -183,7 +180,6 @@ export function useReaderDocumentLoading({
     setLoadedChapterIndex,
     setLoading,
     setScrollFraction,
-    setVisiblePassage,
     source,
     sourceKey,
   ])

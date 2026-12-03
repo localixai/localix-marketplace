@@ -280,21 +280,6 @@ test('an import that fails keeps the person where they were and Try again sends 
   }
 })
 
-test('the agent is told which deck is open, how big it is, and what it holds', async () => {
-  const screen = await open({ filePreview: fx.ankiPreview({ withProgress: 40 }) })
-  try {
-    const told = JSON.stringify(screen.contexts.filter(Boolean).at(-1))
-    expect(told).toContain('An Anki deck is open: Learning Greek for Beginners, 2,524 cards')
-    expect(told).toContain('2,524 cards')
-    expect(told).not.toContain('5,048')
-    expect(told).toContain('with sound')
-    expect(told).toContain('review history')
-    expect(told).toContain(PATH)
-    expect(told).toContain('recall_import_file')
-  } finally {
-    await screen.unmount()
-  }
-})
 
 test('warnings keep the amber box and notices of the result stay muted; a result without notices still reads', async () => {
   const screen = await open({

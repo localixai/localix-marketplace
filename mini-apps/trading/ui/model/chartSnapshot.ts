@@ -15,14 +15,14 @@ import { loadIndicatorPrefsV2 } from './indicatorPrefs'
 import { loadTimeframe } from './timeframePref'
 
 export function buildChartSnapshot(
-  /** The chat whose agent asked — its chart of this market is the one that answers. */
-  sessionId: string,
+  /** The project whose agent asked — its chart of this market is the one that answers. */
+  projectId: string,
   tabId: string,
   connectionId: string,
   symbol: string,
   storage?: StorageReader,
 ): ChartSnapshotResult {
-  const state = chartStateStore.get(sessionId, tabId)
+  const state = chartStateStore.get(projectId, tabId)
   if (state) {
     return {
       mounted: state.mounted,

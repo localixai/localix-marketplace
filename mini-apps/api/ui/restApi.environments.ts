@@ -32,33 +32,33 @@ function environmentsMoved<T>(value: T): T {
 }
 
 export const environmentApi = {
-  async environments(sessionId: string, signal?: AbortSignal): Promise<EnvironmentInfo[]> {
+  async environments(projectId: string, signal?: AbortSignal): Promise<EnvironmentInfo[]> {
     return (
       await readOr<EnvironmentsResponse>(
-        await miniAppApiFetch(u(sessionId)`/environments`, { signal }),
+        await miniAppApiFetch(u(projectId)`/environments`, { signal }),
       )
     ).environments
   },
 
   /** Activate an environment; the empty name means "no environment" and deactivates all. */
-  async useEnvironment(sessionId: string, name: string): Promise<void> {
+  async useEnvironment(projectId: string, name: string): Promise<void> {
     // Inlined rather than held in a local: `restApi.scope.test.ts` reads this file and requires
     // every `fetch` to name the `u` builder outright, so a route can never quietly lose its
-    // sessionId behind a variable. Simple rule, unfoolable detector.
+    // projectId behind a variable. Simple rule, unfoolable detector.
     await readOr<{ ok: true }>(
       name === ''
-        ? await miniAppApiFetch(u(sessionId)`/environments/deactivate`, { method: 'POST' })
-        : await miniAppApiFetch(u(sessionId)`/environments/${enc(name)}/use`, { method: 'POST' }),
+        ? await miniAppApiFetch(u(projectId)`/environments/deactivate`, { method: 'POST' })
+        : await miniAppApiFetch(u(projectId)`/environments/${enc(name)}/use`, { method: 'POST' }),
     )
     API_ENVIRONMENTS.invalidate()
   },
 
   /** Create an environment. Blank name → `bad_request`, collision → `name_taken` (409). */
-  async createEnvironment(sessionId: string, input: EnvironmentCreate): Promise<EnvironmentInfo> {
+  async createEnvironment(projectId: string, input: EnvironmentCreate): Promise<EnvironmentInfo> {
     return environmentsMoved(
       (
         await readOr<{ environment: EnvironmentInfo }>(
-          await miniAppApiFetch(u(sessionId)`/environments`, {
+          await miniAppApiFetch(u(projectId)`/environments`, {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify(input),
@@ -70,14 +70,14 @@ export const environmentApi = {
 
   /** Replace an environment's whole variable list (PUT-replaces, like a request edit). */
   async updateEnvironment(
-    sessionId: string,
+    projectId: string,
     name: string,
     edit: EnvironmentEdit,
   ): Promise<EnvironmentInfo> {
     return environmentsMoved(
       (
         await readOr<{ environment: EnvironmentInfo }>(
-          await miniAppApiFetch(u(sessionId)`/environments/${enc(name)}`, {
+          await miniAppApiFetch(u(projectId)`/environments/${enc(name)}`, {
             method: 'PUT',
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify(edit),
@@ -87,19 +87,19 @@ export const environmentApi = {
     )
   },
 
-  async removeEnvironment(sessionId: string, name: string): Promise<void> {
+  async removeEnvironment(projectId: string, name: string): Promise<void> {
     environmentsMoved(
       await readOr<{ ok: true }>(
-        await miniAppApiFetch(u(sessionId)`/environments/${enc(name)}`, { method: 'DELETE' }),
+        await miniAppApiFetch(u(projectId)`/environments/${enc(name)}`, { method: 'DELETE' }),
       ),
     )
   },
 
-  async renameEnvironment(sessionId: string, name: string, to: string): Promise<EnvironmentInfo> {
+  async renameEnvironment(projectId: string, name: string, to: string): Promise<EnvironmentInfo> {
     return environmentsMoved(
       (
         await readOr<{ environment: EnvironmentInfo }>(
-          await miniAppApiFetch(u(sessionId)`/environments/${enc(name)}/rename`, {
+          await miniAppApiFetch(u(projectId)`/environments/${enc(name)}/rename`, {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify({ to }),
@@ -109,11 +109,11 @@ export const environmentApi = {
     )
   },
 
-  async duplicateEnvironment(sessionId: string, name: string): Promise<EnvironmentInfo> {
+  async duplicateEnvironment(projectId: string, name: string): Promise<EnvironmentInfo> {
     return environmentsMoved(
       (
         await readOr<{ environment: EnvironmentInfo }>(
-          await miniAppApiFetch(u(sessionId)`/environments/${enc(name)}/duplicate`, {
+          await miniAppApiFetch(u(projectId)`/environments/${enc(name)}/duplicate`, {
             method: 'POST',
           }),
         )

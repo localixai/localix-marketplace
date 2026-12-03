@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { onStoreWrite } from '@localixai/mini-app-sdk/backend'
 import {
-  TEST_CHAT,
+  TEST_PROJECT,
   callTool,
   requestRoute,
   testMiniAppContext,
@@ -9,15 +9,18 @@ import {
 import type { Card } from '../shared/model'
 import { register } from './index'
 
-/** The board of a chat as the screen reads it: the route takes the chat in the query. */
-async function cardsOf(app: ReturnType<typeof register>, sessionId = TEST_CHAT): Promise<Card[]> {
-  const answer = await requestRoute(app, 'GET', '/cards', undefined, { sessionId })
+/** The board of a project as the screen reads it: the route takes the project in the query. */
+async function cardsOf(
+  app: ReturnType<typeof register>,
+  projectId = TEST_PROJECT,
+): Promise<Card[]> {
+  const answer = await requestRoute(app, 'GET', '/cards', undefined, { projectId })
   return (answer.json as { items: Card[] }).items
 }
 
 /**
  * The backend tested through what the agent and the screen do, on one store: the agent's tools and
- * the screen's routes, each in the chat they belong to.
+ * the screen's routes, each in the project they belong to.
  */
 describe('Example board', () => {
   test('what the agent adds is on the screen, starting in the Backlog', async () => {
@@ -62,7 +65,13 @@ describe('Example board', () => {
     await callTool(app, 'example_board_add_card', { title: 'Plan', points: 5, assignee: 'Maya' })
     const [{ id }] = await cardsOf(app)
 
-    await requestRoute(app, 'PATCH', `/cards/${id}`, { stage: 'doing' }, { sessionId: TEST_CHAT })
+    await requestRoute(
+      app,
+      'PATCH',
+      `/cards/${id}`,
+      { stage: 'doing' },
+      { projectId: TEST_PROJECT },
+    )
     expect(await cardsOf(app)).toEqual([
       expect.objectContaining({ stage: 'doing', points: 5, assignee: 'Maya' }),
     ])
@@ -83,21 +92,21 @@ describe('Example board', () => {
     expect(writes.length).toBeGreaterThan(0)
   })
 
-  test('each chat has its own board', async () => {
+  test('each project has its own board', async () => {
     await using ctx = await testMiniAppContext({ name: 'example-board' })
     const app = register(ctx)
-    await callTool(app, 'example_board_add_card', { title: 'Here' }, { sessionId: 'chat-a' })
-    await callTool(app, 'example_board_add_card', { title: 'There' }, { sessionId: 'chat-b' })
+    await callTool(app, 'example_board_add_card', { title: 'Here' }, { projectId: 'project-a' })
+    await callTool(app, 'example_board_add_card', { title: 'There' }, { projectId: 'project-b' })
 
-    expect((await cardsOf(app, 'chat-a')).map((card) => card.title)).toEqual(['Here'])
-    expect((await cardsOf(app, 'chat-b')).map((card) => card.title)).toEqual(['There'])
-    const [{ id }] = await cardsOf(app, 'chat-a')
-    // A card id from another chat is not a card here.
+    expect((await cardsOf(app, 'project-a')).map((card) => card.title)).toEqual(['Here'])
+    expect((await cardsOf(app, 'project-b')).map((card) => card.title)).toEqual(['There'])
+    const [{ id }] = await cardsOf(app, 'project-a')
+    // A card id from another project is not a card here.
     const missed = await callTool(
       app,
       'example_board_move_card',
       { id, stage: 'done' },
-      { sessionId: 'chat-b' },
+      { projectId: 'project-b' },
     )
     expect(missed).toEqual({ text: expect.stringContaining('No card has that id'), isError: true })
   })

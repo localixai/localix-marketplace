@@ -82,7 +82,7 @@ export function ConnectionWorkspace({ s }: { s: ExplorerState }) {
             <Button
               size="xs"
               variant="ghost"
-              onClick={() => newConsoleFor(s.sessionId, connection)}
+              onClick={() => newConsoleFor(s.projectId, connection)}
             >
               <SquareTerminal className="size-3" />
               New query

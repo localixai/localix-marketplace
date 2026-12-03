@@ -7,8 +7,7 @@ import {
 } from './game'
 
 /**
- * The table as TEXT for the agent — tool results, the wake that asks for its move, and the context
- * the view publishes. Every sentence is built from a {@link PlayerView}, never from the stored game,
+ * The table as TEXT for the agent — tool results and the wake that asks for its move. Every sentence is built from a {@link PlayerView}, never from the stored game,
  * so no text can carry a move its reader may not see yet.
  */
 
@@ -16,7 +15,7 @@ import {
 export const shortDigest = (digest: string) => `${digest.slice(0, 8)}…`
 
 /**
- * The running score at this table, from the agent's side — so a woken turn knows how this chat's
+ * The running score at this table, from the agent's side — so a woken turn knows how this project's
  * rounds went without reading them back from a transcript that checkpoints may have folded.
  */
 export function recordLine(record: GameRecord): string | null {
@@ -47,29 +46,8 @@ export function roundLine(view: PlayerView): string {
   return `Round ${round.number}: the user opens. The board wakes you after they have chosen.`
 }
 
-/** Who fills the other side, in the third person: "the agent", "the decision model". */
-const opponentOf = (view: Pick<PlayerView, 'opponent'>) =>
-  view.opponent === 'decision' ? 'the decision model' : 'the agent'
-
-/** The score in neutral words, for a reader who does not play at this table. */
-function neutralScore(view: PlayerView, them: string): string | null {
-  const { won, lost, draw } = view.record
-  if (won + lost + draw === 0) return null
-  return `Score: the user ${won}, ${them} ${lost}, draws ${draw}.`
-}
-
-/**
- * Everything the agent needs to act. While the decision model holds the side, the agent does not
- * play: it is told so, with the score, and nothing about the round in play.
- */
+/** Everything the agent needs to act. */
 export function describeForAgent(view: PlayerView): string {
-  if (view.opponent === 'decision')
-    return [
-      'Rock Paper Scissors — the user against the decision model. You do not play at this table; the user can switch the opponent back to you on the table.',
-      neutralScore(view, 'the decision model'),
-    ]
-      .filter((line) => line !== null)
-      .join('\n')
   const previous = view.round.outcome === null ? view.history.at(-1) : undefined
   return [
     'Rock Paper Scissors — the user against you.',
@@ -80,30 +58,3 @@ export function describeForAgent(view: PlayerView): string {
     .filter((line) => line !== null)
     .join('\n')
 }
-
-/**
- * The table as the PERSON sees it, for a message they send beside it — read by the agent, so it
- * names the person's own move only once the round has revealed it.
- */
-export function describeForChat(view: PlayerView): string {
-  const round = view.round
-  const revealed = round.outcome !== null
-  const theirs = theirMove(round)
-  const them = opponentOf(view)
-  const lines = [`Rock Paper Scissors — round ${round.number}, the user against ${them}.`]
-  if (revealed && round.mine && theirs) {
-    const verdict =
-      round.outcome === 'draw' ? 'a draw' : round.outcome === 'won' ? 'the user won' : `${them} won`
-    lines.push(`The user played ${round.mine}, ${them} played ${theirs} — ${verdict}.`)
-  } else {
-    lines.push(round.mine ? 'The user has chosen (sealed).' : 'The user has not chosen yet.')
-    lines.push(
-      round.theirs ? `${capital(them)}’s move is sealed.` : `${capital(them)} has not moved yet.`,
-    )
-  }
-  const score = neutralScore(view, them)
-  if (score) lines.push(score)
-  return lines.join('\n')
-}
-
-const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)

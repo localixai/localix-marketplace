@@ -1,13 +1,13 @@
 {
   "name": "resume",
   "displayName": "Resumes",
-  "version": "0.1.0",
-  "description": "Structured resumes with a shared editor, revision-safe agent tools and section context.",
+  "version": "0.2.0",
+  "description": "Structured resumes per project with a shared editor and revision-safe agent tools.",
   "author": {
     "name": "Localix"
   },
   "license": "MIT",
-  "apiVersion": 1,
+  "apiVersion": 3,
   "category": "content",
   "tags": ["resume", "cv", "templates", "pdf-export"],
   "icon": "./icon.svg",

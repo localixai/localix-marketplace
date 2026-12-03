@@ -39,7 +39,7 @@ export function SelectionBar({
   space,
   ids,
   entered,
-  sessionId,
+  projectId,
   commit,
   onEdit,
   reading,
@@ -49,7 +49,7 @@ export function SelectionBar({
   space: SpaceDocument
   ids: readonly string[]
   entered: string | null
-  sessionId: string
+  projectId: string
   commit: (ops: readonly SpaceOp[]) => void
   onEdit: (id: string) => void
   reading: BoardReading
@@ -152,7 +152,7 @@ export function SelectionBar({
             size="sm"
             aria-label="Open"
             tooltip="Open"
-            onClick={() => view.open?.(read.props, sessionId)}
+            onClick={() => view.open?.(read.props, projectId)}
           >
             <ExternalLink className="size-3.5" />
           </IconButton>

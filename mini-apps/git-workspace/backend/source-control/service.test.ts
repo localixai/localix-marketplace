@@ -102,7 +102,7 @@ describe('getWorkspace', () => {
   test('a focus that no longer exists falls back instead of blanking the panel', async () => {
     const { backend } = fakeBackend()
     // `/repo/gone` is not among the discovered repos, so the scoped resolve
-    // fails closed — the panel must still get the session's own repo.
+    // fails closed — the panel must still get the project's own repo.
     const service = createSourceControlService({
       resolveCwd: async (_u, _s, repoRoot) =>
         repoRoot === undefined ? '/repo/a' : repoRoot === '/repo/a' ? '/repo/a' : null,
@@ -116,7 +116,7 @@ describe('getWorkspace', () => {
     expect(workspace.activeRepo).toBe('/repo/a')
   })
 
-  test('a repo-less session answers with the empty envelope, not a throw', async () => {
+  test('a repo-less project answers with the empty envelope, not a throw', async () => {
     const { backend } = fakeBackend()
     const service = createSourceControlService({
       resolveCwd: async () => null,
@@ -131,7 +131,7 @@ describe('getWorkspace', () => {
   })
 })
 
-// At startup the host may not have bound the session's directory yet. Answering that with a bare
+// At startup the host may not have bound the project's directory yet. Answering that with a bare
 // `isRepo: false` made the panel say "Not a git repository" and stop polling, so the verdict
 // stuck until a remount. The two answers must be distinguishable.
 describe('a directory that is not resolved yet is not "not a repo"', () => {

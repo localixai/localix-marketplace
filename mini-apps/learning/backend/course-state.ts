@@ -1,5 +1,5 @@
 /**
- * A course's per-session progress file, and the one-writer-at-a-time rule around it.
+ * A course's per-project progress file, and the one-writer-at-a-time rule around it.
  *
  * Every progress change is read → modify → write of this one file. Unordered, two quick step
  * completions (or the UI and the agent at once) both read the same `completedStepIds`, and the
@@ -16,7 +16,7 @@ import { stepRevision } from './step-revision'
 
 const STATE_FILE = '.learning-state.json'
 
-export interface SessionCourseState {
+export interface ProjectCourseState {
   version: 1
   createdAt: string
   updatedAt: string
@@ -29,9 +29,9 @@ export interface SessionCourseState {
   generation?: LearningCourse['generation']
 }
 
-function isSessionCourseState(value: unknown): value is SessionCourseState {
+function isProjectCourseState(value: unknown): value is ProjectCourseState {
   if (!value || typeof value !== 'object') return false
-  const state = value as Partial<SessionCourseState>
+  const state = value as Partial<ProjectCourseState>
   return (
     state.version === 1 &&
     typeof state.createdAt === 'string' &&
@@ -45,22 +45,22 @@ function isSessionCourseState(value: unknown): value is SessionCourseState {
   )
 }
 
-export async function readState(rootDir: string): Promise<SessionCourseState | null> {
+export async function readState(rootDir: string): Promise<ProjectCourseState | null> {
   try {
     const parsed: unknown = JSON.parse(await readFile(path.join(rootDir, STATE_FILE), 'utf8'))
-    return isSessionCourseState(parsed) ? parsed : null
+    return isProjectCourseState(parsed) ? parsed : null
   } catch {
     return null
   }
 }
 
-export async function writeState(rootDir: string, state: SessionCourseState): Promise<void> {
+export async function writeState(rootDir: string, state: ProjectCourseState): Promise<void> {
   // The SDK's unique temp name: this one was keyed on pid + millisecond, so two writes in the
   // same millisecond shared a temp file and one rename failed.
   await atomicWriteFile(path.join(rootDir, STATE_FILE), `${JSON.stringify(state, null, 2)}\n`)
 }
 
-export function stateOf(course: LearningCourse): SessionCourseState {
+export function stateOf(course: LearningCourse): ProjectCourseState {
   return {
     version: 1,
     createdAt: course.createdAt,
@@ -102,6 +102,6 @@ export function createKeyedQueue(): KeyedQueue {
   }
 }
 
-export function courseKey(userId: string, sessionId: string, courseId: string): string {
-  return `${userId}\0${sessionId}\0${courseId}`
+export function courseKey(userId: string, projectId: string, courseId: string): string {
+  return `${userId}\0${projectId}\0${courseId}`
 }

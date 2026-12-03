@@ -119,13 +119,13 @@ function CodeView({ props, editing, commit, stopEditing }: ElementViewProps<Code
 
 type FileProps = { path: string; line?: number }
 
-function FileView({ props, sessionId, stamp, missing }: ElementViewProps<FileProps>) {
+function FileView({ props, projectId, stamp, missing }: ElementViewProps<FileProps>) {
   const far = useZoomBelow(FAR)
   const name = baseName(props.path)
   const { Icon, color } = fileIcon(name)
-  const text = useFetched(`${props.path}\u0000${stamp}`, () => spaceApi.text(sessionId, props.path))
+  const text = useFetched(`${props.path}\u0000${stamp}`, () => spaceApi.text(projectId, props.path))
   const lines = text.data?.text ? text.data.text.replace(/\n$/u, '').split('\n').length : 0
-  const open = () => openPath(props, sessionId)
+  const open = () => openPath(props, projectId)
   return (
     <div className="flex h-full w-full flex-col">
       <CardHeader
@@ -173,10 +173,10 @@ function FileView({ props, sessionId, stamp, missing }: ElementViewProps<FilePro
 
 type FolderProps = { path: string }
 
-function FolderView({ props, sessionId, stamp, missing }: ElementViewProps<FolderProps>) {
+function FolderView({ props, projectId, stamp, missing }: ElementViewProps<FolderProps>) {
   const far = useZoomBelow(FAR)
   const listing = useFetched(`${props.path}\u0000${stamp}`, () =>
-    spaceApi.folder(sessionId, props.path),
+    spaceApi.folder(projectId, props.path),
   )
   const { Icon, color } = folderIcon(true)
   return (
@@ -185,7 +185,7 @@ function FolderView({ props, sessionId, stamp, missing }: ElementViewProps<Folde
         icon={<Icon className={cn('size-4 shrink-0', color)} />}
         name={`${baseName(props.path)}/`}
         folder={folderOf(props.path)}
-        onOpen={() => openPath(props, sessionId)}
+        onOpen={() => openPath(props, projectId)}
       />
       {missing ? (
         <Gone what="This folder" />
@@ -221,11 +221,11 @@ function FolderView({ props, sessionId, stamp, missing }: ElementViewProps<Folde
   )
 }
 
-// Opened in the chat whose board this is (the `sessionId` the contract hands every `open`), never
-// the one in front — a board kept open in another chat's tab put its files in that chat.
-const openPath = (props: { path: string; line?: number }, sessionId: string) =>
+// Opened in the project whose board this is (the `projectId` the contract hands every `open`),
+// never the one in front — a board kept open in another project's tab put its files there.
+const openPath = (props: { path: string; line?: number }, projectId: string) =>
   miniAppWorkspace.openFile({
-    sessionId,
+    projectId,
     path: props.path,
     ...(props.line ? { line: props.line } : {}),
   })

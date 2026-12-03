@@ -1,9 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
-import { resourceMessageBindingDraft, snippetMessageBindingDraft } from '@localixai/mini-app-sdk/ui'
-import { miniAppComposer } from '@localixai/mini-app-sdk/ui/runtime'
 
 import type { ReaderChapter, ReaderDocument, ReaderSource } from '../shared/contracts'
-import { readerChapterUri } from '../shared/resource-uri'
 import { readerApi } from './api'
 import { readerNotePreview, readerNoteReferenceStrength, sanitizeReaderHtml } from './model'
 import type { ReaderNotePopoverValue } from './ReaderNotePopover'
@@ -11,22 +8,18 @@ import type { ReaderNotePopoverValue } from './ReaderNotePopover'
 /** Footnote and endnote previews: the popover, its request sequencing and its ARIA wiring. */
 export function useReaderNotes({
   articleRef,
-  sessionId,
   source,
   sourceKey,
   document,
   chapter,
   loadedChapterIndex,
-  displayBookTitle,
 }: {
   articleRef: RefObject<HTMLElement | null>
-  sessionId: string
   source: ReaderSource
   sourceKey: string
   document: ReaderDocument | null
   chapter: ReaderChapter | null
   loadedChapterIndex: number
-  displayBookTitle: string
 }) {
   const [notePopover, setNotePopover] = useState<ReaderNotePopoverValue | null>(null)
   const noteRequestRef = useRef(0)
@@ -110,25 +103,6 @@ export function useReaderNotes({
     return true
   }
 
-  const attachNoteContext = () => {
-    if (!document || !notePopover?.preview) return
-    miniAppComposer.insert({
-      sessionId,
-      bindings: [
-        resourceMessageBindingDraft({
-          uri: readerChapterUri(source, notePopover.chapter),
-          label: `${displayBookTitle} · ${notePopover.chapterTitle}`,
-        }),
-        snippetMessageBindingDraft({
-          label: `${notePopover.preview.title} · ${notePopover.chapterTitle}`,
-          content: notePopover.preview.text,
-          language: 'text',
-        }),
-      ],
-    })
-    // The chips landing in the composer are the confirmation.
-  }
-
   // Another chapter or book has no note open: closed in the render that shows it, and any
   // preview still being fetched for the old one is dropped.
   const popoverScope = `${sourceKey}:${loadedChapterIndex}`
@@ -168,5 +142,5 @@ export function useReaderNotes({
     }
   }, [articleRef, chapter])
 
-  return { notePopover, closeNotePopover, openReaderNote, attachNoteContext }
+  return { notePopover, closeNotePopover, openReaderNote }
 }

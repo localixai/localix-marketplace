@@ -8,17 +8,16 @@
  *
  * The mini app contributes on two surfaces, and they are not redundant:
  *   tools   — what the MODEL can do (send a request, import a curl command).
- *   backend — what the USER can reach for: `@`-mention a saved request, find one in search, and
- *             have it captured into context before the turn starts. A tool can only answer a
- *             question the model already thought to ask.
+ *   backend — what the USER can reach for: the workbench's routes, search over saved requests,
+ *             and the stream that shows the agent's saves and sends in the open workbench.
  */
 
 import type { MiniAppContext, MiniAppRegistration } from '@localixai/mini-app-sdk/backend'
 import { createApiTool } from './api-tool'
-import { createRestContextProvider } from './context-provider'
-import { scopedRequestPort, createRestResourceProvider } from './resource-provider'
+import { scopedRequestPort } from './request-port'
 import { createRestRoutes } from './routes'
 import { createRestSearchProvider } from './search-provider'
+import { createApiWorkspaceFrames } from './workspace-stream'
 import { bindVault, getBindSecret, getResolveSecret, getStoreSecret } from './singleton'
 import { bindEnvironmentStateDir, collectionFor, environmentsFor } from './collection/for-scope'
 
@@ -38,18 +37,18 @@ export function register(ctx: MiniAppContext): MiniAppRegistration {
       : undefined,
   })
 
-  // Unscoped fallbacks are retained for hosts/tool invocations that do not carry a session id.
-  // Normal workbench, context and tool calls resolve the session-owned collection below.
+  // Unscoped fallbacks are retained for hosts/tool invocations that do not carry a project id.
+  // Normal workbench and tool calls resolve the project-owned collection below.
   const store = collectionFor(ctx.cwd)
   // The SDK's own per-mini-app directory — the mini app never constructs a `~/.localix` path.
   bindEnvironmentStateDir(ctx.stateDir)
   const environments = environmentsFor(ctx.cwd)
-  const port = scopedRequestPort(async (userId, sessionId) => {
-    if (!sessionId) return collectionFor(ctx.cwd)
+  const port = scopedRequestPort(async (userId, projectId) => {
+    if (!projectId) return collectionFor(ctx.cwd)
     const cwd =
-      (await host?.workspaceScope?.resolveSessionRoot(userId, sessionId).catch(() => null)) ??
+      (await host?.workspaceScope?.resolveProjectRoot(userId, projectId).catch(() => null)) ??
       ctx.cwd
-    return collectionFor(cwd, sessionId)
+    return collectionFor(cwd, projectId)
   })
   const resolveSecret = getResolveSecret()
   const send = {
@@ -70,15 +69,15 @@ export function register(ctx: MiniAppContext): MiniAppRegistration {
         storeSecret: getStoreSecret(),
         bindSecret: getBindSecret(),
         userId: ctx.userId,
-        resolveScope: async (sessionId) => {
-          const cwd = sessionId
+        resolveScope: async (projectId) => {
+          const cwd = projectId
             ? ((await host?.workspaceScope
-                ?.resolveSessionRoot(ctx.userId, sessionId)
+                ?.resolveProjectRoot(ctx.userId, projectId)
                 .catch(() => null)) ?? ctx.cwd)
             : ctx.cwd
           return {
-            store: collectionFor(cwd, sessionId),
-            environments: environmentsFor(cwd, sessionId),
+            store: collectionFor(cwd, projectId),
+            environments: environmentsFor(cwd, projectId),
           }
         },
       }),
@@ -98,9 +97,8 @@ export function register(ctx: MiniAppContext): MiniAppRegistration {
             send,
           }),
         },
-        resourceProvider: createRestResourceProvider(port),
         searchProvider: createRestSearchProvider(port),
-        contextProviders: [createRestContextProvider(port)],
+        wsFrames: createApiWorkspaceFrames(),
         // No onShutdown: the store holds no sockets or handles — its only resource is a file it
         // opens per write.
       },

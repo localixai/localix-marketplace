@@ -6,11 +6,11 @@ import { boardApi } from '../api/board-client'
 import { boardFeed } from '../api/board-stream'
 
 /**
- * ONE live mirror per chat's board, shared by every surface that shows it.
+ * ONE live mirror per project's board, shared by every surface that shows it.
  *
  * The board tab, the composer strip and each open task tab all want the same cards. A private
  * copy each meant one fetch and one stream per surface, and N components re-rendering on every
- * delta; so the mirror is module state keyed by session, refcounted rather than mounted, because
+ * delta; so the mirror is module state keyed by project, refcounted rather than mounted, because
  * its readers live in trees (a grid tab, the composer) with no common ancestor.
  *
  * What makes the mirror TRUE, in order:
@@ -61,8 +61,8 @@ export function applyBoardEvent(tasks: KanbanTask[], event: BoardEvent): KanbanT
   return next
 }
 
-function entryOf(sessionId: string): Entry {
-  let entry = entries.get(sessionId)
+function entryOf(projectId: string): Entry {
+  let entry = entries.get(projectId)
   if (!entry) {
     entry = {
       state: EMPTY,
@@ -71,7 +71,7 @@ function entryOf(sessionId: string): Entry {
       inFlight: new Set(),
       readQueued: false,
     }
-    entries.set(sessionId, entry)
+    entries.set(projectId, entry)
   }
   return entry
 }
@@ -81,16 +81,16 @@ function publish(entry: Entry, next: BoardState): void {
   for (const listener of Array.from(entry.listeners)) listener()
 }
 
-export function getBoardState(sessionId: string): BoardState {
-  return entries.get(sessionId)?.state ?? EMPTY
+export function getBoardState(projectId: string): BoardState {
+  return entries.get(projectId)?.state ?? EMPTY
 }
 
 /** Replace the cached cards — the optimistic path a drag or a quick move writes through. */
 export function setBoardTasks(
-  sessionId: string,
+  projectId: string,
   update: KanbanTask[] | ((prev: KanbanTask[]) => KanbanTask[]),
 ): void {
-  const entry = entryOf(sessionId)
+  const entry = entryOf(projectId)
   const tasks = typeof update === 'function' ? update(entry.state.tasks) : update
   if (tasks !== entry.state.tasks) publish(entry, { ...entry.state, tasks })
 }
@@ -99,19 +99,19 @@ export function setBoardTasks(
  * Show a card a write just answered with, without waiting for its stream echo — the same card the
  * echo will carry, so the two converge, and the `updatedAt` guard keeps an older echo out.
  */
-export function acceptTask(sessionId: string, task: KanbanTask): void {
-  setBoardTasks(sessionId, (prev) =>
-    applyBoardEvent(prev, { type: 'task.updated', sessionId, task }),
+export function acceptTask(projectId: string, task: KanbanTask): void {
+  setBoardTasks(projectId, (prev) =>
+    applyBoardEvent(prev, { type: 'task.updated', projectId, task }),
   )
 }
 
 /** Read the board again: after a refused write, a reconnect, or a failed first read. */
-export async function reconcileBoard(sessionId: string): Promise<void> {
-  const entry = entryOf(sessionId)
+export async function reconcileBoard(projectId: string): Promise<void> {
+  const entry = entryOf(projectId)
   const pending: BoardEvent[] = []
   entry.inFlight.add(pending)
   try {
-    const board = await boardApi.board(sessionId)
+    const board = await boardApi.board(projectId)
     const tasks = pending.reduce(applyBoardEvent, board.tasks)
     publish(entry, { tasks, error: null, settled: true })
   } catch (error) {
@@ -132,16 +132,16 @@ function onEvent(entry: Entry, event: BoardEvent): void {
 }
 
 /**
- * Watch one chat's board. The first watcher opens the stream and reads the board; the last one
+ * Watch one project's board. The first watcher opens the stream and reads the board; the last one
  * closes the stream and KEEPS the cards, so the next watcher paints from them while it re-reads.
  */
-export function subscribeBoard(sessionId: string, listener: () => void): () => void {
-  const entry = entryOf(sessionId)
+export function subscribeBoard(projectId: string, listener: () => void): () => void {
+  const entry = entryOf(projectId)
   entry.listeners.add(listener)
   if (entry.listeners.size === 1) {
-    entry.releaseStream = boardFeed.follow(sessionId, {
+    entry.releaseStream = boardFeed.follow(projectId, {
       frame: (event) => onEvent(entry, event),
-      reconnect: () => void reconcileBoard(sessionId),
+      reconnect: () => void reconcileBoard(projectId),
     })
     // One microtask, so React's development StrictMode probe can release its throwaway
     // watcher before it reaches the network — and one read however often it re-subscribed.
@@ -149,7 +149,7 @@ export function subscribeBoard(sessionId: string, listener: () => void): () => v
       entry.readQueued = true
       enqueueMicrotask(() => {
         entry.readQueued = false
-        if (entry.listeners.size > 0) void reconcileBoard(sessionId)
+        if (entry.listeners.size > 0) void reconcileBoard(projectId)
       })
     }
   }

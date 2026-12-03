@@ -131,36 +131,31 @@ describe('GET /requests', () => {
     expect(listed.requests.map((r) => r.name)).toEqual(['alpha-only'])
   })
 
-  test('two sessions in one project receive different request collections', async () => {
+  test('two projects on one working directory receive their own request collections', async () => {
     const alpha = createMemoryCollection([{ name: 'alpha-only', spec: saved('alpha-only').spec }])
     const beta = createMemoryCollection([{ name: 'beta-only', spec: saved('beta-only').spec }])
     const app = new Hono<MiniAppRouteContext>()
     app.route(
       '/rpc/api',
       createRestRoutes({
-        collection: (_cwd, sessionId) => (sessionId === 'session-a' ? alpha : beta),
+        collection: (_cwd, projectId) => (projectId === 'project-a' ? alpha : beta),
         environments: noEnvironments,
         resolveSecret: async () => 'RESOLVED_SECRET',
         send: { timeoutMs: 1000, maxBodyBytes: 1000, allowPrivateNetwork: false },
       }),
     )
-    const list = async (sessionId: string) => {
+    const list = async (projectId: string) => {
       const response = await app.request(
         '/rpc/api/requests',
         {},
-        {
-          userId: 'user-a',
-          sessionId,
-          projectId: 'same-project',
-          cwd: '/repos/shared',
-        },
+        { userId: 'user-a', projectId, cwd: '/repos/shared' },
       )
       return ((await response.json()) as { requests: { name: string }[] }).requests.map(
         (request) => request.name,
       )
     }
-    expect(await list('session-a')).toEqual(['alpha-only'])
-    expect(await list('session-b')).toEqual(['beta-only'])
+    expect(await list('project-a')).toEqual(['alpha-only'])
+    expect(await list('project-b')).toEqual(['beta-only'])
   })
 
   test('no saved requests is an empty list, not a 404', async () => {

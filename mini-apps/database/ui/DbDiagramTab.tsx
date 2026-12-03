@@ -8,15 +8,15 @@ import { DatabaseDiagram } from './ui/DatabaseDiagram'
 /** A first-class, connection-scoped ERD work item. Its canvas camera, focus and search
  * remain independent from every schema browser, table and console tab. */
 export function DbDiagramTab({
-  sessionId,
+  projectId,
   connectionId,
   connectionName,
   dialect,
   readonly,
   color,
 }: {
-  /** The chat this tab belongs to — where the tables it opens go. */
-  sessionId: string
+  /** The project this tab belongs to — where the tables it opens go. */
+  projectId: string
   connectionId: string
   connectionName: string
   dialect: DbDialect
@@ -39,7 +39,7 @@ export function DbDiagramTab({
   const openTable = useCallback(
     (target: { table: string; schema?: string }) =>
       openDbTable({
-        sessionId,
+        projectId,
         connectionId,
         connectionName,
         dialect,
@@ -48,7 +48,7 @@ export function DbDiagramTab({
         table: target.table,
         schema: target.schema,
       }),
-    [sessionId, color, connectionId, connectionName, dialect, readonly],
+    [projectId, color, connectionId, connectionName, dialect, readonly],
   )
 
   return <DatabaseDiagram connection={connection} schema={schema} onOpenTable={openTable} />

@@ -73,10 +73,6 @@ export class ReaderService {
     if (host?.media) this.media = host.media
   }
 
-  resolveSessionRoot(userId: string, sessionId: string): Promise<string | null> {
-    return this.workspaceScope?.resolveSessionRoot(userId, sessionId) ?? Promise.resolve(null)
-  }
-
   resolveProjectRoot(userId: string, projectId: string): Promise<string | null> {
     return this.workspaceScope?.resolveProjectRoot(userId, projectId) ?? Promise.resolve(null)
   }

@@ -66,7 +66,7 @@ export function useConnectionsTree(s: ExplorerState, connections: readonly DbCon
     dialect: connection.dialect,
     openTable: (table, schema, mode) =>
       openDbTable({
-        sessionId: s.sessionId,
+        projectId: s.projectId,
         connectionId: connection.id,
         connectionName: connectionDisplayName(connection),
         dialect: connection.dialect,
@@ -77,8 +77,8 @@ export function useConnectionsTree(s: ExplorerState, connections: readonly DbCon
         mode,
       }),
     insertColumn: (column) => {
-      openConsoleFor(s.sessionId, connection)
-      dbConsoleBus.send(s.sessionId, connection.id, { kind: 'insert-column', column })
+      openConsoleFor(s.projectId, connection)
+      dbConsoleBus.send(s.projectId, connection.id, { kind: 'insert-column', column })
     },
     viewDdl: (table, schema) => {
       readers.get(connection.id)?.loadTable(table, schema)
@@ -102,7 +102,7 @@ export function useConnectionsTree(s: ExplorerState, connections: readonly DbCon
       if (!connection) return
       if (row.kind !== 'connection') return activateObjectRow(row, contextFor(connection))
       s.selectConnection(connection)
-      openDbConnection(s.sessionId, connection)
+      openDbConnection(s.projectId, connection)
     },
     openRef: (row) => {
       const connection = byId(row.connectionId)
@@ -123,7 +123,7 @@ export function useConnectionsTree(s: ExplorerState, connections: readonly DbCon
     },
     newConsole: (connectionId) => {
       const connection = byId(connectionId)
-      if (connection) newConsoleFor(s.sessionId, connection)
+      if (connection) newConsoleFor(s.projectId, connection)
     },
     renameChange: (id, draft) => s.setEditing({ id, draft }),
     renameCommit: () => s.commitRename(),

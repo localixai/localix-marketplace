@@ -1,10 +1,10 @@
 import { lazy } from 'react'
 import { Grid3x3 } from 'lucide-react'
 import { LoadingHint } from '@localixai/kit/empty-hint'
-import { sessionGameUi } from '@localixai/mini-app-sdk/ui/session-game'
+import { projectGameUi } from '@localixai/mini-app-sdk/ui/project-game'
 
 import { APP } from '../shared/game'
-import { GAME_KIND, sessionOfGameUri } from '../shared/resource'
+import { GAME_KIND, isGameUri } from '../shared/resource'
 
 // The board's code loads when the first board opens, not with the app.
 const Workspace = lazy(() =>
@@ -12,12 +12,12 @@ const Workspace = lazy(() =>
 )
 
 /**
- * One board per chat (`sessionGameUi`): the work item with `scope: 'session'`, a launcher in the
- * rail's overflow, and the anchor that the new-game tool's link resolves through, so the board
- * opens in the chat the tool ran in. `agentContext` is what the agent is told while a board is
- * open. The returned function registers once per host, however often the runtime calls it.
+ * One board per project (`projectGameUi`): the work item with `scope: 'project'`, a launcher in
+ * the rail's overflow, and the anchor that the new-game tool's link resolves through
+ * (`isBoardUri`). `agentContext` describes the board and the tool that plays it. The returned
+ * function registers once per host, however often the runtime calls it.
  */
-export const registerUi = sessionGameUi({
+export const registerUi = projectGameUi({
   miniApp: APP,
   kind: GAME_KIND,
   title: 'Connect Four',
@@ -28,7 +28,7 @@ export const registerUi = sessionGameUi({
   loading: <LoadingHint>Opening Connect Four…</LoadingHint>,
   agentContext: {
     description:
-      'This chat’s Connect Four board. The user plays X (red); you play O (amber). When you owe a move, the board wakes this chat with the position.',
+      'This project’s Connect Four board. The user plays X (red); you play O (amber). When you owe a move, the board wakes the chat open in this project with the position.',
     tools: ['example_game'],
     nextSteps: [
       'On your turn, drop with example_game action "drop": the user sees the board.',
@@ -36,5 +36,5 @@ export const registerUi = sessionGameUi({
       'When the user asks to play or to start over, call example_game action "new_game".',
     ],
   },
-  sessionOf: sessionOfGameUri,
+  isBoardUri: isGameUri,
 })

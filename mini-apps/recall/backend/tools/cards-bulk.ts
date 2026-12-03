@@ -29,7 +29,6 @@ export function bulkCardTools(deps: ToolDeps) {
       ...write,
       name: 'recall_move_cards',
       label: 'Move cards',
-      activeVerb: 'Moving cards',
       description: 'Move notes (with all their cards) to a deck, by id or name (a new name makes it), or to the Inbox.',
       inputSchema: z.object({
         ids: idsField,
@@ -53,7 +52,6 @@ export function bulkCardTools(deps: ToolDeps) {
       ...write,
       name: 'recall_tag_cards',
       label: 'Tag cards',
-      activeVerb: 'Tagging cards',
       description: 'Add tags to notes, or remove tags from them. Other tags stay.',
       inputSchema: z.object({
         ids: idsField,
@@ -74,7 +72,6 @@ export function bulkCardTools(deps: ToolDeps) {
       ...write,
       name: 'recall_set_state',
       label: 'Pause, resume, skip or reset cards',
-      activeVerb: 'Updating cards',
       description:
         'pause (out of study until resumed), resume, skip-until-tomorrow, or reset-progress (back to new; their answer history is cleared) for every card of these notes.',
       inputSchema: z.object({
@@ -90,7 +87,6 @@ export function bulkCardTools(deps: ToolDeps) {
       ...remove,
       name: 'recall_remove_cards',
       label: 'Delete cards',
-      activeVerb: 'Deleting cards',
       description: 'Delete notes with all their cards and answer history. Only notes the person named.',
       inputSchema: z.object({ ids: idsField }),
       async execute(_id, { ids }) {
@@ -101,7 +97,6 @@ export function bulkCardTools(deps: ToolDeps) {
       ...write,
       name: 'recall_review_drafts',
       label: 'Accept or discard drafts',
-      activeVerb: 'Reviewing drafts',
       description:
         'Accept drafts (they become cards to study) or discard them: by ids, or every draft of a deck, or every draft when neither is given.',
       inputSchema: z.object({

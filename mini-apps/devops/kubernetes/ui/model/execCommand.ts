@@ -2,9 +2,9 @@ import { miniAppTerminal } from '@localixai/mini-app-sdk/ui/runtime'
 import { kubernetesApi } from '../api/kubernetesApi'
 
 export interface ExecPodTarget {
-  /** The chat whose terminal opens the shell — the pod tab's own session. `null` used to mean
-   *  "the chat on screen", so a pod tab of chat A opened its shell in chat B. */
-  sessionId: string
+  /** The project whose terminal opens the shell — the pod tab's own. `null` used to mean
+   *  "the one on screen", so a pod tab of project A opened its shell in project B. */
+  projectId: string
   pod: string
   namespace: string
   context?: string
@@ -28,7 +28,7 @@ export async function execIntoPod(target: ExecPodTarget): Promise<void> {
   )
   await miniAppTerminal.spawnCommand({
     command,
-    sessionId: target.sessionId,
+    projectId: target.projectId,
     title: `${target.pod} · Shell`,
   })
 }

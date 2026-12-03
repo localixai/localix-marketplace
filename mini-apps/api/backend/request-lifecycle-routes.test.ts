@@ -56,7 +56,7 @@ test.each([
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ to: 'New' }),
       },
-      { userId: 'u', projectId: 'p', cwd: '/fixture', sessionId: 'current' },
+      { userId: 'u', projectId: 'current', cwd: '/fixture' },
     )
     expect(res.status).toBe(refused ? 422 : 200)
     expect(listHistory('u', refused ? 'Old' : 'New', 'current')[0]).toBe(entry)

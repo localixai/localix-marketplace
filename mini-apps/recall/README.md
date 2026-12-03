@@ -1,7 +1,7 @@
 # Recall
 
-Spaced-repetition flashcards for Localix. Study on a calm, keyboard-first screen, and let the agent
-in your chat make cards from your notes and files, quiz you, explain what you missed and keep your
+Spaced-repetition flashcards for Localix. Study on a calm, keyboard-first screen, and let your agent
+make cards from your notes and files, quiz you, explain what you missed and keep your
 decks tidy. Recall schedules every review with FSRS, so you see a card just before you would forget
 it, and no sooner.
 
@@ -25,7 +25,7 @@ it, and no sooner.
   whenever you like. An Anki deck keeps what it shows, sound included.
 - **Sound.** A card can play its sounds: a button on the card, and a setting to play them by
   themselves while you study. Press R to hear the side in view again.
-- **Anki files open in Localix.** Open a `.apkg` or `.colpkg` from the file list or a chat and Recall
+- **Anki files open in Localix.** Open a `.apkg` or `.colpkg` from the file list and Recall
   shows what is inside (a few cards, the decks, what you already have) with an Import button.
 
 ![Studying a card](screenshots/study.png)
@@ -41,8 +41,8 @@ Recall gives the agent tools to read and change your cards, so you can work in p
 - "How am I doing this week? Which deck is hardest?"
 
 The agent makes cards as drafts unless you ask for them ready, and it never deletes cards, discards
-drafts or resets progress unless you name them. When the Recall tab is open, "this card" means the
-card you are looking at.
+drafts or resets progress unless you name them. The agent does not see the Recall screen: name the
+card you mean, and it finds it.
 
 ![Cards](screenshots/cards.png)
 
@@ -111,15 +111,14 @@ fast. Each write updates every open screen at once, with no polling. Each day st
 
 A session shows learning cards first, then reviews (the most forgotten first), then new cards up to
 the day's limit. Paused cards, drafts, cards skipped until tomorrow and the siblings of a card you
-answered today stay out of it. A card missed eight times is marked as a hard card, and the agent can
-offer to rewrite it.
+answered today stay out of it. A card missed eight times is marked as a hard card: **Rewrite the
+card** opens it for editing, and the agent can offer to rewrite it too.
 
 ## Privacy
 
 Everything stays on your computer, in the app's own data folder. Recall makes no network requests
-and has no account. Two optional features borrow the models you already use in Localix: suggesting a
-deck for Inbox cards and spotting similar cards use embeddings, and checking a typed answer (off by
-default) asks your chat model. Nothing leaves your computer for any other purpose.
+and has no account. Suggesting a deck for Inbox cards and spotting similar cards borrow the
+embeddings Localix already has. Nothing leaves your computer for any other purpose.
 
 ## Credits
 

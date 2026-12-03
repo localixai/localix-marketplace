@@ -1,6 +1,5 @@
 /** Row views for a connection's objects: schema, Tables/Views group, table, column, index. Each
  *  renders one flat row from the tree model; open state, selection and focus come in as props. */
-import type { DragEvent } from 'react'
 import {
   Circle,
   Clock,
@@ -14,12 +13,7 @@ import {
   Table2,
 } from 'lucide-react'
 import { cn } from '@localixai/mini-app-sdk/ui/classes'
-import {
-  createMessageBindingDraft,
-  setMessageBindingDrag,
-} from '@localixai/mini-app-sdk/ui/message-binding-drag'
 import { IconButton } from '@localixai/kit/icon-button'
-import { dbResourceUri } from '../../model/dbResourceUri'
 import { formatApproxCount } from '../../model/formatApproxCount'
 import { formatTtl } from '../../model/formatTtl'
 import type {
@@ -39,10 +33,6 @@ export interface RowViewProps<R> {
   tabIndex: 0 | -1
   selected: boolean
   actions: SchemaTreeActions
-}
-
-function dragInto(event: DragEvent, uri: string, label: string) {
-  setMessageBindingDrag(event.dataTransfer, createMessageBindingDraft('resource', uri, label))
 }
 
 export function SchemaRowView({
@@ -99,11 +89,7 @@ export function TableRowView({ row, tabIndex, selected, actions }: RowViewProps<
       tabIndex={tabIndex}
       selected={selected}
       actions={actions}
-      draggable
-      onDragStart={(event) =>
-        dragInto(event, dbResourceUri(row.connectionId, row.uriSchema, item.name), item.name)
-      }
-      title="Click to open data · use the chevron to expand columns · drag to link into chat"
+      title="Click to open data · use the chevron to expand columns"
     >
       <TreeChevron row={row} label={item.name} actions={actions} />
       {item.type === 'view' ? <Eye className={TREE_GLYPH} /> : <Table2 className={TREE_GLYPH} />}
@@ -152,15 +138,7 @@ export function ColumnRowView({ row, tabIndex, selected, actions }: RowViewProps
       selected={selected}
       actions={actions}
       leaf
-      draggable
-      onDragStart={(event) =>
-        dragInto(
-          event,
-          dbResourceUri(row.connectionId, row.uriSchema, row.table, column.name),
-          column.name,
-        )
-      }
-      title={`${column.dataType}${column.nullable ? '' : ' · NOT NULL'}${refTable ? ` · → ${refTable}` : ''} · drag to link into chat`}
+      title={`${column.dataType}${column.nullable ? '' : ' · NOT NULL'}${refTable ? ` · → ${refTable}` : ''}`}
     >
       {column.pk ? (
         <KeyRound className={cn(TREE_LEAF_GLYPH, 'text-status-warning')} />

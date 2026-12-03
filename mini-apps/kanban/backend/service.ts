@@ -1,5 +1,3 @@
-import { HUMAN_ASSIGNEE_ID } from '../shared/rules'
-import type { MiniAppAgentDirectory } from '@localixai/mini-app-sdk/backend'
 import type { z } from 'zod'
 
 import {
@@ -14,7 +12,7 @@ import {
   type UpdateKanbanTaskRequest,
 } from '../shared/contracts'
 import { BoardRefusal } from '../shared/errors'
-import type { KanbanActor } from '../shared/rules'
+import { resolveOwner, type KanbanActor } from '../shared/rules'
 import {
   applyMoves,
   createTask,
@@ -26,17 +24,15 @@ import {
 } from './operations'
 import { openBoardStore, type BoardStore } from './store'
 
-/** The board a call acts on: the chat it belongs to, and that chat's owner. */
-export interface BoardChat {
+/** The board a call acts on: the project it belongs to, and that project's owner. */
+export interface BoardProject {
   userId: string
-  sessionId: string
+  projectId: string
 }
 
 export interface BoardServiceDeps {
-  /** The session's mini app folder; the host rejects a session the user does not own. */
-  resolveDir: (userId: string, sessionId: string) => Promise<string>
-  /** The agents a card may be assigned to. Absent: a card cannot name one. */
-  agents?: MiniAppAgentDirectory
+  /** The project's mini app folder; the host rejects a project the user does not own. */
+  resolveDir: (userId: string, projectId: string) => Promise<string>
   now?: () => string
 }
 
@@ -50,76 +46,54 @@ function parseInput<S extends z.ZodType>(schema: S, raw: unknown): z.output<S> {
 }
 
 /**
- * The board's service: each write validates its input, resolves the assignment against the agent
- * registry, and runs as ONE operation behind the board's queue.
- *
- * The registry is asked BEFORE the queue is entered. It is an outside lookup that can be slow,
- * and a queue held across it would stall every other write to the board for its length.
+ * The board's service: each write validates its input, resolves the named owner (the project's
+ * agent or the person), and runs as ONE operation behind the board's queue.
  */
 export function createBoardService(deps: BoardServiceDeps) {
   const now = deps.now ?? (() => new Date().toISOString())
-  const storeOf = async (chat: BoardChat): Promise<BoardStore> =>
-    openBoardStore(await deps.resolveDir(chat.userId, chat.sessionId))
+  const storeOf = async (project: BoardProject): Promise<BoardStore> =>
+    openBoardStore(await deps.resolveDir(project.userId, project.projectId))
 
-  async function resolveAssignment(
-    chat: BoardChat,
-    reference: string | null | undefined,
-  ): Promise<Assignment | undefined> {
+  /** A named owner; an unknown one is the caller's to fix. */
+  function resolveAssignment(reference: string | null | undefined): Assignment | undefined {
     if (reference === undefined) return undefined
     if (reference === null) return { agentId: null, assignee: null }
-    if (!deps.agents)
-      throw new BoardRefusal(409, 'agents_unavailable', 'This board cannot assign agents here.')
-    const wanted = reference.trim()
-    // The person is not an agent and the directory does not list them: their id is the board's own.
-    if (wanted === HUMAN_ASSIGNEE_ID) return { agentId: HUMAN_ASSIGNEE_ID, assignee: 'you' }
-    const agents = await deps.agents.list(chat.userId, chat.sessionId)
-    const agent =
-      agents.find((candidate) => candidate.id === wanted) ??
-      agents.find((candidate) => candidate.name === wanted)
-    if (agent) return { agentId: agent.id, assignee: agent.name }
-    const available = agents.map((candidate) => `${candidate.name} (${candidate.id})`).join(', ')
+    const owner = resolveOwner(reference)
+    if (owner) return owner
     throw new BoardRefusal(
-      404,
-      'agent_unavailable',
-      `No agent "${reference}" here. ${available ? `Available: ${available}, or "${HUMAN_ASSIGNEE_ID}" for the person.` : 'No agents are available.'}`,
+      400,
+      'owner_unknown',
+      `No owner "${reference}". A card is assigned to "agent" (the project's agent) or "user" (the person).`,
     )
   }
 
-  /** A card handed to the person waits on them: tell them wherever they are. */
-  const tellHuman = (chat: BoardChat, task: KanbanTask) => {
-    if (task.agentId !== HUMAN_ASSIGNEE_ID) return
-    void deps.agents
-      ?.notifyHuman?.(chat.userId, chat.sessionId, {
-        key: `kanban:${task.id}`,
-        text: `${task.id} is assigned to you: ${task.title}`,
-      })
-      .catch(() => {})
-  }
-
-  const announce = (chat: BoardChat, type: 'task.created' | 'task.updated', task: KanbanTask) =>
-    ({ type, sessionId: chat.sessionId, task }) satisfies BoardEvent
+  const announce = (
+    project: BoardProject,
+    type: 'task.created' | 'task.updated',
+    task: KanbanTask,
+  ) => ({ type, projectId: project.projectId, task }) satisfies BoardEvent
 
   return {
-    async read(chat: BoardChat): Promise<KanbanBoard> {
-      return (await storeOf(chat)).read()
+    async read(project: BoardProject): Promise<KanbanBoard> {
+      return (await storeOf(project)).read()
     },
 
-    async get(chat: BoardChat, id: string): Promise<KanbanTask> {
-      return requireTask(await (await storeOf(chat)).read(), id)
+    async get(project: BoardProject, id: string): Promise<KanbanTask> {
+      return requireTask(await (await storeOf(project)).read(), id)
     },
 
     async create(
-      chat: BoardChat,
+      project: BoardProject,
       raw: CreateKanbanTaskRequest,
       origin: KanbanOrigin,
     ): Promise<KanbanTask> {
       const input = parseInput(createKanbanTaskSchema, raw)
-      const assignment = (await resolveAssignment(chat, input.agent)) ?? {
+      const assignment = resolveAssignment(input.agent) ?? {
         agentId: null,
         assignee: null,
       }
       const created = await (
-        await storeOf(chat)
+        await storeOf(project)
       ).update((board) => {
         const { board: next, task } = createTask(
           board,
@@ -139,26 +113,20 @@ export function createBoardService(deps: BoardServiceDeps) {
           origin,
           now(),
         )
-        return { board: next, events: [announce(chat, 'task.created', task)], result: task }
+        return { board: next, events: [announce(project, 'task.created', task)], result: task }
       })
-      tellHuman(chat, created)
       return created
     },
 
     async update(
-      chat: BoardChat,
+      project: BoardProject,
       id: string,
       raw: UpdateKanbanTaskRequest,
       actor: KanbanActor,
     ): Promise<KanbanTask> {
       const { expectedUpdatedAt, agent, ...patch } = parseInput(updateKanbanTaskSchema, raw)
-      const assignment = await resolveAssignment(chat, agent)
-      const before = assignment
-        ? (await (await storeOf(chat)).read()).tasks.find((t) => t.id === id)
-        : undefined
-      const updated = await (
-        await storeOf(chat)
-      ).update((board) => {
+      const assignment = resolveAssignment(agent)
+      return (await storeOf(project)).update((board) => {
         const { board: next, task } = updateTask(
           board,
           id,
@@ -170,33 +138,31 @@ export function createBoardService(deps: BoardServiceDeps) {
           },
           now(),
         )
-        return { board: next, events: [announce(chat, 'task.updated', task)], result: task }
+        return { board: next, events: [announce(project, 'task.updated', task)], result: task }
       })
-      if (assignment && before?.agentId !== HUMAN_ASSIGNEE_ID) tellHuman(chat, updated)
-      return updated
     },
 
-    async move(chat: BoardChat, moves: readonly KanbanMove[], actor: KanbanActor) {
-      return (await storeOf(chat)).update((board) => {
+    async move(project: BoardProject, moves: readonly KanbanMove[], actor: KanbanActor) {
+      return (await storeOf(project)).update((board) => {
         const { board: next, tasks } = applyMoves(board, moves, actor, now())
         return {
           board: next,
-          events: tasks.map((task) => announce(chat, 'task.updated', task)),
+          events: tasks.map((task) => announce(project, 'task.updated', task)),
           result: tasks,
         }
       })
     },
 
-    async remove(chat: BoardChat, id: string): Promise<void> {
+    async remove(project: BoardProject, id: string): Promise<void> {
       await (
-        await storeOf(chat)
+        await storeOf(project)
       ).update((board) => {
         const { board: next, pruned } = removeTask(board, id, now())
         return {
           board: next,
           events: [
-            { type: 'task.deleted', sessionId: chat.sessionId, taskId: id } satisfies BoardEvent,
-            ...pruned.map((task) => announce(chat, 'task.updated', task)),
+            { type: 'task.deleted', projectId: project.projectId, taskId: id } satisfies BoardEvent,
+            ...pruned.map((task) => announce(project, 'task.updated', task)),
           ],
           result: undefined,
         }
@@ -204,19 +170,22 @@ export function createBoardService(deps: BoardServiceDeps) {
     },
 
     async take(
-      chat: BoardChat,
+      project: BoardProject,
       id: string,
       taker: { agentId: string; assignee: string },
     ): Promise<KanbanTask> {
-      return (await storeOf(chat)).update((board) => {
+      return (await storeOf(project)).update((board) => {
         const { board: next, task } = takeTask(board, id, taker, now())
-        return { board: next, events: [announce(chat, 'task.updated', task)], result: task }
+        return { board: next, events: [announce(project, 'task.updated', task)], result: task }
       })
     },
 
-    /** Follow one board's changes; resolves once the session's ownership was checked. */
-    async subscribe(chat: BoardChat, listener: (event: BoardEvent) => void): Promise<() => void> {
-      return (await storeOf(chat)).subscribe(listener)
+    /** Follow one board's changes; resolves once the project's ownership was checked. */
+    async subscribe(
+      project: BoardProject,
+      listener: (event: BoardEvent) => void,
+    ): Promise<() => void> {
+      return (await storeOf(project)).subscribe(listener)
     },
   }
 }

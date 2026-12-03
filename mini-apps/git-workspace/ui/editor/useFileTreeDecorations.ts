@@ -2,8 +2,8 @@ import { useMemo } from 'react'
 import type { RepoChangeStatus, SourceControlStatus } from '../../backend/source-control/contracts'
 import { isAtOrUnder } from '@localixai/mini-app-sdk/ui/utilities'
 import {
-  useSessionGitField,
-  useSessionRepoRoots,
+  useProjectGitField,
+  useProjectRepoRoots,
   useSourceControlStore,
 } from '../source-control/model/store'
 import type { FileTreeDecorationIndex } from '@localixai/mini-app-sdk/ui'
@@ -90,17 +90,17 @@ export function buildTreeGitIndex(
   }
 }
 
-/** Reactive tree git index for a session (reads the shared source-control store). */
-export function useFileTreeGitStatus(sessionId: string | null): TreeGitIndex {
+/** Reactive tree git index for a project (reads the shared source-control store). */
+export function useFileTreeGitStatus(projectId: string | null): TreeGitIndex {
   // Two narrow reads instead of the slice: a stash or loading-flag write no longer rebuilds the
   // index, and the roots compare by value.
-  const status = useSessionGitField(sessionId, 'status')
-  const roots = useSessionRepoRoots(sessionId)
+  const status = useProjectGitField(projectId, 'status')
+  const roots = useProjectRepoRoots(projectId)
   return useMemo(() => buildTreeGitIndex(status, roots.length ? roots : undefined), [status, roots])
 }
 
-export function useGitFileTreeDecorations(sessionId: string | null): FileTreeDecorationIndex {
-  const index = useFileTreeGitStatus(sessionId)
+export function useGitFileTreeDecorations(projectId: string | null): FileTreeDecorationIndex {
+  const index = useFileTreeGitStatus(projectId)
   return useMemo(
     () => ({
       decorationFor: (path: string) => {
@@ -110,7 +110,7 @@ export function useGitFileTreeDecorations(sessionId: string | null): FileTreeDec
       directoryHasDecorations: index.dirHasChanges,
       ignoreLabel: 'Add to .gitignore',
       addToIgnore: async (path: string, isDirectory: boolean) => {
-        if (!sessionId) return
+        if (!projectId) return
         const root = index.gitignoreRootFor(path)
         if (!root) {
           toast.info('This path is not inside a Git repository')
@@ -123,12 +123,12 @@ export function useGitFileTreeDecorations(sessionId: string | null): FileTreeDec
         try {
           await useSourceControlStore
             .getState()
-            .addToGitignore(sessionId, [`/${relative}${isDirectory ? '/' : ''}`], root)
+            .addToGitignore(projectId, [`/${relative}${isDirectory ? '/' : ''}`], root)
         } catch (err) {
           gitFailed('Could not add the path to .gitignore', err)
         }
       },
     }),
-    [index, sessionId],
+    [index, projectId],
   )
 }

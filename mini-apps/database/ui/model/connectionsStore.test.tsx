@@ -69,7 +69,7 @@ async function mountReaders() {
     return null
   }
   function Titlebar() {
-    const status = useDatabaseStatusItem('chat-a')
+    const status = useDatabaseStatusItem('project-a')
     React.useEffect(() => {
       seen.status = status
     })

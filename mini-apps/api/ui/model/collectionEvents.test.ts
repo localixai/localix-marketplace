@@ -1,50 +1,34 @@
 import { describe, expect, test } from 'bun:test'
-import { handleApiWorkspaceCommand, subscribeApiWorkspaceCommands } from './collectionEvents'
+import { handleApiWorkspaceFrame, subscribeApiWorkspaceCommands } from './collectionEvents'
+
+const frame = (projectId: string, command: unknown) => JSON.stringify({ projectId, command })
 
 describe('agent collection change routing', () => {
-  test('delivers every chat’s commands with the chat that issued them', () => {
-    // A background chat's workspace is still that chat's: dropping its agent's commands because
-    // another chat is on screen left its list stale until the slow poll.
+  test('delivers every project’s commands with the project that issued them', () => {
+    // A background project's workspace is still that project's: dropping its agent's commands
+    // because another project is on screen left its list stale until it was next opened.
     const seen: unknown[] = []
-    const unsubscribe = subscribeApiWorkspaceCommands((command, sessionId) =>
-      seen.push({ command, sessionId }),
+    const unsubscribe = subscribeApiWorkspaceCommands((command, projectId) =>
+      seen.push({ command, projectId }),
     )
     try {
-      for (const [seq, [sessionId, active]] of (
-        [
-          ['s', true],
-          ['other', false],
-        ] as const
-      ).entries()) {
-        handleApiWorkspaceCommand({
-          active,
-          sessionId,
-          commandId: `c-${seq}`,
-          seq,
-          payload: { type: 'collection_changed', target: 'request', action: 'save' },
-        })
-      }
       const command = { type: 'collection_changed', target: 'request', action: 'save' }
+      for (const projectId of ['p', 'other']) handleApiWorkspaceFrame(frame(projectId, command))
       expect(seen).toEqual([
-        { command, sessionId: 's' },
-        { command, sessionId: 'other' },
+        { command, projectId: 'p' },
+        { command, projectId: 'other' },
       ])
     } finally {
       unsubscribe()
     }
   })
 
-  test('ignores malformed commands', () => {
+  test('ignores malformed frames', () => {
     const seen: unknown[] = []
     const unsubscribe = subscribeApiWorkspaceCommands((command) => seen.push(command))
     try {
-      handleApiWorkspaceCommand({
-        active: true,
-        sessionId: 's',
-        commandId: 'd',
-        seq: 2,
-        payload: { nope: true },
-      })
+      handleApiWorkspaceFrame(frame('p', { nope: true }))
+      handleApiWorkspaceFrame(JSON.stringify({ command: { type: 'collection_changed' } }))
       expect(seen).toEqual([])
     } finally {
       unsubscribe()
@@ -55,14 +39,8 @@ describe('agent collection change routing', () => {
     const seen: unknown[] = []
     const unsubscribe = subscribeApiWorkspaceCommands((command) => seen.push(command))
     try {
-      for (const [seq, phase] of ['started', 'completed'].entries()) {
-        handleApiWorkspaceCommand({
-          active: true,
-          sessionId: 's',
-          commandId: `send-${seq}`,
-          seq,
-          payload: { type: 'request_send', name: 'users/get', phase },
-        })
+      for (const phase of ['started', 'completed']) {
+        handleApiWorkspaceFrame(frame('p', { type: 'request_send', name: 'users/get', phase }))
       }
       expect(seen).toEqual([
         { type: 'request_send', name: 'users/get', phase: 'started' },

@@ -30,7 +30,7 @@ function MiniProgress({ done, total, label }: { done: number; total: number; lab
   )
 }
 
-/** Client-side analytics over the (filtered) live cards of one chat's board. */
+/** Client-side analytics over the (filtered) live cards of one project's board. */
 export function KanbanStats({
   tasks,
   now,

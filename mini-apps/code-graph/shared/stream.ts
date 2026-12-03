@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { agentViewSchema } from './view'
 
 /**
- * The map's live stream on the realtime socket: what the backend PUSHES to one chat's open tab.
+ * The map's live stream on the realtime socket: what the backend PUSHES to one project's open tab.
  *
  * The tab used to ask instead — a long-poll for the agent's requests re-issued every second, and a
  * camera report POSTed every second whether anyone was asking — so an idle open map cost two
@@ -19,10 +19,10 @@ export const GRAPH_SUBSCRIBE = 'code-graph:subscribe'
 export const GRAPH_UNSUBSCRIBE = 'code-graph:unsubscribe'
 
 export const graphFrameSchema = z.union([
-  z.object({ sessionId: z.string(), agent: agentViewSchema }),
-  z.object({ sessionId: z.string(), report: z.number().int().nonnegative() }),
-  z.object({ sessionId: z.string(), revision: z.number().int().nonnegative() }),
-  z.object({ sessionId: z.string(), indexing: z.enum(['discovering', 'parsing', 'linking']) }),
+  z.object({ projectId: z.string(), agent: agentViewSchema }),
+  z.object({ projectId: z.string(), report: z.number().int().nonnegative() }),
+  z.object({ projectId: z.string(), revision: z.number().int().nonnegative() }),
+  z.object({ projectId: z.string(), indexing: z.enum(['discovering', 'parsing', 'linking']) }),
 ])
 
 export type GraphFrame = z.infer<typeof graphFrameSchema>

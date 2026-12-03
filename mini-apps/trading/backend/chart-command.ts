@@ -1,10 +1,10 @@
 /**
  * The WIRE CONTRACT between the `manage_chart` agent tool (backend) and the trading UI's command
- * sink — the one payload shape both sides compile against. Route B: the tool emits it as a typed,
- * REPLAYABLE `mini-app.command` stream frame (`context.session.emitCommand` → `mini-app.command` →
- * `miniAppCommandBus`), keyed by {@link TRADING_MINI_APP} + {@link TRADING_CHART_CHANNEL}; the UI
- * sink parses it back with {@link parseChartCommandPayload} because the envelope's payload is
- * `unknown`-typed by design.
+ * sink — the one payload shape both sides compile against. The tool sends it over Trading's chart
+ * channel (`chart-channel.ts`) to the windows of its project, keyed by {@link TRADING_MINI_APP} +
+ * {@link TRADING_CHART_CHANNEL}; the window hands it to `miniAppCommandBus` and the UI sink parses
+ * it back with {@link parseChartCommandPayload} because the envelope's payload is `unknown`-typed
+ * by design.
  *
  * Pure types + guards only — no zod, no chart, no service — so the UI can import it the same way
  * it imports `./contracts`.
@@ -20,6 +20,22 @@ import {
   type ChartDrawMode,
   type ChartDrawingSpec,
 } from './chart-drawing'
+
+/** The chart channel's realtime commands and frame tag (`chart-channel.ts`, `ui/chartFollower.tsx`). */
+export const CHART_SUBSCRIBE = 'trading:chart.subscribe'
+export const CHART_UNSUBSCRIBE = 'trading:chart.unsubscribe'
+/** Not one of Studio's reserved tags (`w`, `c`, `x`, `d`), nor the market data's `m`. */
+export const CHART_FRAME_TAG = 'tc'
+
+/** One command, as pushed to the windows following the project. */
+export interface ChartCommandFrame {
+  projectId: string
+  miniApp: string
+  channel: string
+  commandId: string
+  seq: number
+  payload: ChartCommandPayload
+}
 
 export const CHART_ACTIONS = [
   'open',

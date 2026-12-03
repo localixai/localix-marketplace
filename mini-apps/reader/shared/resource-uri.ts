@@ -18,8 +18,8 @@ function normalizeSource(source: string | ReaderSource): ReaderSource {
 
 /**
  * A book is one opaque identity segment directly below the Reader provider.
- * Keeping the source out of query parameters is load-bearing: the shared Localix
- * resource browser can now walk Reader → book → chapter and build native breadcrumbs.
+ * Keeping the source out of query parameters keeps the address a plain path,
+ * Reader → book → chapter, that links and the search hits share.
  */
 function encodeSource(source: string | ReaderSource): string {
   const normalized = normalizeSource(source)

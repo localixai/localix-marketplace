@@ -76,20 +76,20 @@ beforeAll(async () => {
 
   const backend = createGitBackend()
   const repoWorkspace = createRepoWorkspaceService({
-    // Session-scoped, as the host's is: an unknown session has no working
+    // Project-scoped, as the host's is: an unknown project has no working
     // directory, which is the "not a repository" path the panel must survive.
-    resolveScanRoot: async (_userId, sessionId) => (sessionId === 's1' ? container : null),
+    resolveScanRoot: async (_userId, projectId) => (projectId === 's1' ? container : null),
     backend,
   })
   const service = createSourceControlService({
-    resolveCwd: (userId, sessionId, repoRoot) =>
-      repoWorkspace.resolveRepoCwd(userId, sessionId, repoRoot),
-    listRepoStatuses: (userId, sessionId) => repoWorkspace.listRepoStatuses(userId, sessionId),
+    resolveCwd: (userId, projectId, repoRoot) =>
+      repoWorkspace.resolveRepoCwd(userId, projectId, repoRoot),
+    listRepoStatuses: (userId, projectId) => repoWorkspace.listRepoStatuses(userId, projectId),
     resolveBackend: createBackendResolver([backend]),
   })
   const forge = createForgeService({
-    resolveCwd: (userId, sessionId, repoRoot) =>
-      repoWorkspace.resolveRepoCwd(userId, sessionId, repoRoot),
+    resolveCwd: (userId, projectId, repoRoot) =>
+      repoWorkspace.resolveRepoCwd(userId, projectId, repoRoot),
     // The forge probe must never be asked to shell out to `gh` in a unit run.
     backend: { id: 'none', detect: async () => false } as never,
   })
@@ -126,11 +126,11 @@ const wireOf = async (query: string): Promise<SourceControlWorkspaceWire> => {
 
 // Read the way the panel's client does, so these tests pin the envelope the UI sees.
 const workspace = async (repoRoot = repo): Promise<SourceControlWorkspace> =>
-  fromWorkspaceWire(await wireOf(`sessionId=s1&repoRoot=${encodeURIComponent(repoRoot)}`))
+  fromWorkspaceWire(await wireOf(`projectId=s1&repoRoot=${encodeURIComponent(repoRoot)}`))
 
 describe('GET /workspace', () => {
   test('the focused status rides the wire once, as its repo row', async () => {
-    const wire = await wireOf(`sessionId=s1&repoRoot=${encodeURIComponent(repo)}`)
+    const wire = await wireOf(`projectId=s1&repoRoot=${encodeURIComponent(repo)}`)
     expect(wire.status).toBeUndefined()
     expect(fromWorkspaceWire(wire).status).toBe(wire.repos[0]!.status)
   })
@@ -167,14 +167,14 @@ describe('GET /workspace', () => {
   })
 
   test('omitting the focus still finds the repo discovery knows about', async () => {
-    const body = fromWorkspaceWire(await wireOf('sessionId=s1'))
+    const body = fromWorkspaceWire(await wireOf('projectId=s1'))
     expect(body.activeRepo).toBe(repo)
     expect(body.status.isRepo).toBe(true)
   })
 
-  test('a session with no working directory answers with the empty envelope, not an error', async () => {
+  test('a project with no working directory answers with the empty envelope, not an error', async () => {
     // No active repo: the status is sent in full, there is no row to restore it from.
-    const wire = await wireOf('sessionId=unknown')
+    const wire = await wireOf('projectId=unknown')
     expect(wire.status).toBeDefined()
     const body = fromWorkspaceWire(wire)
     expect(body.status.isRepo).toBe(false)
@@ -187,7 +187,7 @@ describe('GET /workspace', () => {
 describe('writes answer with what they invalidated', () => {
   test('deleting a branch returns the shortened branch list with it', async () => {
     const res = await post('/delete-branch', {
-      sessionId: 's1',
+      projectId: 's1',
       name: 'feature/two',
       force: true,
       repoRoot: repo,
@@ -203,37 +203,37 @@ describe('writes answer with what they invalidated', () => {
 
   test('staging returns the status ALONE — nothing else could have moved', async () => {
     await writeFile(join(repo, 'staged.txt'), 's\n')
-    const res = await post('/stage', { sessionId: 's1', paths: ['staged.txt'], repoRoot: repo })
+    const res = await post('/stage', { projectId: 's1', paths: ['staged.txt'], repoRoot: repo })
     expect(res.status).toBe(200)
     const body = (await res.json()) as SourceControlMutation
 
     expect(body.status.files.find((f) => f.path === 'staged.txt')?.staged).toBe(true)
     expect(body.branches).toBeUndefined()
 
-    await post('/discard', { sessionId: 's1', paths: ['staged.txt'], repoRoot: repo })
+    await post('/discard', { projectId: 's1', paths: ['staged.txt'], repoRoot: repo })
   })
 
   test('a stash write returns the stack', async () => {
     await writeFile(join(repo, 'a.txt'), 'a-changed\n')
-    const res = await post('/stash', { sessionId: 's1', repoRoot: repo })
+    const res = await post('/stash', { projectId: 's1', repoRoot: repo })
     expect(res.status).toBe(200)
     const body = (await res.json()) as SourceControlMutation
 
     expect(body.stashes).toHaveLength(1)
     expect(body.status.files).toEqual([])
-    await post('/stash-drop', { sessionId: 's1', index: 0, repoRoot: repo })
+    await post('/stash-drop', { projectId: 's1', index: 0, repoRoot: repo })
   })
 })
 
 describe('merge', () => {
   test('merges a branch into the current one and reports the new HEAD', async () => {
-    await post('/create-branch', { sessionId: 's1', name: 'merge-me', repoRoot: repo })
+    await post('/create-branch', { projectId: 's1', name: 'merge-me', repoRoot: repo })
     await writeFile(join(repo, 'merged.txt'), 'm\n')
     await git(['add', '.'])
     await git(['commit', '-qm', 'on merge-me'])
-    await post('/switch', { sessionId: 's1', branch: 'main', repoRoot: repo })
+    await post('/switch', { projectId: 's1', branch: 'main', repoRoot: repo })
 
-    const res = await post('/merge', { sessionId: 's1', branch: 'merge-me', repoRoot: repo })
+    const res = await post('/merge', { projectId: 's1', branch: 'merge-me', repoRoot: repo })
     expect(res.status).toBe(200)
     const body = (await res.json()) as SourceControlMutation
     expect(body.status.branch).toBe('main')
@@ -243,16 +243,16 @@ describe('merge', () => {
   })
 
   test('a conflicted merge is a typed 409, and the conflict is in the Changes tree', async () => {
-    await post('/create-branch', { sessionId: 's1', name: 'left', repoRoot: repo })
+    await post('/create-branch', { projectId: 's1', name: 'left', repoRoot: repo })
     await writeFile(join(repo, 'conflict.txt'), 'left\n')
     await git(['add', '.'])
     await git(['commit', '-qm', 'left'])
-    await post('/switch', { sessionId: 's1', branch: 'main', repoRoot: repo })
+    await post('/switch', { projectId: 's1', branch: 'main', repoRoot: repo })
     await writeFile(join(repo, 'conflict.txt'), 'right\n')
     await git(['add', '.'])
     await git(['commit', '-qm', 'right'])
 
-    const res = await post('/merge', { sessionId: 's1', branch: 'left', repoRoot: repo })
+    const res = await post('/merge', { projectId: 's1', branch: 'left', repoRoot: repo })
     expect(res.status).toBe(409)
     const body = (await res.json()) as { error: { code: string } }
     // Its OWN code: the merge is IN PROGRESS, not failed, and the UI offers an
@@ -262,7 +262,7 @@ describe('merge', () => {
     const after = await workspace()
     expect(after.status.files.some((f) => f.status === 'conflicted')).toBe(true)
 
-    const aborted = await post('/merge-abort', { sessionId: 's1', repoRoot: repo })
+    const aborted = await post('/merge-abort', { projectId: 's1', repoRoot: repo })
     expect(aborted.status).toBe(200)
     expect(((await aborted.json()) as SourceControlMutation).status.files).toEqual([])
   })
@@ -278,14 +278,14 @@ describe('typed refusals reach the browser as typed refusals', () => {
    * was unreachable code.
    */
   test('an unmerged branch delete answers 409 git_branch_not_merged — the code the retry hangs off', async () => {
-    await post('/create-branch', { sessionId: 's1', name: 'unmerged', repoRoot: repo })
+    await post('/create-branch', { projectId: 's1', name: 'unmerged', repoRoot: repo })
     await writeFile(join(repo, 'only-here.txt'), 'x\n')
     await git(['add', '.'])
     await git(['commit', '-qm', 'only on unmerged'])
-    await post('/switch', { sessionId: 's1', branch: 'main', repoRoot: repo })
+    await post('/switch', { projectId: 's1', branch: 'main', repoRoot: repo })
 
     const res = await post('/delete-branch', {
-      sessionId: 's1',
+      projectId: 's1',
       name: 'unmerged',
       force: false,
       repoRoot: repo,
@@ -298,7 +298,7 @@ describe('typed refusals reach the browser as typed refusals', () => {
 
     // …and the forced retry the UI offers on that code actually works.
     const forced = await post('/delete-branch', {
-      sessionId: 's1',
+      projectId: 's1',
       name: 'unmerged',
       force: true,
       repoRoot: repo,
@@ -312,7 +312,7 @@ describe('typed refusals reach the browser as typed refusals', () => {
 
 describe('validation', () => {
   test('a bad body fails with the shared {error:{code,message}} envelope', async () => {
-    const res = await post('/merge', { sessionId: 's1', branch: '', repoRoot: repo })
+    const res = await post('/merge', { projectId: 's1', branch: '', repoRoot: repo })
     expect(res.status).toBe(400)
     const body = (await res.json()) as { error: { code: string; message: string } }
     expect(body.error.code).toBe('validation_error')
@@ -328,7 +328,7 @@ describe('validation', () => {
       ['/checkout-commit', { hash: '-f' }],
       ['/merge', { branch: '--abort' }],
     ] as const) {
-      const res = await post(path, { sessionId: 's1', repoRoot: repo, ...body })
+      const res = await post(path, { projectId: 's1', repoRoot: repo, ...body })
       expect({ path, status: res.status }).toEqual({ path, status: 400 })
     }
     expect(await Bun.file(join(repo, 'a.txt')).text()).toBe('dirty\n')

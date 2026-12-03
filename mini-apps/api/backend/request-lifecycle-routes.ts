@@ -23,7 +23,7 @@ export function registerRequestLifecycleRoutes<TSchema extends Schema>(
         return c.json({ ok: true })
       })
 
-      // Rename delegates the file move to the store and carries this session's response history.
+      // Rename delegates the file move to the store and carries this project's response history.
       // The name is the identity, and an existing target is never overwritten.
       .post(
         '/requests/:name/rename',

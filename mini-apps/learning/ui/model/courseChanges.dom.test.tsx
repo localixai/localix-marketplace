@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test'
 import { registerDom } from '@localixai/kit/testing'
 import { miniAppRealtime } from '@localixai/mini-app-sdk/ui/runtime'
-import { COURSE_BACKSTOP_MS, applyCourseChange, useCourseChanges } from './courseChanges'
+import { COURSE_BACKSTOP_MS, useCourseChanges } from './courseChanges'
+import { LEARNING_COURSES } from './topics'
 
 let teardown: () => Promise<void>
 let restoreRealtime: () => void
@@ -26,10 +27,10 @@ afterAll(async () => {
 
 /**
  * A course and the library re-read on a raw 5 s `setInterval`, in a background window too, to
- * catch the agent's changes. The agent's change is now heard for its own chat only, and what is
- * left polling is the visibility-gated backstop.
+ * catch the agent's changes. A change is now heard for its own project only, and what is left
+ * polling is the visibility-gated backstop.
  */
-test('the agent’s change re-reads its own chat’s courses; the poll is only the backstop', async () => {
+test('a change re-reads its own project’s courses; the poll is only the backstop', async () => {
   const { act } = await import('react')
   const { createRoot } = await import('react-dom/client')
   const delays: Array<number | undefined> = []
@@ -43,7 +44,7 @@ test('the agent’s change re-reads its own chat’s courses; the poll is only t
   }) as typeof setInterval)
   let reads = 0
   function Probe() {
-    useCourseChanges('chat-1', true, async () => {
+    useCourseChanges('project-1', true, async () => {
       reads += 1
     })
     return null
@@ -53,12 +54,10 @@ test('the agent’s change re-reads its own chat’s courses; the poll is only t
     await act(async () => root.render(<Probe />))
     expect(delays).toEqual([COURSE_BACKSTOP_MS])
 
-    await act(async () => applyCourseChange({ sessionId: 'chat-2', payload: { courseId: 'c' } }))
+    await act(async () => LEARNING_COURSES.invalidate('project-2'))
     expect(reads).toBe(0)
-    await act(async () => applyCourseChange({ sessionId: 'chat-1', payload: { courseId: 'c' } }))
+    await act(async () => LEARNING_COURSES.invalidate('project-1'))
     expect(reads).toBe(1)
-    await act(async () => applyCourseChange({ sessionId: 'chat-1', payload: { courseId: 7 } }))
-    expect(reads, 'a frame that is not a course change is ignored').toBe(1)
   } finally {
     await act(async () => root.unmount())
     timer.mockRestore()

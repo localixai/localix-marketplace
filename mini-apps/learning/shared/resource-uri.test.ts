@@ -10,28 +10,28 @@ import {
 
 describe('learning resource URI', () => {
   it('round-trips the complete course hierarchy', () => {
-    expect(parseLearningResourceUri(learningCourseUri('session/a'))).toEqual({
+    expect(parseLearningResourceUri(learningCourseUri('course/a'))).toEqual({
       kind: 'course',
-      courseId: 'session/a',
+      courseId: 'course/a',
     })
-    expect(parseLearningResourceUri(learningModuleUri('session/a', 'module 1'))).toEqual({
+    expect(parseLearningResourceUri(learningModuleUri('course/a', 'module 1'))).toEqual({
       kind: 'module',
-      courseId: 'session/a',
+      courseId: 'course/a',
       moduleId: 'module 1',
     })
     expect(
-      parseLearningResourceUri(learningLessonUri('session/a', 'module 1', 'lesson:1')),
+      parseLearningResourceUri(learningLessonUri('course/a', 'module 1', 'lesson:1')),
     ).toEqual({
       kind: 'lesson',
-      courseId: 'session/a',
+      courseId: 'course/a',
       moduleId: 'module 1',
       lessonId: 'lesson:1',
     })
     expect(
-      parseLearningResourceUri(learningStepUri('session/a', 'module 1', 'lesson:1', 'practice/1')),
+      parseLearningResourceUri(learningStepUri('course/a', 'module 1', 'lesson:1', 'practice/1')),
     ).toEqual({
       kind: 'step',
-      courseId: 'session/a',
+      courseId: 'course/a',
       moduleId: 'module 1',
       lessonId: 'lesson:1',
       stepId: 'practice/1',
@@ -40,6 +40,6 @@ describe('learning resource URI', () => {
 
   it('rejects other providers and malformed hierarchy', () => {
     expect(parseLearningResourceUri('localix://resource/db/course')).toBeNull()
-    expect(parseLearningResourceUri('localix://resource/learning/session/lesson')).toBeNull()
+    expect(parseLearningResourceUri('localix://resource/learning/course/lesson')).toBeNull()
   })
 })

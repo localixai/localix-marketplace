@@ -3,9 +3,10 @@ import type { ChartDrawMode, ChartDrawingSpec } from '../../backend/chart-drawin
 import type { ChartScaleMode, IndicatorRange } from './indicatorPrefs'
 
 /**
- * Singleton pub/sub for agent-driven chart control, keyed by the CHAT and the chart tab id
- * (`tradingChartTabId(connectionId, symbol)`). The chat is in the key because a chart is a session
- * tab: keyed by market alone, chat A's agent setting BTC's timeframe also moved chat B's BTC chart,
+ * Singleton pub/sub for agent-driven chart control, keyed by the PROJECT and the chart tab id
+ * (`tradingChartTabId(connectionId, symbol)`). The project is in the key because a chart is a
+ * project tab: keyed by market alone, project A's agent setting BTC's timeframe also moved
+ * project B's BTC chart,
  * kept warm in the background. Mirrors `previewControlBus`
  * (apps/ui/src/shared) — transient commands, never routed through React state or a store.
  *
@@ -59,12 +60,12 @@ function fresh(entries: Buffered[] | undefined, now: number): Buffered[] {
   return (entries ?? []).filter((e) => now - e.at <= REPLAY_TTL_MS)
 }
 
-/** The listener / buffer key: chat, then the chart tab id. NUL never appears in either. */
-const keyOf = (sessionId: string, tabId: string) => `${sessionId}\u0000${tabId}`
+/** The listener / buffer key: project, then the chart tab id. NUL never appears in either. */
+const keyOf = (projectId: string, tabId: string) => `${projectId}\u0000${tabId}`
 
 export const chartControlBus = {
-  subscribe(sessionId: string, chartTabId: string, listener: Listener): () => void {
-    const tabId = keyOf(sessionId, chartTabId)
+  subscribe(projectId: string, chartTabId: string, listener: Listener): () => void {
+    const tabId = keyOf(projectId, chartTabId)
     let set = listeners.get(tabId)
     if (!set) {
       set = new Set()
@@ -92,8 +93,8 @@ export const chartControlBus = {
     }
   },
 
-  publish(sessionId: string, chartTabId: string, command: ChartControlCommand): void {
-    const tabId = keyOf(sessionId, chartTabId)
+  publish(projectId: string, chartTabId: string, command: ChartControlCommand): void {
+    const tabId = keyOf(projectId, chartTabId)
     const set = listeners.get(tabId)
     if (set && set.size > 0) {
       // Snapshot: a listener may (un)subscribe from inside its handler.

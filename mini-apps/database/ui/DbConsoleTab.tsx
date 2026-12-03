@@ -3,7 +3,6 @@ import type { DbDialect } from './dbClient'
 import { useDbConsoleCommands } from './model/useDbConsoleCommands'
 import { useEngineConsole } from './model/useEngineConsole'
 import { useSchema } from './model/useSchema'
-import { useSqlNextEdit } from './model/useSqlNextEdit'
 import { quoteIdent, selectTableSql } from './model/sqlIdent'
 import { SqlConsole } from './ui/SqlConsole'
 import { useBrowseNavigation } from './db-console-tab/useBrowseNavigation'
@@ -11,8 +10,6 @@ import { useRowEditGate } from './db-console-tab/useRowEditGate'
 import { useSqlEditorModel } from './db-console-tab/useSqlEditorModel'
 import { useSqlCatalog } from './model/sql-diagnostics/useSqlCatalog'
 import { useEngineCheck } from './model/sql-diagnostics/useEngineCheck'
-import { sqlPredictionContextReferences } from './model/sqlPredictionContext'
-import type { PublishMessageContext } from '@localixai/mini-app-sdk/ui'
 
 /**
  * One connection's SQL console as a center editor-grid tab (one tab per
@@ -32,7 +29,6 @@ export function DbConsoleTab({
   dialect,
   readonly = false,
   dbLabel,
-  publishMessageContext,
 }: {
   /** Unique id of THIS console instance (the WorkItem id). Keys the editor draft so several
    *  consoles on the same connection each keep their own in-progress query. */
@@ -44,16 +40,12 @@ export function DbConsoleTab({
   readonly?: boolean
   /** Connection name, echoed as the `<db>>` prompt prefix in the Output console log. */
   dbLabel?: string
-  publishMessageContext?: PublishMessageContext
 }) {
   const { history, consoleState } = useEngineConsole({
     connectionId,
     consoleId,
     dbLabel,
     dialect,
-    draftNoun: 'SQL draft',
-    language: 'sql',
-    publishMessageContext,
   })
   const schema = useSchema(connectionId)
   // The active result tab drives everything below (browse target + drill filters live
@@ -126,36 +118,11 @@ export function DbConsoleTab({
   )
   const { catalog, onWantColumns } = useSqlCatalog(schema)
   const engineCheck = useEngineCheck(connectionId)
-  // A successful run changes the server-resolved recent-query context. Carry a
-  // content-free revision in the callback identity so Monaco drops any prediction
-  // cached for the same document/cursor under the previous context.
-  const predictionContextRevision = history.entries
-    .slice(0, 6)
-    .map((entry) => entry.at)
-    .join(':')
-
-  // The mini app identifies its active connection + focused tables; the backend
-  // Context Fabric resolver decides whether/how their live schema becomes context.
-  const nextEditSource = useSqlNextEdit(
-    useCallback(
-      (request: Parameters<typeof sqlPredictionContextReferences>[0]['request']) =>
-        sqlPredictionContextReferences({
-          connectionId,
-          connectionLabel: dbLabel ?? connectionId,
-          schemas: schema.schemas,
-          request,
-          contextRevision: predictionContextRevision,
-        }),
-      [connectionId, dbLabel, predictionContextRevision, schema.schemas],
-    ),
-  )
-
   return (
     <SqlConsole
       console={consoleState}
       dialect={dialect}
       completionSource={completionSource}
-      nextEditSource={nextEditSource}
       history={history}
       edit={editTarget}
       linkColumns={linkColumns}

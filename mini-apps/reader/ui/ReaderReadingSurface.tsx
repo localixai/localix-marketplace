@@ -150,7 +150,6 @@ export function ReaderReadingSurface({
           onNavigate={() =>
             links.navigateToReaderFragment(notePopover.chapter, notePopover.fragment)
           }
-          onAddContext={notes.attachNoteContext}
           onCopy={() => {
             if (notePopover.preview) void miniAppClipboard.writeText(notePopover.preview.text)
           }}

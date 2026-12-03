@@ -1,12 +1,12 @@
-_Use: Keep this chat's task board (Kanban): put multi-part, durable work on it as epics and tasks, take
+_Use: Keep this project's task board (Kanban): put multi-part, durable work on it as epics and tasks, take
 a card before you work it, tick its checklist, complete or block it, and read what the person has
 arranged. Use when the work has several parts or must survive the conversation, or when the person
 asks you to add, move, assign or report on cards; a small single deliverable needs no card._
 
 # Keep the task board
 
-Each chat has its own board, kept in that chat's folder and deleted with it. There is no board for the
-project or the user, and every call acts on the board of the chat you are in. Everything goes through
+Each project has its own board, kept in that project's folder and deleted with it. There is no board
+for the user across projects, and every call acts on the board of the project you work in. Everything goes through
 one tool, `kanban`, and its `action`: `list`, `search`, `detail`, `create`, `update`, `take`,
 `complete`, `block`, `reorder`, `delete`.
 
@@ -42,11 +42,11 @@ An action refuses a field it does not read, by name, and changes nothing; call t
 ## Doing a card
 
 1. `take` it before you work it yourself. It needs a `backlog`, `ready` or `blocked` task whose
-   dependencies are all `done`, and it assigns the card to you. An epic cannot be taken: take its
-   tasks.
-2. A card assigned to another agent is refused. Hand it to a subagent (`Agent`) with the card's
-   `detail` as the brief, or reassign it first with `update` and `agent`. The subagent knows nothing
-   of the board; the card stays yours to `complete` or `block` after you review its report.
+   dependencies are all `done`, and it assigns the card to the agent (`@agent`). An epic cannot be
+   taken: take its tasks.
+2. For a card a subagent should do, hand it over with the card's `detail` as the brief. The subagent
+   knows nothing of the board; the card stays yours to `complete` or `block` after you review its
+   report.
 3. Tick as you go: `update` with `items` as the whole checklist in order. A plain string keeps an
    item's tick; `{ text, done: true }` sets it. An epic holds no checklist.
 4. `complete` finishes it; `items_done: true` ticks the whole checklist in the same call. The answer
@@ -58,15 +58,10 @@ An action refuses a field it does not read, by name, and changes nothing; call t
 
 ## Cards for the person
 
-`agent: "user"` assigns a card to the person (other values are an agent's id or name). The board tells
-them, and the card waits for them: you cannot `take` or `complete` it. Reassigning a card that is
+A card has one of two owners: `agent: "agent"` (you, the agent working in this project) or
+`agent: "user"` (the person); `agent: null` on `update` unassigns it. A card assigned to the person
+waits for them: you cannot `take` or `complete` it, and the board does not tell them, so say so. Reassigning a card that is
 `in_progress` or in `review` puts it back to `ready`. `cancelled` is final; create a new card instead.
-
-## What the person attaches
-
-A board or card the person links into a message (`@resource:` → Board, or dragging a card) reaches
-you as text: the board as `list` shows it, a card as its `detail` with its status. It is a snapshot,
-so re-read before you act on it.
 
 ## After you act
 

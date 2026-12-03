@@ -4,13 +4,8 @@
  */
 import { parseLocalixResourceUri } from '@localixai/mini-app-sdk/ui'
 import { localixResourceUri } from '@localixai/mini-app-sdk/navigation'
-import { DOCKER_CATEGORIES, DOCKER_ENTITY_PREFIXES } from '../../backend/contracts'
+import { RESERVED_DOCKER } from '../../backend/resource-uris'
 import { saveDevOpsArea } from '../../../ui/model/devopsView'
-
-/** Reserved category / entity tokens that are NOT a bare container id (a `localix://resource/docker`
- *  hit with a single non-reserved segment is a container). Shared with the backend
- *  resource provider via contracts so the grammar can't drift. */
-const RESERVED_DOCKER = new Set<string>([...DOCKER_CATEGORIES, ...DOCKER_ENTITY_PREFIXES])
 
 const DOCKER_AREA_RESOURCE: Record<string, 'images' | 'volumes' | 'networks'> = {
   image: 'images',
@@ -24,8 +19,12 @@ const DOCKER_AREA_RESOURCE: Record<string, 'images' | 'volumes' | 'networks'> = 
 export function resolveDockerAnchor(id: string) {
   const parsed = parseLocalixResourceUri(id)
   if (parsed?.provider !== 'docker') return null
-  const seg = parsed.segments.map((segment) => decodeURIComponent(segment))
-  if (seg[0] && !RESERVED_DOCKER.has(seg[0])) {
+  // Reserved words (categories, entity prefixes) are matched on the RAW segments: a container id
+  // that equals one is percent-encoded by `dockerContainerUri`, so decoding first would turn it
+  // into a folder. Only the values taken from the URI are decoded.
+  const raw = parsed.segments
+  const seg = raw.map((segment) => decodeURIComponent(segment))
+  if (raw[0] && !RESERVED_DOCKER.has(raw[0])) {
     return {
       kind: 'work-item' as const,
       workKind: 'devops:docker-container',
@@ -34,8 +33,8 @@ export function resolveDockerAnchor(id: string) {
       payload: { containerId: seg[0], name: seg[0] },
     }
   }
-  if ((seg[0] === 'image' || seg[0] === 'volume' || seg[0] === 'network') && seg[1]) {
-    const resourceKind = seg[0]
+  if ((raw[0] === 'image' || raw[0] === 'volume' || raw[0] === 'network') && seg[1]) {
+    const resourceKind = raw[0]
     const uri = localixResourceUri('docker', [resourceKind, seg[1]])
     return {
       kind: 'work-item' as const,
@@ -53,7 +52,7 @@ export function resolveDockerAnchor(id: string) {
     title: 'DevOps Workspace',
     payload: {
       area: 'containers',
-      dockerResource: DOCKER_AREA_RESOURCE[seg[0] ?? ''] ?? 'containers',
+      dockerResource: DOCKER_AREA_RESOURCE[raw[0] ?? ''] ?? 'containers',
     },
   }
 }

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { seal } from '@localixai/mini-app-sdk/backend'
 
-import { describeForAgent, describeForChat } from './describe'
+import { describeForAgent } from './describe'
 import {
   applyMove,
   HISTORY_LIMIT,
@@ -91,15 +91,13 @@ describe('what each player may see', () => {
     expect(viewerMayMove(view)).toBe(true)
   })
 
-  test('the person’s sealed move reaches the agent, its wake and the chat context as a digest only', () => {
+  test('the person’s sealed move reaches the agent and its wake as a digest only', () => {
     const current = play(game('you'), 'you', 'paper')
     const agentView = viewFor(current, 'agent')
     expect(JSON.stringify(agentView)).not.toContain('paper')
     expect(viewOwesAgentMove(agentView)).toBe(true)
     expect(describeForAgent(agentView)).toContain('the user has sealed their move')
     expect(describeForAgent(agentView)).not.toContain('paper')
-    // The chat context is the person's view, read by the agent.
-    expect(describeForChat(viewFor(current, 'you'))).not.toContain('paper')
   })
 
   test('the agent’s own sealed move never appears in its own text — results are shown to the user', () => {

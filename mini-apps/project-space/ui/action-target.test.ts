@@ -7,7 +7,7 @@ import { emptySpace } from '../shared/format/document'
 import { describeSpace } from '../shared/agent/describe'
 
 const context = (target: ActionTarget, surface = 'chat.content'): ActionContext => ({
-  sessionId: 's',
+  projectId: 's',
   surface,
   target,
 })

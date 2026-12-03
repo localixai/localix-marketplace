@@ -6,7 +6,7 @@ import { cameraFeed } from '../spaceStream'
 import type { CameraDirector } from './useCameraDirector'
 
 /**
- * The tab's end of the agent's camera (`backend/camera-hub.ts`): follow the chat's moves on the
+ * The tab's end of the agent's camera (`backend/camera-hub.ts`): follow the project's moves on the
  * board's stream, have the director take the camera to each — remembered, glided, the target lit
  * up — and report what the view then shows, so `space_view` answers with what the person sees.
  *
@@ -29,7 +29,7 @@ export interface CameraBridgeOptions {
 }
 
 export function useCameraBridge(
-  sessionId: string,
+  projectId: string,
   director: CameraDirector,
   /** The agent has taken the camera to these elements: what the board says out loud. */
   onShown: (ids: readonly string[]) => void,
@@ -58,9 +58,9 @@ export function useCameraBridge(
       if (stop.signal.aborted) return
       if (command.move.kind === 'frame' && command.move.spotlight?.length)
         shown(command.move.spotlight)
-      await spaceApi.cameraReport(sessionId, { seq: command.seq, viewport: camera.get(), size })
+      await spaceApi.cameraReport(projectId, { seq: command.seq, viewport: camera.get(), size })
     }
-    const release = cameraFeed.follow(sessionId, {
+    const release = cameraFeed.follow(projectId, {
       frame: ({ camera: command }) => {
         if (command.seq === taken) return
         taken = command.seq
@@ -72,7 +72,7 @@ export function useCameraBridge(
       stop.abort()
       release()
     }
-  }, [camera, sessionId, live])
+  }, [camera, projectId, live])
 }
 
 function abortablePause(ms: number, signal: AbortSignal): Promise<void> {

@@ -52,13 +52,13 @@ export interface RestRoutesDeps {
   bindSecret?: BindSecret
   /**
    * Which collection a call reads. Defaults to the one at `c.env.cwd`, which is what production
-   * wants: the host resolves the scope per request, so the routes follow the user's session.
+   * wants: the host resolves the scope per request, so the routes follow the user's project.
    *
    * Injected in tests, where a temp directory per case would be slower and no more true — the
    * filesystem's own behaviour is pinned in `collection/store.test.ts`, and these routes are
    * about status codes and redaction.
    */
-  collection?: (cwd: string | undefined, sessionId?: string) => CollectionStore
+  collection?: (cwd: string | undefined, projectId?: string) => CollectionStore
   /** Send settings, resolved from mini app config by the caller — routes own no config parsing. */
   send: { timeoutMs: number; maxBodyBytes: number; allowPrivateNetwork: boolean }
 }
@@ -87,7 +87,7 @@ export function createRestRoutes(deps: RestRoutesDeps) {
   // would serve the first project the process ever saw (see collection/for-scope.ts).
   const app = new Hono<MiniAppRouteContext>()
   const uid = (c: { env: MiniAppRouteScope }) => c.env.userId
-  const sid = (c: { env?: Partial<MiniAppRouteScope> }) => c.env?.sessionId
+  const sid = (c: { env?: Partial<MiniAppRouteScope> }) => c.env?.projectId
   const resolveCollection = deps.collection ?? collectionFor
   const collection = (c: { env?: Partial<MiniAppRouteScope> }) =>
     resolveCollection(c.env?.cwd, sid(c))
@@ -95,7 +95,7 @@ export function createRestRoutes(deps: RestRoutesDeps) {
   // `environments` (tests) wins, exactly as an injected collection does.
   const resolveEnvironments = deps.environments
     ? () => deps.environments!
-    : (cwd: string | undefined, sessionId?: string) => environmentsFor(cwd, sessionId)
+    : (cwd: string | undefined, projectId?: string) => environmentsFor(cwd, projectId)
   const envs = (c: { env?: Partial<MiniAppRouteScope> }) => resolveEnvironments(c.env?.cwd, sid(c))
 
   const requestRoutes = app

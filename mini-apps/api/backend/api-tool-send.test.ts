@@ -6,10 +6,12 @@ import { defineAgentTool, type AgentToolExecutionContext } from '@localixai/mini
 import type { MiniAppContext } from '@localixai/mini-app-sdk/backend'
 import { z } from 'zod'
 import { createApiTool } from './api-tool'
+import type { ApiWorkspaceFrame } from './collection-command'
 import { createActiveEnvironmentStore } from './collection/active-environment'
 import { createFileEnvironmentStore } from './collection/environments'
 import { createCollectionStore } from './collection/store'
 import { createFileEnvironmentService } from './environments/file-service'
+import { followApiWorkspace } from './workspace-stream'
 
 let root: string
 
@@ -103,15 +105,9 @@ describe('api_client performs real HTTP requests', () => {
       expect(calls).toBe(0)
       expect(await store.get('checks/health')).not.toBeNull()
 
-      const commands: unknown[][] = []
-      const execution = {
-        session: {
-          id: 'session-a',
-          scratchDir: path.join(root, 'scratch'),
-          emitData: () => {},
-          emitCommand: (...args: unknown[]) => commands.push(args),
-        },
-      } as AgentToolExecutionContext
+      const frames: ApiWorkspaceFrame[] = []
+      const stop = followApiWorkspace('u', (frame) => frames.push(frame))
+      const execution: AgentToolExecutionContext = { project: { id: 'project-a' } }
       const sent = await tool.execute(
         'call-saved-send',
         {
@@ -125,10 +121,12 @@ describe('api_client performs real HTTP requests', () => {
       expect(sent.isError).toBeUndefined()
       expect(sent.content).toContain('called')
       expect(calls).toBe(1)
-      expect(commands).toEqual([
-        ['api', 'workspace', { type: 'request_send', name: 'checks/health', phase: 'started' }],
-        ['api', 'workspace', { type: 'request_send', name: 'checks/health', phase: 'completed' }],
+      stop()
+      expect(frames.map((frame) => frame.command)).toEqual([
+        { type: 'request_send', name: 'checks/health', phase: 'started' },
+        { type: 'request_send', name: 'checks/health', phase: 'completed' },
       ])
+      expect(new Set(frames.map((frame) => frame.projectId))).toEqual(new Set(['project-a']))
     } finally {
       await server.stop(true)
     }

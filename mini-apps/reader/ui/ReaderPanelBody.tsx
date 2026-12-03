@@ -2,7 +2,7 @@ import type { Dispatch, RefObject, SetStateAction } from 'react'
 import { EmptyHint } from '@localixai/kit/empty-hint'
 
 import type { ReaderDocument, ReaderSearchMatch, ReaderSource } from '../shared/contracts'
-import type { ReaderSavedQuote, ReaderTextTarget } from './model'
+import type { ReaderTextTarget } from './model'
 import { AnnotationCard } from './readerParts'
 import type { ReaderSidePanel } from './readerPaneModel'
 import type { useBookmarks, useSavedQuotes } from './readerStorage'
@@ -37,7 +37,6 @@ export interface ReaderPanelStores {
   savedQuotes: ReturnType<typeof useSavedQuotes>
   bookmarks: ReturnType<typeof useBookmarks>
   stats: ReturnType<typeof useReaderStatsTracker>
-  attachAnnotationContext: (item: ReaderSavedQuote) => void
 }
 
 /** The body of the book panel: contents, search, annotations, bookmarks or insights. */
@@ -110,7 +109,6 @@ export function ReaderPanelBody({
           if (activeAnnotationId === item.id) setActiveAnnotationId(null)
           if (editingAnnotationId === item.id) setEditingAnnotationId(null)
         }}
-        onAddContext={() => stores.attachAnnotationContext(item)}
       />
     ))
   ) : sidePanel === 'bookmarks' && bookmarks.length ? (

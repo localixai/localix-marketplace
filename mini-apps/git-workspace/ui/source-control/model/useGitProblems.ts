@@ -25,17 +25,17 @@ const SCOPE = 'source-control'
  * branch is unmounted exactly when the failure ends, and its row is never settled.
  */
 export function useGitProblems({
-  sessionId,
+  projectId,
   status,
   error,
 }: {
-  sessionId: string | null
+  projectId: string | null
   status: SourceControlStatus | null | undefined
   error: string | null | undefined
 }): { missing: OwnedProblemReport | null; read: OwnedProblemReport | null } {
   // Re-read the status: after installing git, "Check again" is how the panel finds out.
   const onRetry = () => {
-    if (sessionId) void useSourceControlStore.getState().refresh(sessionId)
+    if (projectId) void useSourceControlStore.getState().refresh(projectId)
   }
   const prerequisite = status?.prerequisite
   const recovery = usePrerequisiteRecovery(prerequisite)

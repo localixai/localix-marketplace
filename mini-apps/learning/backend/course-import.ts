@@ -1,16 +1,15 @@
 import { copyFile, mkdir, rename, rm } from 'node:fs/promises'
 import { dirname, join, relative } from 'node:path'
 
-import { encodeResourceSegment } from '@localixai/mini-app-sdk/backend'
-
 import { loadCourseBundle, type LoadedCourseBundle } from './course-bundle'
+import { courseDirName } from './course-dir'
 
 export async function importCourseBundle(
   source: LoadedCourseBundle,
   dataDir: string,
 ): Promise<{ bundle: LoadedCourseBundle; manifestPath: string }> {
   const coursesDir = join(dataDir, 'courses')
-  const targetDir = join(coursesDir, encodeResourceSegment(source.id))
+  const targetDir = join(coursesDir, courseDirName(source.id))
   const suffix = `${process.pid.toString(36)}-${Date.now().toString(36)}`
   const stagingDir = `${targetDir}.incoming-${suffix}`
   const previousDir = `${targetDir}.previous-${suffix}`
@@ -19,7 +18,7 @@ export async function importCourseBundle(
   try {
     // Only the files the bundle loader resolved — never the directory that holds `course.json`.
     // Copying that directory recursively imported whatever sat beside the manifest: a
-    // `course.json` at the workspace root pulled `.git`, `node_modules` and `.env` into session
+    // `course.json` at the workspace root pulled `.git`, `node_modules` and `.env` into project
     // data. `filePaths` are canonical and proven inside `rootDir` by the loader.
     await mkdir(stagingDir, { recursive: true })
     for (const file of source.filePaths) {

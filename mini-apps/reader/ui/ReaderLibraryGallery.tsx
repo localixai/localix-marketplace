@@ -1,7 +1,6 @@
 import { useRef, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { BookOpen, Ellipsis, Folder, ListChecks, Pencil, Trash2 } from 'lucide-react'
-import { resourceMessageBindingDraft, type MenuEntry } from '@localixai/mini-app-sdk/ui'
-import { setMessageBindingDrag } from '@localixai/mini-app-sdk/ui/message-binding-drag'
+import type { MenuEntry } from '@localixai/mini-app-sdk/ui'
 import { Checkbox } from '@localixai/kit/checkbox'
 import {
   DropdownMenu,
@@ -13,7 +12,6 @@ import { MenuEntries } from '@localixai/kit/menu-entries'
 import { IconButton } from '@localixai/kit/icon-button'
 
 import type { ReaderBookSummary, ReaderSource } from '../shared/contracts'
-import { readerBookUri } from '../shared/resource-uri'
 import { bookFormatLine, libraryGridKeyIndex } from './libraryPaneModel'
 import { BookCover } from './readerParts'
 import { readerBookKey, sourceForBook, storedBookProgress } from './readerSources'
@@ -127,7 +125,6 @@ export function ReaderLibraryGallery({
                 )}
                 <button // mini-app: native-control — the whole row is the click target; a kit Button would impose a control height and padding
                   type="button"
-                  draggable={!selectionMode}
                   data-reader-book-key={key}
                   tabIndex={(focusedBookKey ?? firstKey) === key ? 0 : -1}
                   aria-pressed={selectionMode ? selected : undefined}
@@ -135,20 +132,6 @@ export function ReaderLibraryGallery({
                   onClick={() => (selectionMode ? toggleSelection() : onOpen(source))}
                   onFocus={() => onFocusedBookKeyChange(key)}
                   onKeyDown={(event) => moveLibraryFocus(event, key)}
-                  onDragStart={(event) => {
-                    if (selectionMode) {
-                      event.preventDefault()
-                      return
-                    }
-                    const binding = resourceMessageBindingDraft(
-                      { uri: readerBookUri(source), label: book.title },
-                      'drag',
-                    )
-                    setMessageBindingDrag(event.dataTransfer, binding, {
-                      previewLabel: book.title,
-                      plainText: binding.target.token,
-                    })
-                  }}
                 >
                   <span
                     className={`reader-book-cover relative block aspect-[2/3] overflow-hidden rounded-md border bg-card transition-colors group-hover:border-border-strong ${

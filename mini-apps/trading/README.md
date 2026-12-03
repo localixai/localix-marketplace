@@ -2,7 +2,7 @@
 
 The Trading Workspace mini app provides public exchange-market research inside Localix. It browses
 venues and markets, opens live charts with indicators and drawings, shows order-book and public
-trade data, computes technical reads, and exposes public data to agent sessions. The registered
+trade data, computes technical reads, and gives the agent public market data through its tools. The registered
 agent-tool roster currently contains only `public:hyperliquid`; the workbench can browse additional
 venues.
 
@@ -20,8 +20,8 @@ its REST driver, exposes no account routes, and registers no order-placement or 
 | Rail viewlet     | Trading Workspace entry in overflow                               | Opens the overview or public market browser                                                       |
 | Backend routes   | `/rpc/trading`                                                    | Public exchange catalog, markets, quotes, candles, order book, trades, funding, and open interest |
 | Live data        | `m` WebSocket frame contribution                                  | Public ticker, OHLCV, order-book, and trade streams                                               |
-| Resources        | `localix://resource/trade/...`                                    | Read-only connection, market, ticker, candle, book, trade, funding, and technical references      |
-| Context provider | `trading:public-context`                                          | Accepts only public-profile trade resources                                                       |
+| Chart channel    | `tc` WebSocket frames, one `workspace.background` follower per project | `manage_chart` reaches the charts of the calling project; snapshots answer via `/rpc/trading/chart/reply` |
+| Ask agent        | `POST /rpc/trading/ask` from the chart's Analyze menu             | Wakes the chat of the chart's project with the analysis task; `missed` when none is open          |
 | Search           | Lazy `Trading` scope with `trade`, `market`, and `exchange` terms | Queries live public market rosters only when selected                                             |
 | Guide            | `guide.md`                                                        | Agent instructions for the installed chart library's v5 API                                       |
 | UI panels        | None                                                              | Workbench surfaces use native UI registration rather than manifest HTML panels                    |
@@ -34,7 +34,7 @@ its REST driver, exposes no account routes, and registers no order-placement or 
 
 | Tool or action                 | Effect                                                                      | Host classification                            |
 | ------------------------------ | --------------------------------------------------------------------------- | ---------------------------------------------- |
-| `market_data`                  | Reads public data and computes indicators or visible-book estimates.        | `read`                                         |
+| `market_data`                  | Reads public data, computes indicators, visible-book estimates, the Technicals rating (`technicals`) and the trade tape (`trades`). | `read` |
 | `manage_chart` `snapshot`      | Reads chart state without opening or focusing a tab.                        | `read`                                         |
 | `manage_chart` `detect`        | Scans candles server-side; optional `auto_draw` sends drawing commands.     | `read` normally; `view` with `auto_draw: true` |
 | Other recognized chart actions | Change the tab, timeframe, indicators, viewport, drawings, or presentation. | `view`                                         |
@@ -46,20 +46,20 @@ or asks; exchange orders remain outside this mini app's capabilities.
 
 ## Turning it off
 
-Disabling the mini app makes its agent tools, backend subsystem,
-resources, search scope, live stream contribution, and workbench surfaces unavailable.
+Disabling the mini app makes its agent tools, backend subsystem, search scope, live stream
+contribution, chart channel, and workbench surfaces unavailable.
 
 ## Requirements
 
 | Requirement                      | Why it is needed                                                                  |
 | -------------------------------- | --------------------------------------------------------------------------------- |
-| Running Localix API              | Hosts `/rpc/trading`, the public-data service, resources, search, and agent tools |
-| Localix workbench UI             | Required for Trading tabs and all `manage_chart` calls                            |
+| Running Localix API              | Hosts `/rpc/trading`, the public-data service, search, and agent tools           |
+| Localix workbench UI             | Required for Trading tabs; `manage_chart` needs a window showing the project      |
 | Outbound venue access            | Public REST and WebSocket reads come from the selected exchange                   |
 | Installed workspace dependencies | The mini app dynamically loads its bundled `ccxt` dependency                      |
 
 No exchange credential, provider connection, API key, wallet key, trading account, or external
-binary is required. Agent sessions still need their normal Localix provider connection to run.
+binary is required. The agent is the person's own, reached through Localix.
 
 ## Configuration
 
@@ -133,7 +133,7 @@ This target-count bound does not cap each series's total candle count.
 - [Chart action classifier](backend/manage-chart-class.ts)
 - [`manage_chart` tool](./backend/manage-chart.ts)
 - [Public connection boundary](./backend/public-connection.ts)
-- [Resource provider](./backend/resource-provider.ts)
+- [Chart channel](./backend/chart-channel.ts)
 - [Live stream registry](./backend/stream.ts)
 - [UI registration](./ui/register.tsx)
 - [Trading workbench](./ui/TradingWorkspace.tsx)

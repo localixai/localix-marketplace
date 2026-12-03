@@ -17,10 +17,10 @@ import type { useDatabaseSidebar } from '../database-sidebar/useDatabaseSidebar'
 
 export type ExplorerState = ReturnType<typeof useDatabaseSidebar>
 
-/** A new console for `connection`, in the chat `sessionId` — the explorer's own tab's chat. */
-export function newConsoleFor(sessionId: string, connection: DbConnectionInfo): void {
+/** A new console for `connection`, in the project `projectId` — the explorer's own tab's project. */
+export function newConsoleFor(projectId: string, connection: DbConnectionInfo): void {
   newDbConsole(
-    sessionId,
+    projectId,
     connection.id,
     connectionDisplayName(connection),
     connection.dialect,
@@ -30,19 +30,19 @@ export function newConsoleFor(sessionId: string, connection: DbConnectionInfo): 
 }
 
 export function openConsoleFor(
-  sessionId: string,
+  projectId: string,
   connection: DbConnectionInfo,
   sql?: string,
 ): void {
   openDbConsole(
-    sessionId,
+    projectId,
     connection.id,
     connectionDisplayName(connection),
     connection.dialect,
     connection.readonly,
     connection.color,
   )
-  if (sql) dbConsoleBus.send(sessionId, connection.id, { kind: 'set-query', sql })
+  if (sql) dbConsoleBus.send(projectId, connection.id, { kind: 'set-query', sql })
 }
 
 /**
@@ -67,14 +67,14 @@ export function connectionMenuEntries(
       id: 'new-console',
       label: 'New query console',
       icon: SquareTerminal,
-      onSelect: () => newConsoleFor(s.sessionId, connection),
+      onSelect: () => newConsoleFor(s.projectId, connection),
     })
   if (DATABASE_DRIVER_CATALOG[connection.dialect].capabilities.relationships)
     entries.push({
       id: 'diagram',
       label: 'Relationship diagram',
       icon: Network,
-      onSelect: () => openDbDiagram(s.sessionId, connection),
+      onSelect: () => openDbDiagram(s.projectId, connection),
     })
   if (onCreateTable)
     entries.push({

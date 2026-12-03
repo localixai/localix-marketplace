@@ -7,28 +7,27 @@ import { createJsonStoreFeed } from '@localixai/mini-app-sdk/backend'
 import { createGameTools } from './tools'
 
 /**
- * Tic-Tac-Toe: a board per chat in the workbench, and the agent in that chat as the opponent.
+ * Tic-Tac-Toe: a board per project in the workbench, and the agent working in it as the opponent.
  *
  * `register(ctx)` runs more than once — for the backend, and again for each run's tools — and only
  * the backend load carries `ctx.host`. That is the right split rather than a limitation: the ROUTES
  * are where a person acts, and only a person's action asks the agent for a move, so only they need
- * `wake` and `decisions`. Both loads carry `ctx.sessionStorage`, so the tools and the routes reach the same board:
- * the one in the chat session's own folder, which the host deletes with the chat.
+ * `wake`. Both loads carry `ctx.projectStorage`, so the tools and the routes reach
+ * the same board: the one in the project's own folder.
  */
 export function register(ctx: MiniAppContext): MiniAppRegistration {
-  const storage = ctx.sessionStorage
+  const storage = ctx.projectStorage
   const games = createGameService({
     ...(storage ? { resolveDir: (...args) => storage.resolveDataDir(...args) } : {}),
     ...(ctx.host?.wake ? { wake: ctx.host.wake } : {}),
-    ...(ctx.host?.decisions ? { decisions: ctx.host.decisions } : {}),
   })
-  // The open board hears every write to its chat's game — the agent's move included — instead of
+  // The open board hears every write to its project's game — the agent's move included — instead of
   // polling for it. The folder is the host's, resolved with the socket's own user.
   const feed = createJsonStoreFeed({
     watchPath: ctx.watchPath ?? ctx.host?.watchPath,
     miniApp: 'tic-tac-toe',
-    resolveDir: async (userId, sessionId) =>
-      sessionId && storage ? storage.resolveDataDir(userId, sessionId) : null,
+    resolveDir: async (userId, projectId) =>
+      projectId && storage ? storage.resolveDataDir(userId, projectId) : null,
   })
   return {
     backend: [

@@ -29,7 +29,7 @@ export type IndicatorValues = Record<string, Record<string, number>>
 export interface ChartRuntimeProps {
   priceFormat: ChartPriceFormat
   controlKey: string | undefined
-  controlSessionId: string | undefined
+  controlProjectId: string | undefined
   onLoadOlder: (() => void) | undefined
   overlay: readonly ChartDrawing[]
 }
@@ -64,7 +64,7 @@ export interface ChartRuntime {
   chartType: Box<ChartType>
   drawings: Box<ChartDrawing[]>
   activeSpecs: Box<IndicatorSpec[]>
-  /** Patch this canvas's live state into the snapshot store (nowhere without a key + chat). */
+  /** Patch this canvas's live state into the snapshot store (nowhere without a key + project). */
   publish: (partial: Partial<ChartTabState>) => void
   /**
    * Store into one of the boxes. The runtime is a deliberately mutable, imperative object shared by
@@ -105,9 +105,9 @@ function createRuntime(props: ChartRuntimeProps): ChartRuntime {
     drawings: box([]),
     activeSpecs: box([]),
     publish: (partial) => {
-      const { controlKey, controlSessionId } = runtime.props.current
-      if (controlKey && controlSessionId)
-        chartStateStore.patch(controlSessionId, controlKey, partial)
+      const { controlKey, controlProjectId } = runtime.props.current
+      if (controlKey && controlProjectId)
+        chartStateStore.patch(controlProjectId, controlKey, partial)
     },
     setContainer: (element) => {
       runtime.container.current = element

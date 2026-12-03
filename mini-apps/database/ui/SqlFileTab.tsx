@@ -1,8 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { PublishedMessageContext } from '@localixai/mini-app-sdk/ui'
+import { useCallback, useMemo, useRef } from 'react'
 import { FileTab, type EditorRunContext } from '@localixai/mini-app-sdk/ui/components'
-import { activeResultFacet, outputFacet } from './model/consoleContext'
-import { mergeMessageContext } from './model/mergeMessageContext'
 import type { EditorPosition } from '@localixai/kit/code-editor'
 import { miniAppWorkspace } from '@localixai/mini-app-sdk/ui/runtime'
 import { useSqlFileConnections } from './model/useSqlFileConnections'
@@ -18,7 +15,6 @@ import { useSqlEditorModel } from './db-console-tab/useSqlEditorModel'
 import { useSqlCatalog } from './model/sql-diagnostics/useSqlCatalog'
 import { useEngineCheck } from './model/sql-diagnostics/useEngineCheck'
 import { selectTableSql } from './model/sqlIdent'
-import { sqlPredictionContextReferences } from './model/sqlPredictionContext'
 import { useSqlHistory } from './model/useSqlHistory'
 import { QueryParametersDialog } from './ui/QueryParametersDialog'
 
@@ -53,21 +49,6 @@ export function SqlFileTab(props: React.ComponentProps<typeof FileTab>) {
     (text: string, pos: EditorPosition) =>
       sqlCompletions(text, offsetAt(text, pos.line, pos.character), model),
     [model],
-  )
-  const predictionContextRevision = history.entries[0]?.at.toString() ?? 'empty'
-
-  const nextEditContextSource = useCallback(
-    (request: Parameters<typeof sqlPredictionContextReferences>[0]['request']) =>
-      active
-        ? sqlPredictionContextReferences({
-            connectionId: active.id,
-            connectionLabel: active.name,
-            schemas: schema.schemas,
-            request,
-            contextRevision: predictionContextRevision,
-          })
-        : [],
-    [active, predictionContextRevision, schema.schemas],
   )
 
   // Run the statement under the cursor (or the selection) against the active
@@ -199,30 +180,11 @@ export function SqlFileTab(props: React.ComponentProps<typeof FileTab>) {
     ],
   )
 
-  // The file view's publication (selection / dirty buffer) plus this runner's result and Output
-  // facets, published as ONE — see `mergeMessageContext` for why two writers cannot share a slot.
-  const [fileContext, setFileContext] = useState<PublishedMessageContext | null>(null)
-  const resultContext = useMemo(
-    () => activeResultFacet(sqlConsole.tabs, sqlConsole.activeTabId, active?.name),
-    [sqlConsole.tabs, sqlConsole.activeTabId, active?.name],
-  )
-  const outputContext = useMemo(
-    () => outputFacet(sqlConsole.tabs, active?.name),
-    [sqlConsole.tabs, active?.name],
-  )
-  const { publishMessageContext } = props
-  useEffect(() => {
-    const facets = [resultContext, outputContext].filter((facet) => facet !== null)
-    publishMessageContext?.(mergeMessageContext(fileContext, facets))
-  }, [fileContext, outputContext, publishMessageContext, resultContext])
-
   return (
     <>
       <FileTab
         {...props}
-        publishMessageContext={setFileContext}
         auxCompletionSource={auxCompletionSource}
-        nextEditContextSource={nextEditContextSource}
         onRun={doRun}
         bindRunContext={bindRunContext}
         bottomPanel={bottomPanel}

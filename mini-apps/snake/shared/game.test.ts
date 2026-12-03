@@ -3,7 +3,6 @@ import { describe, expect, test } from 'bun:test'
 import {
   lookAhead,
   newGame,
-  reachable,
   replay,
   SIZE,
   step,
@@ -13,7 +12,7 @@ import {
 } from './game'
 
 const AT = '2026-10-20T10:00:00.000Z'
-const fresh = (seed = 7) => newGame({ id: 'g', mode: 'user', now: AT, seed })
+const fresh = (seed = 7) => newGame({ id: 'g', now: AT, seed })
 /** A game with the snake and food where a test wants them. */
 const at = (snake: number[], food: number | null, heading: Game['heading'] = 'right'): Game => ({
   ...fresh(),
@@ -70,11 +69,4 @@ describe('the seeded board', () => {
     expect(crashed.status).toBe('over')
     expect(crashed.tick).toBeLessThan(20)
   })
-})
-
-test('the free cells a head can reach, walled in by the body', () => {
-  expect(reachable(0, [])).toBe(SIZE * SIZE)
-  // A corner sealed off by two body cells.
-  expect(reachable(0, [1, SIZE])).toBe(1)
-  expect(reachable(null, [])).toBe(0)
 })

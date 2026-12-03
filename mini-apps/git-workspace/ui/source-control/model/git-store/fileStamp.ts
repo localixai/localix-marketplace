@@ -1,4 +1,4 @@
-import type { SessionGitState } from './sessionState'
+import type { ProjectGitState } from './projectState'
 
 /**
  * Reactive identity for one inspector staging diff. A multi-root diff may stay
@@ -8,7 +8,7 @@ import type { SessionGitState } from './sessionState'
  * happen to stay unchanged.
  */
 export function sourceControlFileStamp(
-  state: SessionGitState | undefined,
+  state: ProjectGitState | undefined,
   path: string,
   repoRoot?: string,
 ): string {

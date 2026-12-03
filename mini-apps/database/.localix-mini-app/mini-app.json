@@ -1,13 +1,13 @@
 {
   "name": "database",
   "displayName": "Database",
-  "version": "1.0.0",
-  "description": "Browse schemas, run queries, inspect data, and attach database context across supported engines.",
+  "version": "1.1.0",
+  "description": "Browse schemas, run queries, and inspect data across supported engines, and let the agent do the same through its database tool.",
   "author": {
     "name": "Localix"
   },
   "license": "MIT",
-  "apiVersion": 1,
+  "apiVersion": 3,
   "category": "data",
   "tags": ["sql", "sqlite", "postgres", "schemas", "queries"],
   "icon": "./icon.svg",

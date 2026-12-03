@@ -1,5 +1,5 @@
 import { memo, useState } from 'react'
-import { BookOpen, MessageSquareText, PenLine, Search, Trash2, X } from 'lucide-react'
+import { BookOpen, PenLine, Search, Trash2, X } from 'lucide-react'
 import { SegmentedRadioGroup } from '@localixai/mini-app-sdk/ui'
 
 import { Button } from '@localixai/kit/button'
@@ -96,7 +96,6 @@ export function AnnotationCard({
   onEdit,
   onChange,
   onRemove,
-  onAddContext,
 }: {
   item: ReaderSavedQuote
   active: boolean
@@ -105,7 +104,6 @@ export function AnnotationCard({
   onEdit: (editing: boolean) => void
   onChange: (patch: Partial<Pick<ReaderSavedQuote, 'color' | 'note'>>) => void
   onRemove: () => void
-  onAddContext: () => void
 }) {
   const [draft, setDraft] = useState(item.note ?? '')
   // The draft follows the saved note: another annotation, or the note changed elsewhere.
@@ -168,14 +166,6 @@ export function AnnotationCard({
             ref={focusOnMount}
           />
           <div className="mt-2 flex items-center gap-1">
-            <IconButton
-              size="sm"
-              onClick={onAddContext}
-              aria-label="Add annotation to agent"
-              tooltip="Add to agent"
-            >
-              <MessageSquareText />
-            </IconButton>
             <IconButton
               size="sm"
               tone="danger"

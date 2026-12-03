@@ -8,9 +8,9 @@ import { linksSpec, looksSpec, notesSpec } from './collections'
 import { createTools } from './tools'
 
 /**
- * The backend: three chat-scoped collections and the agent's tools over them. `createMiniApp` does
- * the wiring (routes, and the store feed that updates an open board when the agent writes), so
- * this file only says WHAT the app has.
+ * The backend: three project-scoped collections and the agent's tools over them. `createMiniApp`
+ * does the wiring (routes, and the store feed that updates an open board when the agent writes),
+ * so this file only says WHAT the app has.
  *
  * `register(ctx)` runs more than once (for the backend, and again for each run's tools): state
  * lives in the collections, never in a module variable.

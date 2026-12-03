@@ -1,32 +1,28 @@
-Read this when the app should reach beyond its own tab: a tool card in the transcript, a strip above the composer, file editors, @-mentions, terminals, links, drag into chat, or when you need to look at the app running.
+Read this when the app should reach beyond its own tab: a strip in the project's breadcrumb, a background watcher, file editors, actions on chat content, terminals, links, or when you need to look at the app running.
 
 # Workspace integration points
 
 ## Contents
 
 - The catalogue
-- Tool cards
-- Session surfaces: `composer.header` and others
+- What the agent sees
+- Project surfaces: `breadcrumb.trailing` and `workspace.background`
 - Content actions and comment actions
 - File editors, formats and associations
 - File tree decorations, editor enhancers, diff slots
-- Resource providers, search and anchors
-- Text input completion
-- Terminal, files, diffs, previews and links
-- Drag into chat and links in
+- Search and anchors
+- Terminal, files, diffs and links
 - Toasts, problems and prerequisites
-- Looking at the app: the `Browser` tool
+- Looking at the app
 - The Mac app
 
-Every registration is in `ui/register.tsx` (`host.<registry>.register(…)`) or in the backend's `backend` field. Ids are `<app>:<name>`. A registration disappears when the app is disabled. `examples/workspace/` shows several together.
+Every registration is in `ui/register.tsx` (`host.<registry>.register(…)`) or in the backend's `backend` field. Ids are `<app>:<name>`. A registration disappears when the app is disabled. The workbench is scoped by **project**: every surface below is given the `projectId` it acts for. `examples/workspace/` shows several together.
 
 ## The catalogue
 
 | Point | Registration | Adds | Real app |
 | --- | --- | --- | --- |
-| Tool card | `host.toolCards.register` | how the app's tool reads in the transcript, optionally its own card | kanban |
-| Composer header | `host.sessionSurfaces.register({ surface: 'composer.header' })` | a strip above the composer | kanban |
-| Other session surfaces | `chat.background`, `composer.context`, `composer.footer`, `breadcrumb.trailing` | a component per chat | git-workspace (`chat.background`) |
+| Project surface | `host.projectSurfaces.register({ surface })` | a component per open project: `breadcrumb.trailing` or `workspace.background` | git-workspace |
 | Content action | `host.actions?.register` | a button on chat content (code, image, table…) | project-space |
 | Comment action | `host.commentActions.register` | a button beside **Send** on review comments | kanban |
 | File editor | `host.fileEditors.register` + `fileFormats` + manifest `fileAssociations` | a viewer/editor for a file type | documents, devops, database |
@@ -34,46 +30,34 @@ Every registration is in `ui/register.tsx` (`host.<registry>.register(…)`) or 
 | File tree decoration | `host.fileTreeDecorations.register` | per-path badges in the file tree | git-workspace |
 | Editor enhancer | `host.fileEditorEnhancers.register` | extra chrome inside the file editor | git-workspace |
 | Diff slot | `host.workItemSlots.register({ slot })` | a component in a host-laid-out diff | git-workspace |
-| @-mention | `backend.resourceProvider` + `host.anchors` + `host.resourceRefIcons` | the app's items in the composer's `@` menu and drag | kanban, code-graph |
 | Search | `backend.searchProvider` + `host.search` | results in global search | kanban, devops |
-| Prompt context | `backend.contextProviders` | text added to a prompt for an attached resource | code-graph, reader |
-| Text completion | `backend.textInputCompletionSurfaces` + `useMiniAppTextInputCompletion` | ghost text in the app's own field | git-workspace |
-| Terminal | `miniAppTerminal.spawnCommand / paste / openJob / openPanel` | a command in the chat's terminal | devops |
-| Open file/diff/preview | `miniAppWorkspace.openFile / openDiff / openPreview` | a host tab | git-workspace, reader |
+| Anchor | `host.anchors` (+ `host.resourceRefIcons` for its glyph) | a `localix://resource/<app>/…` URI that opens the app's tab | every game |
+| Terminal | `miniAppTerminal.spawnCommand / paste / openJob / openPanel` | a command in the project's terminal | devops |
+| Open file/diff | `miniAppWorkspace.openFile / openDiff / openWorkItem` | a host tab | git-workspace, reader |
 | External link | `ExternalAnchor`, `miniAppExternal.open` | a link out, with the host's confirmation | project-space, reader |
-| Drag into chat | `setMessageBindingDrag` | a draggable item the composer takes | reader |
-| Status item | `host.statusItems.register` | titlebar/composer/status-bar control (`screens.md`) | git-workspace, documents |
+| Status item | `host.statusItems.register` | a titlebar or status-bar control (`screens.md`) | git-workspace, documents |
 
-## Tool cards
+## What the agent sees
 
-Name a tool your backend registers. The first owner of a name wins; a disabled app falls back to the generic card.
+The chat is the shared chat of Localix Code over localixd, and the agent is the person's own (Claude Code, Codex or another ACP agent). It reaches a mini app **only through the app's tools**, served to it over MCP. It does not see a tab, a strip or a draft on screen, and nothing the screen does attaches context to a message: the chat takes files only. So:
 
-```tsx
-host.toolCards.register({
-  tool: 'kanban',
-  presentation: { label: 'Updated', noun: 'board tasks', verb: 'Updating', Icon: SquareKanban, stackable: true },
-  Component: KanbanCard, // optional: ({ item }) => the card
-})
-```
+- Everything the agent needs to read is a tool's answer (`agent.md`). If the screen shows something the agent should be able to talk about, give a tool that returns it.
+- A tool's result can carry `details: ctx.ui.offer({ uri, label })`: a link the person follows to the app's tab, resolved by an anchor.
+- To start the agent on something the person did on screen (a move, a click, a timer), wake the project's chat with `askAgent` (`agent.md`).
 
-Build the card from `@localixai/kit/tool-card` (`ToolLine`, `ToolBody`, `IORow`, `OutputBlock`, `ErrorRow`, `ToolSectionLabel`, `hasItemError`, `isItemStreaming`) so it reads like every built-in card: sections `In` (what the call was given), `Out` (what came back), `Error`; `prose` on `OutputBlock` for natural language, code and JSON stay monospace. Parse the persisted result defensively: it was written by whatever build ran the call, so every field is optional.
-
-## Session surfaces: `composer.header` and others
+## Project surfaces: `breadcrumb.trailing` and `workspace.background`
 
 ```tsx
-host.sessionSurfaces.register({ surface: 'composer.header', Component: ComposerHeader })
-// Component receives { sessionId, context } — for composer.header, context is { isFocused }
+host.projectSurfaces.register({ surface: 'breadcrumb.trailing', Component: RequestsBadge })
+// Component receives { projectId }: mounted for as long as that project stays open
 ```
 
-| Surface | Mounted | Context |
+| Surface | Mounted | Use |
 | --- | --- | --- |
-| `composer.header` | a strip above the composer | `{ isFocused }` |
-| `composer.footer` | status rows under the composer | `{ isFocused, hasInteraction }` |
-| `composer.context` | named in the SDK; its position and context are not documented | unverified |
-| `breadcrumb.trailing` | named in the SDK; its position and context are not documented | unverified |
-| `chat.background` | render-null, for the life of the chat | `{ focused }` |
+| `breadcrumb.trailing` | after the project's breadcrumb | a small live badge: a count, a state |
+| `workspace.background` | render-null, for the life of the open project | a watcher that keeps a store fresh |
 
-Every contribution to a surface renders, and every warm composer renders it: hold a live subscription only while `isFocused`, render `null` when there is nothing to show, and act for the `sessionId` you are given (there is no other). A background poller belongs on `chat.background`, not on a rail viewlet's `Mount`, which knows no chat.
+Every contribution renders, once per open project: render `null` when there is nothing to show, act for the `projectId` you are given (there is no other), and keep a background watcher on `workspace.background`, not on a rail viewlet's `Mount`, which knows no project.
 
 ## Content actions and comment actions
 
@@ -85,16 +69,16 @@ host.actions?.register({
   Icon: Save,
   when: ({ surface, target }) => surface === 'chat.content' && target.kind === 'code', // sync, no I/O
   subscribe: (context, onChange) => store.subscribe(onChange), // when eligibility depends on live state
-  run: async ({ sessionId, target }) => { await save(sessionId, target); return { message: 'Saved' } },
+  run: async ({ projectId, target }) => { await save(projectId, target); return { message: 'Saved' } },
 })
 ```
 
-`actions` is optional on older hosts, hence `?.`. `target.kind` is `image`, `markdown` (with `block`), `visualization`, `code`, `file`, `link` or `table`. `when` runs often and again before `run`: keep it cheap, share reads. The owning `sessionId` comes with the target; never substitute the active chat. Throw to report a failure; a returned `{ message }` is shown.
+`actions` is optional on older hosts, hence `?.`. `target.kind` is `image`, `markdown` (with `block`), `visualization`, `code`, `file`, `link` or `table`. `when` runs often and again before `run`: keep it cheap, share reads. The owning `projectId` comes with the target; never substitute another. Throw to report a failure; a returned `{ message }` is shown.
 
 ```tsx
 host.commentActions.register({
   id: 'kanban:task', label: 'Task', title: 'Create a board task from these comments', Icon: SquareKanban,
-  run: async (batch) => (await import('./comment-action')).addCommentsToBoard(batch), // { sessionId, title, summary, files }
+  run: async (batch) => (await import('./comment-action')).addCommentsToBoard(batch), // { projectId, title, summary, files }
 })
 ```
 
@@ -109,14 +93,14 @@ host.fileFormats.register({ pdf: { contentType: 'application/pdf', viewer: 'pdf'
 host.fileEditors.register({
   id: 'documents:pdf', label: 'PDF viewer',
   match: (path) => path.toLowerCase().endsWith('.pdf'),
-  Component: PdfEditorBody,   // props: { sessionId, path, line?, mediaId?, publishMessageContext?, … }
+  Component: PdfEditorBody,   // props: { projectId, path, line?, mediaId?, … }
   acceptsMedia: true,         // a dropped upload with no path routes by name, via its media id
   preferred: true,            // opens here; other editors stay under "Open with…"
 })
 host.fileIcons.register('dockerfile', { body: '<path d="…"/>' }) // trusted SVG, exact file name
 ```
 
-and in `mini-app.json`: `"fileAssociations": [{ "ext": ["pdf"], "name": "PDF Document", "role": "Viewer", "rank": "Alternate" }]` (see `manifest.md`). Declare every kind the UI opens: when someone opens a file nothing they have opens, the Store offers the app. Rank `None` opens without being offered. Read a file with `miniAppFiles.read(sessionId, path)`; `miniAppFiles.announceReloaded(paths)` exists to tell the host paths changed under it (its effect is unverified). Open a path in the app's editor from its own tab with `miniAppWorkspace.openFile({ sessionId, path, line })`.
+and in `mini-app.json`: `"fileAssociations": [{ "ext": ["pdf"], "name": "PDF Document", "role": "Viewer", "rank": "Alternate" }]` (see `manifest.md`). Declare every kind the UI opens: when someone opens a file nothing they have opens, the Store offers the app. Rank `None` opens without being offered. Read a file with `miniAppFiles.read(projectId, path)`; `miniAppFiles.announceReloaded(paths)` exists to tell the host paths changed under it (its effect is unverified). Open a path in the app's editor from its own tab with `miniAppWorkspace.openFile({ projectId, path, line })`.
 
 ## File tree decorations, editor enhancers, diff slots
 
@@ -126,24 +110,14 @@ host.fileEditorEnhancers.register({ id: 'git-workspace:history', match: () => tr
 host.workItemSlots.register({ slot: 'diff.interactive', Component: InteractiveDiffSlot })
 ```
 
-`useIndex(sessionId)` returns `{ decorationFor(path), directoryHasDecorations(path) }`, indexed once per session: do no work per render. A slot is a named hole in a host surface (`diff.interactive`, `diff.provenance`); the host owns the vocabulary, an unknown slot renders nothing and the first contribution wins.
+`useIndex(projectId)` returns `{ decorationFor(path), directoryHasDecorations(path) }`, indexed once per project: do no work per render. A slot is a named hole in a host surface (`diff.interactive`, `diff.provenance`); the host owns the vocabulary, an unknown slot renders nothing and the first contribution wins.
 
-## Resource providers, search and anchors
+## Search and anchors
 
-A resource is addressable by a `localix://resource/<provider>/…` URI. A provider lets the composer's `@` menu browse and attach the app's items, and drag them in; an anchor opens one.
+An item is addressable by a `localix://resource/<app>/…` URI (`localixResourceUri` from `@localixai/mini-app-sdk/navigation`). A tool offers it, a search hit names it, and an anchor opens it.
 
 ```ts
-// backend: app.registration({ backend: { resourceProvider, searchProvider } })
-const resourceProvider: ResourceRefProvider = {
-  provider: 'kanban',
-  title: 'Board',
-  async listChildren(userId, parentUri, query, scope) {   // scope.sessionId: the chat it is asked from
-    return tasks.map((t) => ({ uri: taskUri(scope!.sessionId!, t.id), label: t.title, detail: t.status, hasChildren: false, icon: 'kanban' }))
-  },
-  async expand(userId, uri) {                              // the text the model gets for the attachment
-    return { ok: true, content: describeTask(uri) }
-  },
-}
+// backend: app.registration({ backend: { searchProvider } })
 const searchProvider: SearchProvider = {
   id: 'kanban:tasks', title: 'Tasks', tier: 'eager', icon: 'kanban',
   async search(userId, query) { return hits },             // MUST resolve: [] or { hits, problem }
@@ -160,71 +134,31 @@ host.search.register({ id: 'kanban:tasks', scope: { label: 'Tasks', prefix: 'tas
 host.resourceRefIcons.register({ kanban: SquareKanban })
 ```
 
-A provider is asked from several chats at once: resolve the root from the chat in `scope`, never from the load-time directory (`ctx.host.workspaceScope.resolveSessionRoot(userId, sessionId)`). `expand` answers `{ ok: false, error }` for a URI that is gone. A search provider is `lazy` when it shells out or needs a live connection, and reports `{ hits, problem }` when its results are incomplete (a stopped daemon is not "no matches"). To add the attached resource to the prompt with a budget, wrap the provider with `createResourceContextProvider` (`agent.md`). `ResourceContextButton` (`@localixai/kit/resource-context-button`) is the screen-side "ask about this".
+A project-scoped work item opens in the project the link is followed from, so a URI names no project. A search provider is `lazy` when it shells out or needs a live connection, and reports `{ hits, problem }` when its results are incomplete (a stopped daemon is not "no matches").
 
-## Text input completion
-
-Ghost-text completion in a field the app owns, such as a commit message. Backend: a surface with a namespaced id and the context it needs; UI: the hook around the field.
+## Terminal, files, diffs and links
 
 ```ts
-// backend: app.registration({ backend: { textInputCompletionSurfaces: [commitSurface] } })
-const commitSurface: MiniAppTextInputCompletionSurface = {
-  id: 'git-workspace.commit',           // <app>.<field>
-  resolveContext: async (request) => contextFor(request.payload),
-  actionable: (payload, context) => Boolean(context),
-  buildFragment: (payload, context) => `Draft so far: ${payload.draft}\n${context}`,
-  instruction: () => 'Continue the commit message. Answer with the continuation only.',
-  clean: (raw) => raw.trim(),
-}
+await miniAppTerminal.spawnCommand({ command: 'docker logs -f web', projectId, title: 'web logs' }) // → { terminalId }
+miniAppTerminal.paste({ command, projectId })        // typed for review, not run
+miniAppTerminal.openJob({ projectId, terminalId }); miniAppTerminal.openPanel(projectId)
+miniAppWorkspace.openFile({ projectId, path, line })
+miniAppWorkspace.openDiff({ projectId, path, diff, title })   // diff: a unified diff string
+miniAppExternal.open(url)       // the host's browser; pass true as 2nd arg for the system browser (OAuth)
 ```
 
-```tsx
-const completion = useMiniAppTextInputCompletion({
-  surface: 'git-workspace.commit', sessionId, value, setValue, payload: { draft: value },
-  contextKey, enabled, active, focused, caretAtEnd,
-})
-// completion.suggestion, accept('word' | 'line' | 'all'), dismiss(), request(), handleKeyDown(event)
-```
-
-Render the suggestion with `InlineCompletionGhost` (`@localixai/kit/inline-completion-ghost`) and forward `onKeyDown` to `completion.handleKeyDown`.
-
-## Terminal, files, diffs, previews and links
-
-```ts
-await miniAppTerminal.spawnCommand({ command: 'docker logs -f web', sessionId, title: 'web logs' }) // → { terminalId }
-miniAppTerminal.paste({ command, sessionId })        // typed for review, not run
-miniAppTerminal.openJob({ sessionId, terminalId }); miniAppTerminal.openPanel(sessionId)
-miniAppWorkspace.openFile({ sessionId, path, line })
-miniAppWorkspace.openDiff({ sessionId, path, diff, title })   // diff: a unified diff string
-await miniAppWorkspace.openPreview({ sessionId, path })       // not exercised by any marketplace app
-miniAppExternal.open(url)       // the conversation's Browser; pass true as 2nd arg for the system browser (OAuth)
-```
-
-`spawnCommand` runs in the chat's terminal under the person's permissions: the command is the person's click, never something built from model text without showing it. Also on `ui/runtime`: `miniAppFiles` (`pickFiles`, `read`, `download`, `saveBlob`, `watchWorkspace`), `miniAppClipboard.writeText`, `miniAppSecrets`, `miniAppSessions`, `miniAppProjects`.
-
-## Drag into chat and links in
-
-Out: a draggable item the composer takes as an attachment.
-
-```tsx
-<div draggable onDragStart={(event) => {
-  const binding = resourceMessageBindingDraft({ uri, label }, 'drag')
-  setMessageBindingDrag(event.dataTransfer, binding, { previewLabel: label, plainText: binding.target.token })
-}}>
-```
-
-In: `readMessageBindingDrag` (`ui/message-binding-drag`) reads a dropped app link; `linksInText` (`@localixai/kit/context-links`) finds links in pasted text; `ContextBindingPreview` (from `@localixai/mini-app-sdk/ui`) draws a link the host knows (a file, a session, a message). A drop or a pasted `@session:…` / `localix://…` is the same link.
+`spawnCommand` runs in the project's terminal under the person's permissions: the command is the person's click, never something built from model text without showing it. Also on `ui/runtime`: `miniAppFiles` (`pickFiles`, `read`, `download`, `saveBlob`, `watchWorkspace`), `miniAppClipboard.writeText`, `miniAppSecrets`, `miniAppProjects`. `linksInText` (`@localixai/kit/context-links`) finds links in pasted text.
 
 ## Toasts, problems and prerequisites
 
 - `toast.success|info|warning|error(…)` from `@localixai/mini-app-sdk/ui` for a notice; `ActionFeedback` for a short answer beside the control; a failure is never `toast.info`.
 - A failure of a read is a problem, not a sentence: `useProblemReport(report, { scope })` (call it unconditionally in the component that owns the failure, with `null` when healthy) returns props for `ProblemLine` (a surface that still shows something) or `ProblemState` (the failure is the whole pane). Put engine output in `Problem.detail`, never in the headline.
-- A missing or stopped external program is a `Prerequisite` (`@localixai/mini-app-sdk/prerequisite`): `missing` (an `installUrl`, HTTPS), `stopped` or `signed-out` (a single-line `command` pasted into the chat's terminal). Backend: `isMissingExecutable(err)`, `resolveExecutable(name)`, `env: toolEnv()` for spawned tools, `defineTypedError(…, { prerequisite })`. UI: `prerequisiteProblem(prerequisite, { code, detail, request })` and `usePrerequisiteRecovery(prerequisite)`. Recovery does not retry for the person: retry after, then clear the report. Real use: devops (Docker), git-workspace.
+- A missing or stopped external program is a `Prerequisite` (`@localixai/mini-app-sdk/prerequisite`): `missing` (an `installUrl`, HTTPS), `stopped` or `signed-out` (a single-line `command` pasted into the project's terminal). Backend: `isMissingExecutable(err)`, `resolveExecutable(name)`, `env: toolEnv()` for spawned tools, `defineTypedError(…, { prerequisite })`. UI: `prerequisiteProblem(prerequisite, { code, detail, request })` and `usePrerequisiteRecovery(prerequisite)`. Recovery does not retry for the person: retry after, then clear the report. Real use: devops (Docker), git-workspace.
 
-## Looking at the app: the `Browser` tool
+## Looking at the app
 
-Inside Localix, the agent drives the app's own tab with the `Browser` tool and `url: "mini-app:<name>"`: `open` records the target, then `snapshot` (the panel's tree), `take_screenshot`, `steps` (click, type, press; selectors stay inside the panel) and `console` (the app's uncaught errors, console calls and render crashes). `evaluate` and `viewport` are refused. A session view belongs to its chat's workspace: when the person is in another chat the command is refused with that reason, and the app's tools are the way to read its state. It drives native UI only, not a sandboxed `views` HTML page. After `mini-app install` the app is swapped in place, so look again. Do each thing the person will do, fix what does not look or work right, check and install again; without the `Browser` tool say that visual checks were not run.
+The checks do not see the page, and the agent has no tool that drives a mini app's tab: the native UI runs inside Localix, outside the agent's reach. Test what the screen does with DOM tests (`testing.md`), read the app's state through its own tools, and ask the person to open the tab after `mini-app install` (the app is swapped in place) and say what they see. Say plainly that visual checks were not run by you.
 
 ## The Mac app
 
-A mini app with a rail viewlet can run as its own Mac app (Dock icon, window, one project of its own); the person chooses it (**Install _Name_ as App** on its tab, rail button or in the command palette). Nothing becomes an app on its own, and it needs the app's `icon` and a rail viewlet (`screenUi` provides one). Design for it: the main screen works beside the conversation, **New chat** gives a new game or an empty board, and a chat-scoped app suits it. Nothing in the code differs.
+A mini app with a rail viewlet can run as its own Mac app (Dock icon, window, one project of its own); the person chooses it (**Install _Name_ as App** on its tab, rail button or in the command palette). Nothing becomes an app on its own, and it needs the app's `icon` and a rail viewlet (`screenUi` provides one). Design for it: the main screen works beside the conversation, and a project-scoped app suits it. Nothing in the code differs.

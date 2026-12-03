@@ -51,7 +51,7 @@ export interface TableIngestPort {
 export interface TableServiceDeps {
   /** Enables `ingest` (open-a-file-as-a-table). Absent → ingest reports unavailable. */
   ingestPort?: TableIngestPort
-  resolveSessionDataDir?: (userId: string, sessionId: string) => Promise<string>
+  resolveProjectDataDir?: (userId: string, projectId: string) => Promise<string>
   files?: {
     open(path: string): Promise<{ opened: true }>
     openWith(path: string, application: string): Promise<{ opened: true }>
@@ -77,7 +77,7 @@ export interface TableService {
    */
   ingest(
     userId: string,
-    sessionId: string,
+    projectId: string,
     input: { path?: string; mediaId?: string; name?: string; format?: string },
   ): Promise<TableMeta | TableRefusal>
 }
@@ -157,7 +157,7 @@ export function createTableService(store: TableStore, deps: TableServiceDeps = {
     exporters.get(format ?? 'csv') ?? exporters.get('csv') ?? null
 
   return {
-    async ingest(userId, sessionId, input) {
+    async ingest(userId, projectId, input) {
       if (!deps.ingestPort) return { error: 'ingest_unavailable' }
       let table: IngestedTable | null
       try {
@@ -175,7 +175,7 @@ export function createTableService(store: TableStore, deps: TableServiceDeps = {
       const title = (input.path ? path.basename(input.path) : input.name) || 'table'
       const rec = await store.save({
         userId,
-        sessionId,
+        projectId,
         title,
         columns: table.columns,
         rows: table.rows,
@@ -243,7 +243,7 @@ export function createTableService(store: TableStore, deps: TableServiceDeps = {
       if (!target || !isTargetAvailable(target, platform)) return { error: 'target_unavailable' }
       const data = await store.getRows(userId, id)
       if (!data) return { error: 'table_not_found' }
-      if (!deps.resolveSessionDataDir || !deps.files) return { error: 'host_files_unavailable' }
+      if (!deps.resolveProjectDataDir || !deps.files) return { error: 'host_files_unavailable' }
 
       const exporter = resolveExporter(target.exporterId)
       if (!exporter) return { error: 'no_exporter' }
@@ -251,7 +251,7 @@ export function createTableService(store: TableStore, deps: TableServiceDeps = {
 
       try {
         const dir = path.join(
-          await deps.resolveSessionDataDir(userId, rec.sessionId),
+          await deps.resolveProjectDataDir(userId, rec.projectId),
           'table-exports',
         )
         await mkdir(dir, { recursive: true })

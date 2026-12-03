@@ -5,8 +5,8 @@
  */
 import { lazy } from 'react'
 
-import type { PublishMessageContext, WorkItemLike } from '@localixai/mini-app-sdk/ui'
-import { useWorkItemSessionId } from '@localixai/mini-app-sdk/ui/work-item-session'
+import type { WorkItemLike } from '@localixai/mini-app-sdk/ui'
+import { useWorkItemProjectId } from '@localixai/mini-app-sdk/ui/work-item-project'
 import { EmptyHint } from '@localixai/kit/empty-hint'
 import type { DockerImage, DockerNetwork, DockerVolume } from '../../backend/contracts'
 
@@ -25,28 +25,19 @@ const DockerResourceTab = lazy(() =>
 /**
  * Adapt the generic WorkItem body props to the tab's own props (reads `payload`).
  *
- * The container tab is a session kind — its Exec opens a shell in a chat's terminal — so it acts
- * for the chat the host says it belongs to. Without one there is no terminal to open into.
+ * The container tab is a project kind — its Exec opens a shell in a project's terminal — so it
+ * acts for the project the host says it belongs to. Without one there is no terminal to open into.
  */
-export function DockerContainerBody({
-  item,
-  visible,
-  publishMessageContext,
-}: {
-  item: WorkItemLike
-  visible: boolean
-  publishMessageContext: PublishMessageContext
-}) {
-  const sessionId = useWorkItemSessionId()
-  if (!sessionId) return <EmptyHint>Open this container from a chat.</EmptyHint>
+export function DockerContainerBody({ item, visible }: { item: WorkItemLike; visible: boolean }) {
+  const projectId = useWorkItemProjectId()
+  if (!projectId) return <EmptyHint>Open this container in a project.</EmptyHint>
   return (
     <DockerContainerTab
       key={item.id}
       active={visible}
-      sessionId={sessionId}
+      projectId={projectId}
       containerId={(item.payload?.containerId as string) ?? ''}
       name={(item.payload?.name as string) ?? item.title}
-      publishMessageContext={publishMessageContext}
     />
   )
 }

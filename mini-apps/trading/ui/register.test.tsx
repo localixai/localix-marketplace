@@ -37,37 +37,19 @@ test('registers one Trading Workspace viewlet over chart and technical work item
     'trading:technicals',
     'trading:workspace',
   ])
-  // The workspace and a chart act for a chat (they open charts, ask its agent) — session tabs. The
+  // The workspace and a chart act for a project (they open charts, ask its agent). The
   // technicals page reads public data only and stays app-level.
-  const scopes = Object.fromEntries(workItems.map((item) => [item.kind, item.scope ?? 'session']))
+  const scopes = Object.fromEntries(workItems.map((item) => [item.kind, item.scope]))
   expect(scopes).toEqual({
-    'trading:workspace': 'session',
-    'trading:chart': 'session',
+    'trading:workspace': 'project',
+    'trading:chart': 'project',
     'trading:technicals': 'global',
   })
   expect(workItems.find((item) => item.kind === 'trading:workspace')?.restorable).toBe(true)
+  // Each shown project follows the chart channel `manage_chart` reaches its windows on.
   expect(
-    workItems
-      .find((item) => item.kind === 'trading:chart')
-      ?.toMessageBinding?.(
-        {
-          kind: 'trading:chart',
-          id: 'trading:chart:public:hyperliquid:BTC',
-          title: 'BTC/USDC:USDC',
-          payload: {
-            connectionId: 'public:hyperliquid',
-            symbol: 'BTC/USDC:USDC',
-          },
-        },
-        { session: null },
-      ),
-  ).toMatchObject({
-    target: {
-      kind: 'resource',
-      token: '@resource:localix://resource/trade/public%3Ahyperliquid/markets/BTC%2FUSDC%3AUSDC',
-      uri: 'localix://resource/trade/public%3Ahyperliquid/markets/BTC%2FUSDC%3AUSDC',
-    },
-  })
+    (registrations.projectSurfaces as Array<{ surface: string }>).map((entry) => entry.surface),
+  ).toEqual(['workspace.background'])
 
   expect(anchor?.resolve('localix://resource/trade/public%3Ahyperliquid')).toEqual({
     kind: 'work-item',

@@ -5,7 +5,7 @@ import { BoardRefusal } from '../shared/errors'
 import { boardUri } from '../shared/resource'
 import { slimTask, type KanbanToolDetails } from '../shared/tool'
 import { resolveDependencies, resolveTaskReference } from './describe'
-import type { BoardChat, BoardService } from './service'
+import type { BoardProject, BoardService } from './service'
 import { reviseChecklist, type ChecklistEntry } from './tool-input'
 
 /** One card the `create` action puts on the board. */
@@ -33,7 +33,7 @@ type CreateResult = { content: string; details?: KanbanToolDetails }
 export async function createCards(
   ctx: MiniAppContext,
   boards: BoardService,
-  chat: BoardChat,
+  project: BoardProject,
   input: CreateInput,
 ): Promise<CreateResult> {
   // A batch is the whole request: a card described beside `creates` was silently dropped (an
@@ -60,11 +60,11 @@ export async function createCards(
           'epic_items',
           'An epic holds no checklist: its tasks are its checklist. Put the items on its tasks.',
         )
-      const tasks = (await boards.read(chat)).tasks
+      const tasks = (await boards.read(project)).tasks
       const parent = entry.parent ? resolveTaskReference(tasks, entry.parent) : null
       created.push(
         await boards.create(
-          chat,
+          project,
           {
             title: entry.title,
             description: entry.description ?? '',
@@ -95,12 +95,12 @@ export async function createCards(
       ...(refused ? [refused] : []),
     ].join('\n'),
     details: {
-      sessionId: chat.sessionId,
+      projectId: project.projectId,
       ...(created.length === 1 ? { task: created[0]! } : { tasks: created.map(slimTask) }),
       reveal: ctx.ui.offer({
-        uri: boardUri(chat.sessionId),
+        uri: boardUri(project.projectId),
         label: 'Open board',
-        description: 'This chat’s board',
+        description: 'This project’s board',
       }),
     },
   }

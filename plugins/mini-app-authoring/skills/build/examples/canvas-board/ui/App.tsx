@@ -1,13 +1,8 @@
 import { useMemo, useState } from 'react'
-import { MessageSquareOff, StickyNote } from 'lucide-react'
-import {
-  useAgentContext,
-  useCollection,
-  useScreenProblem,
-  type ScreenProps,
-} from '@localixai/mini-app-sdk/ui/app'
+import { FolderOpen, StickyNote } from 'lucide-react'
+import { useCollection, useScreenProblem, type ScreenProps } from '@localixai/mini-app-sdk/ui/app'
 import { ProblemLine } from '@localixai/mini-app-sdk/ui/components'
-import { useWorkItemSessionId } from '@localixai/mini-app-sdk/ui/work-item-session'
+import { useWorkItemProjectId } from '@localixai/mini-app-sdk/ui/work-item-project'
 import { LoadingHint } from '@localixai/kit/empty-hint'
 import { PanelHeader } from '@localixai/kit/panel-header'
 import { StateNotice } from '@localixai/kit/state-notice'
@@ -18,7 +13,6 @@ import {
   LOOKS,
   NOTES,
   countOf,
-  describeBoard,
   findLink,
   liveLinks,
   linkSchema,
@@ -36,28 +30,20 @@ import type { Selection } from './flow'
 import { Toolbar } from './Toolbar'
 
 /**
- * The screen. A board is one chat's, so everything is read with `scope: 'chat'` — and the tab
- * itself is registered per chat (ui/register.tsx), so every chat has its own. The screen keeps no
- * copy of the board: it reads the three collections, writes through them, and hears the agent's
- * edits the moment they land.
+ * The screen. A board is one project's, so everything is read with `scope: 'project'` — and the
+ * tab itself is registered per project (ui/register.tsx), so every project has its own. The screen
+ * keeps no copy of the board: it reads the three collections, writes through them, and hears the
+ * agent's edits the moment they land.
  */
-export function App({ active, publishMessageContext }: ScreenProps) {
-  const sessionId = useWorkItemSessionId()
-  const chat = { app: APP, scope: 'chat', active } as const
-  const notes = useCollection<Note, NoteInput>({ ...chat, name: NOTES, item: noteSchema })
-  const links = useCollection<Link, LinkInput>({ ...chat, name: LINKS, item: linkSchema })
-  const looks = useCollection<Look, LookInput>({ ...chat, name: LOOKS, item: lookSchema })
+export function App({ active }: ScreenProps) {
+  const projectId = useWorkItemProjectId()
+  const scope = { app: APP, scope: 'project', active } as const
+  const notes = useCollection<Note, NoteInput>({ ...scope, name: NOTES, item: noteSchema })
+  const links = useCollection<Link, LinkInput>({ ...scope, name: LINKS, item: linkSchema })
+  const looks = useCollection<Look, LookInput>({ ...scope, name: LOOKS, item: lookSchema })
   const [selection, setSelection] = useState<Selection>(null)
   const shownLinks = useMemo(() => liveLinks(notes.items, links.items), [notes.items, links.items])
 
-  useAgentContext(
-    publishMessageContext,
-    active && !notes.loading,
-    useMemo(
-      () => ({ label: 'Canvas Board', content: describeBoard(notes.items, links.items) }),
-      [notes.items, links.items],
-    ),
-  )
   const problem = useScreenProblem({
     app: APP,
     subject: 'Board',
@@ -95,11 +81,11 @@ export function App({ active, publishMessageContext }: ScreenProps) {
         }
       />
       {problem && <ProblemLine {...problem} />}
-      {!sessionId ? (
+      {!projectId ? (
         <StateNotice
-          icon={MessageSquareOff}
-          title="Open the board from a chat"
-          body="Each chat has its own board, shared with the agent in that chat."
+          icon={FolderOpen}
+          title="Open the board in a project"
+          body="Each project has its own board, shared with the agent working in it."
         />
       ) : (
         <>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test'
-import type { AgentToolExecutionContext, ToolCommandReplyOutcome } from '@localixai/mini-app-sdk/backend'
+import type { AgentToolExecutionContext } from '@localixai/mini-app-sdk/backend'
+import type { ChartCommandSink, ChartReplyOutcome } from './chart-channel'
 import { TRADING_CHART_CHANNEL, TRADING_MINI_APP, parseChartCommandPayload } from './chart-command'
 import {
   buildChartCommandPayload,
@@ -20,16 +21,25 @@ const conn = (over: Partial<MarketDataConnection> = {}): MarketDataConnection =>
   ...over,
 })
 
+/** The chart channels the tests' projects reach: what `chart-channel.ts` gives a run. */
+const sinks = new Map<string, ChartCommandSink>()
+const channel = (projectId: string) => sinks.get(projectId)
+
+/** A run in a project whose chart channel is `sink`. */
+function inProject(sink: ChartCommandSink): AgentToolExecutionContext {
+  const id = `p-${sinks.size + 1}`
+  sinks.set(id, sink)
+  return { project: { id } }
+}
+
 /** A context whose emitCommand calls are captured — the tool's ONLY side effect. */
 function recordingCtx() {
   const emitted: Array<{ miniApp: string; channel: string; payload: unknown }> = []
-  const ctx: AgentToolExecutionContext = {
-    session: {
-      id: 's-1',
-      scratchDir: '/dev/null',
-      emitCommand: (miniApp, channel, payload) => emitted.push({ miniApp, channel, payload }),
+  const ctx = inProject({
+    emitCommand: (miniApp, channel, payload) => {
+      emitted.push({ miniApp, channel, payload })
     },
-  }
+  })
   return { ctx, emitted }
 }
 
@@ -41,7 +51,7 @@ const run = (
   ctx?: AgentToolExecutionContext,
   conns: MarketDataConnection[] = [conn()],
 ) =>
-  createManageChartTool({ port: { listConnections: async () => conns } }).execute(
+  createManageChartTool({ port: { listConnections: async () => conns }, channel }).execute(
     't',
     i,
     undefined,
@@ -50,11 +60,6 @@ const run = (
   )
 
 describe('manage_chart schema — per-action fix-it validation', () => {
-  it('declares that runtime dispatch requires the workbench UI capability', () => {
-    const tool = createManageChartTool({ port: { listConnections: async () => [conn()] } })
-    expect(tool.availability).toEqual({ requiredCapabilities: ['workbench-ui'] })
-  })
-
   it('open needs nothing beyond the symbol', () => {
     expect(manageChartProblem(input({ action: 'open' }))).toBeNull()
   })
@@ -234,23 +239,21 @@ describe('manage_chart execute — the emitCommand contract', () => {
     expect(emitted).toHaveLength(0)
   })
 
-  it('without a session channel it says the chart is unreachable rather than pretending', async () => {
+  it('without a project it says the chart is unreachable rather than pretending', async () => {
     const result = await run(input({ action: 'open' }), {})
     expect(result.isError).toBe(true)
     expect(result.content).toContain('no UI command channel')
   })
 
-  it('a host without emitCommand (old session seam) is refused the same way', async () => {
-    const result = await run(input({ action: 'open' }), {
-      session: { id: 's-1', scratchDir: '/dev/null' },
-    })
+  it('a project no window shows is refused, and says how to reach the chart', async () => {
+    const result = await run(input({ action: 'open' }), inProject({ emitCommand: () => false }))
     expect(result.isError).toBe(true)
-    expect(result.content).toContain('no UI command channel')
+    expect(result.content).toContain('No Localix window shows this project')
   })
 
   it('back-to-back calls each emit their own command (the stream is non-coalescing)', async () => {
     const { ctx, emitted } = recordingCtx()
-    const tool = createManageChartTool({ port: { listConnections: async () => [conn()] } })
+    const tool = createManageChartTool({ port: { listConnections: async () => [conn()] }, channel })
     await tool.execute('t1', input({ action: 'open' }), undefined, undefined, ctx)
     await tool.execute(
       't2',
@@ -285,21 +288,17 @@ describe('manage_chart snapshot — the awaited read-back', () => {
   }
 
   /** A context whose emitCommandWithReply resolves with a canned outcome. */
-  function replyingCtx(outcome: ToolCommandReplyOutcome) {
+  function replyingCtx(outcome: ChartReplyOutcome) {
     const awaited: Array<{ miniApp: string; channel: string; payload: unknown }> = []
-    const ctx: AgentToolExecutionContext = {
-      session: {
-        id: 's-1',
-        scratchDir: '/dev/null',
-        emitCommand: () => {
-          throw new Error('snapshot must use the awaited path, never fire-and-forget')
-        },
-        emitCommandWithReply: async (miniApp, channel, payload) => {
-          awaited.push({ miniApp, channel, payload })
-          return outcome
-        },
+    const ctx = inProject({
+      emitCommand: () => {
+        throw new Error('snapshot must use the awaited path, never fire-and-forget')
       },
-    }
+      emitCommandWithReply: async (miniApp, channel, payload) => {
+        awaited.push({ miniApp, channel, payload })
+        return outcome
+      },
+    })
     return { ctx, awaited }
   }
 
@@ -328,8 +327,6 @@ describe('manage_chart snapshot — the awaited read-back', () => {
     expect(result.content).toContain('timeframe: 4h')
     expect(result.content).toContain('ema:200')
     expect(result.content).toContain('close 64000')
-    // Live-state read: a later snapshot of the same chart supersedes this one.
-    expect(result.supersedeKey).toBe('trading:chart:public:hyperliquid:BTC/USDC:USDC')
   })
 
   it('a timeout is an honest "no reply", not an error crash', async () => {
@@ -354,7 +351,7 @@ describe('manage_chart snapshot — the awaited read-back', () => {
     expect(result.content).toContain('unrecognized snapshot shape')
   })
 
-  it('a host without the reply seam says so honestly (old emitCommand-only session)', async () => {
+  it('a channel without the reply seam says so honestly', async () => {
     const { ctx } = recordingCtx()
     const result = await run(input({ action: 'snapshot' }), ctx)
     expect(result.isError).toBe(true)
@@ -406,6 +403,7 @@ describe('manage_chart detect — server-side pattern scan', () => {
         listConnections: async () => [conn()],
         ...(ohlcv ? { ohlcv } : {}),
       },
+      channel,
     })
 
   it('returns levels/trend/flags WITH NUMBERS, without any UI channel', async () => {

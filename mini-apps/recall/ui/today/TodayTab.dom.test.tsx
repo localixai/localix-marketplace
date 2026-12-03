@@ -18,7 +18,6 @@ test('Today leads with one study button that says how much waits and for how lon
     expect(study.textContent).toContain('3 days in a row')
     // Cards are what the person wrote: the header counts notes, not study items.
     expect(screen.container.textContent).toContain('17 to study · 25 cards')
-    expect(JSON.stringify(screen.contexts.at(-1))).toContain('Recall is open on the Today tab.')
   } finally {
     await screen.unmount()
   }

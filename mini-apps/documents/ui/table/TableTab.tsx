@@ -1,9 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import {
-  snippetMessageBindingDraft,
-  toast,
-  type PublishMessageContext,
-} from '@localixai/mini-app-sdk/ui'
+import { toast } from '@localixai/mini-app-sdk/ui'
 import {
   createDefaultExporterRegistry,
   defaultChartSpec,
@@ -36,15 +32,7 @@ const CHART_SAMPLE_CAP = 4000
  * data — only metadata is loaded eagerly. Switches between a
  * virtualized grid and dependency-free SVG charts over the same dataset.
  */
-export function TableTab({
-  tableId,
-  title,
-  publishMessageContext,
-}: {
-  tableId: string
-  title?: string
-  publishMessageContext?: PublishMessageContext
-}) {
+export function TableTab({ tableId, title }: { tableId: string; title?: string }) {
   const workItemVisible = useWorkItemVisible()
   const [meta, setMeta] = useState<TableMeta>()
   const [view, setView] = useState<ViewKind>('table')
@@ -107,48 +95,6 @@ export function TableTab({
     message: error?.message,
     detail: error?.detail,
   })
-
-  // Agent-produced tables do not have a filesystem/provider URI. Publish a
-  // bounded snapshot of the CURRENT filtered/sorted view instead: enough schema
-  // and sample rows to ground a question, never the whole lazy dataset.
-  useEffect(() => {
-    if (!publishMessageContext) return
-    if (!meta) {
-      publishMessageContext(null)
-      return
-    }
-    const snapshot = JSON.stringify(
-      {
-        tableId,
-        title: name ?? 'Table',
-        view,
-        totalRows: total,
-        filter: q || undefined,
-        sort,
-        columns: columns.map((column) => ({
-          id: column.id,
-          title: column.title,
-          type: column.type,
-        })),
-        sampleRows: rows.slice(0, 20),
-      },
-      null,
-      2,
-    )
-    publishMessageContext({
-      strategy: 'replace',
-      bindings: [
-        snippetMessageBindingDraft({
-          label: name ?? 'Table',
-          content:
-            snapshot.length > 40_000
-              ? `${snapshot.slice(0, 40_000)}\n… [table snapshot truncated]`
-              : snapshot,
-          language: 'json',
-        }),
-      ],
-    })
-  }, [columns, meta, name, publishMessageContext, q, rows, sort, tableId, total, view])
 
   const effectiveChart = useMemo<ChartSpec | undefined>(() => {
     if (view === 'table' || columns.length === 0 || !isChartKind(view)) return undefined

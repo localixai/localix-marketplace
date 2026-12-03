@@ -141,7 +141,6 @@ const SETTING_WORDS: Record<keyof Settings, string> = {
   buttons: 'answer buttons',
   dayStartsAt: 'day starts at (hour)',
   dailyGoal: 'daily goal (reviews)',
-  typedAnswerCheck: 'check typed answers with the decision model',
   suggestPlacement: 'suggest decks for Inbox cards',
   autoplaySounds: 'play a card\'s sounds by themselves while studying',
 }

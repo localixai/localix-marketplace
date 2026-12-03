@@ -15,12 +15,12 @@ import { cameraHub } from './camera-hub'
 import { spaceStore } from './space-store'
 
 /**
- * The board's two streams, on one tag: the authorized chat's project revisions (so edits from
- * other chats and the agent arrive too), and the agent's camera moves for that chat's open tab.
+ * The board's two streams, on one tag: the authorized project's board revisions (so edits from
+ * other tabs and the agent arrive too), and the agent's camera moves for that project's open tab.
  * The camera is its own subscription because only a mounted board takes moves: `listening` on
  * the hub must count boards, not every surface that follows the board's revisions.
  */
-export function createSpaceWsFrames(scope: Pick<WorkspaceScopeHost, 'resolveSessionRoot'>): {
+export function createSpaceWsFrames(scope: Pick<WorkspaceScopeHost, 'resolveProjectRoot'>): {
   wsFrames: WsFrameContribution[]
   onShutdown: () => void
 } {
@@ -35,25 +35,25 @@ export function createSpaceWsFrames(scope: Pick<WorkspaceScopeHost, 'resolveSess
     handle.release = () => {}
     active.delete(handle)
   }
-  /** Attach only once the socket's user is known to work in the chat it names. */
+  /** Attach only once the socket's user is known to work in the project it names. */
   const authorized =
-    (attach: (root: string, sessionId: string, send: (data: string) => void) => () => void) =>
+    (attach: (root: string, projectId: string, send: (data: string) => void) => () => void) =>
     (params: Record<string, unknown>, send: (data: string) => void, ctx: WsFrameStreamContext) => {
       const handle: Handle = { stopped: false, release: () => {} }
-      const sessionId = typeof params.sessionId === 'string' ? params.sessionId : null
-      if (!sessionId) return handle
+      const projectId = typeof params.projectId === 'string' ? params.projectId : null
+      if (!projectId) return handle
       active.add(handle)
       void scope
-        .resolveSessionRoot(ctx.userId, sessionId)
+        .resolveProjectRoot(ctx.userId, projectId)
         .then((root) => {
           if (!root || handle.stopped) return
-          handle.release = attach(root, sessionId, send)
+          handle.release = attach(root, projectId, send)
         })
         .catch(() => {})
       return handle
     }
   const key = (params: Record<string, unknown>) =>
-    typeof params.sessionId === 'string' ? params.sessionId : 'invalid'
+    typeof params.projectId === 'string' ? params.projectId : 'invalid'
   return {
     wsFrames: [
       {
@@ -61,8 +61,8 @@ export function createSpaceWsFrames(scope: Pick<WorkspaceScopeHost, 'resolveSess
         unsubscribeCommand: SPACE_UNSUBSCRIBE,
         frameTag: SPACE_FRAME_TAG,
         key,
-        start: authorized((root, sessionId, send) =>
-          spaceStore.subscribe(root, (revision) => send(JSON.stringify({ sessionId, revision }))),
+        start: authorized((root, projectId, send) =>
+          spaceStore.subscribe(root, (revision) => send(JSON.stringify({ projectId, revision }))),
         ),
         stop(handle) {
           stop(handle as Handle)
@@ -73,9 +73,9 @@ export function createSpaceWsFrames(scope: Pick<WorkspaceScopeHost, 'resolveSess
         unsubscribeCommand: CAMERA_UNSUBSCRIBE,
         frameTag: SPACE_FRAME_TAG,
         key,
-        start: authorized((_root, sessionId, send) =>
-          cameraHub.follow(sessionId, (camera) =>
-            send(JSON.stringify({ sessionId, camera } satisfies CameraFrame)),
+        start: authorized((_root, projectId, send) =>
+          cameraHub.follow(projectId, (camera) =>
+            send(JSON.stringify({ projectId, camera } satisfies CameraFrame)),
           ),
         ),
         stop(handle) {

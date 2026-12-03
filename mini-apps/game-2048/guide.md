@@ -1,13 +1,11 @@
-_Use: Play 2048 on this chat's board when the user hands it to you, start a game when they ask, and
-talk about the position shown. Use for "play 2048", a message from the 2048 board handing you the
-game, or a question about the board._
+_Use: Play 2048 on this project's board when the user hands it to you, start a game when they ask,
+and talk about the position shown. Use for "play 2048", a message from the 2048 board handing you
+the game, or a question about the board._
 
 # Play 2048
 
-Each chat has one board, and the user chooses who controls it: **I play** or **Watch**. While the
-user watches, the board says who plays it: you, or a decision model the board asks itself. When the
-decision model plays, do not move — a move is refused, and the board never hands you the game; you
-can still read the board and talk about it. The user switches the player back to you on the board.
+Each project has one board, and the user chooses who controls it: **I play** or **Watch**. While the
+user watches, you play it.
 Everything goes through one tool, `game_2048`, and its `action`: `move`, `state`, `new_game`.
 
 ## When the board is yours
@@ -47,4 +45,4 @@ move while the user controls the board.
 
 ## When the user asks about the game
 
-When the board is open, the message carries it as context; otherwise read it with action `state`.
+Read the board with action `state` before you talk about it: you do not see it on screen.

@@ -7,25 +7,25 @@ import { APP } from '../shared/model'
 const App = lazy(() => import('./App').then((module) => ({ default: module.App })))
 
 /**
- * The screen's registration: its tab, its launcher, and what the agent is told while it is open.
- * `scope: 'chat'` gives every chat its own tab, whose screen is handed that chat; it matches the
- * collection's `scope: 'chat'` and `useCollection({ scope: 'chat' })`.
+ * The screen's registration: its tab, its launcher, and how the agent's tools reach the board.
+ * `scope: 'project'` gives every project its own tab, whose screen is handed that project; it
+ * matches the collection's `scope: 'project'` and `useCollection({ scope: 'project' })`.
  */
 export const registerUi = screenUi({
   app: APP,
   title: 'Board',
-  label: 'Board — this chat’s kanban, kept by you and the agent',
+  label: 'Board — this project’s kanban, kept by you and the agent',
   keywords: ['board', 'kanban', 'cards', 'tasks'],
   Icon: Kanban,
   Screen: App,
-  scope: 'chat',
+  scope: 'project',
   loading: <LoadingHint>Opening the board…</LoadingHint>,
   agentContext: {
-    description: 'Board: this chat’s cards by column, each with its id, points and due day.',
+    description: 'Board: this project’s cards by column, each with its id, points and due day.',
     tools: ['example_board_show', 'example_board_add_card', 'example_board_move_card'],
     nextSteps: [
-      'When the person asks to add a task or move one, call the matching tool with the id from the published board.',
-      'Answer questions about the board from the published context; call example_board_show for a fresh read.',
+      'Read the board with example_board_show before you answer about it; it gives each card’s id.',
+      'When the person asks to add a task or move one, call the matching tool with that id.',
     ],
   },
 })

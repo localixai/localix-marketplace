@@ -1,6 +1,6 @@
 import { useMemo, useRef } from 'react'
 import type { DbDialect } from '../dbClient'
-import { CodeEditor, type CompletionSource, type NextEditSource } from '@localixai/kit/code-editor'
+import { CodeEditor, type CompletionSource } from '@localixai/kit/code-editor'
 import { cn } from '@localixai/mini-app-sdk/ui/classes'
 import type { SqlConsoleState } from '../model/useSqlConsole'
 import type { SqlHistoryState } from '../model/useSqlHistory'
@@ -31,7 +31,6 @@ export function SqlConsole({
   console: c,
   dialect,
   completionSource,
-  nextEditSource,
   history,
   edit,
   linkColumns,
@@ -54,9 +53,6 @@ export function SqlConsole({
   /** Drives the query-plan "Explain" action (hidden on dialects without portable EXPLAIN). */
   dialect?: DbDialect
   completionSource?: CompletionSource
-  /** AI edit-prediction source — after an edit + pause, propose the next SQL edit
-   *  (rendered as the inline mini-diff decoration; Tab jump/accept, Esc dismiss). */
-  nextEditSource?: NextEditSource
   history?: SqlHistoryState
   /** When set (browsing a table with a PK), rows are editable. */
   edit?: RowEditTarget
@@ -194,9 +190,6 @@ export function SqlConsole({
           onSubmit={runFocused}
           submitActionLabel="Run Selection or Statement"
           completionSource={completionSource}
-          nextEditSource={nextEditSource}
-          nextEdit={editor.nextEdits}
-          onNextEdit={editor.setNextEdits}
           onEditorReady={editor.onEditorReady}
           extensions={editor.editorExtensions}
           className="min-h-0 flex-1"

@@ -1,11 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { ListTodo, Plus, Trash2 } from 'lucide-react'
-import {
-  useAgentContext,
-  useCollection,
-  useScreenProblem,
-  type ScreenProps,
-} from '@localixai/mini-app-sdk/ui/app'
+import { useCollection, useScreenProblem, type ScreenProps } from '@localixai/mini-app-sdk/ui/app'
 import { ProblemLine } from '@localixai/mini-app-sdk/ui/components'
 import { Button } from '@localixai/kit/button'
 import { Checkbox } from '@localixai/kit/checkbox'
@@ -18,7 +13,6 @@ import {
   APP,
   ITEMS,
   countOf,
-  describeForAgent,
   itemSchema,
   sortItems,
   type Item,
@@ -26,20 +20,15 @@ import {
 } from '../shared/model'
 
 /**
- * The screen. It reads the collection, tells the agent exactly what it shows, and writes through
- * the same collection the agent's tools use — so a change from either side shows on the other at
- * once. Replace the list with what your app shows; keep the pieces every screen needs: the header,
- * the problem line, the loading and empty states, and the agent context.
+ * The screen. It reads the collection and writes through the same collection the agent's tools
+ * use — so a change from either side shows on the other at once. The agent does not see the
+ * screen: it reads the list with its tools. Replace the list with what your app shows; keep the
+ * pieces every screen needs: the header, the problem line, the loading and empty states.
  */
-export function App({ active, publishMessageContext }: ScreenProps) {
+export function App({ active }: ScreenProps) {
   const items = useCollection<Item, ItemInput>({ app: APP, name: ITEMS, item: itemSchema, active })
   const sorted = useMemo(() => sortItems(items.items), [items.items])
   const open = sorted.filter((item) => !item.done).length
-  useAgentContext(
-    publishMessageContext,
-    active && !items.loading,
-    useMemo(() => ({ label: 'Starter', content: describeForAgent(items.items) }), [items.items]),
-  )
   const problem = useScreenProblem({
     app: APP,
     subject: 'Starter',

@@ -34,7 +34,7 @@ beforeEach(() => {
     spyOn(miniAppRealtime, 'onDisconnect').mockImplementation(() => () => {}),
   ]
   const originalReport = spaceApi.cameraReport
-  spaceApi.cameraReport = async (_sessionId, report) => {
+  spaceApi.cameraReport = async (_projectId, report) => {
     reports.push(report)
     return { ok: true }
   }
@@ -71,7 +71,7 @@ function directorStub(moves: CameraMove[]): CameraDirector {
 }
 
 async function mountBridge(
-  sessionId: string,
+  projectId: string,
   director: CameraDirector,
   options: CameraBridgeOptions,
 ) {
@@ -80,7 +80,7 @@ async function mountBridge(
   const { CanvasProvider } = await import('@localixai/kit/canvas')
   const { useCameraBridge } = await import('./useCameraBridge')
   function Probe() {
-    useCameraBridge(sessionId, director, () => undefined, options)
+    useCameraBridge(projectId, director, () => undefined, options)
     return null
   }
   const host = document.createElement('div')
@@ -102,8 +102,8 @@ async function mountBridge(
   }
 }
 
-const frame = (sessionId: string, seq: number) =>
-  JSON.stringify({ sessionId, camera: { seq, move: { kind: 'zoom', zoom: 1.5 } } })
+const frame = (projectId: string, seq: number) =>
+  JSON.stringify({ projectId, camera: { seq, move: { kind: 'zoom', zoom: 1.5 } } })
 
 test('a pushed move is taken and reported once, even when the stream re-sends it', async () => {
   const moves: CameraMove[] = []
@@ -113,7 +113,7 @@ test('a pushed move is taken and reported once, even when the stream re-sends it
     now: () => 0,
   })
   try {
-    expect(requests).toEqual([{ t: CAMERA_SUBSCRIBE, sessionId: 'pushed-board' }])
+    expect(requests).toEqual([{ t: CAMERA_SUBSCRIBE, projectId: 'pushed-board' }])
     await board.act(async () => {
       push(frame('pushed-board', 1))
       push(frame('pushed-board', 1)) // the fresh last move, re-sent when a stream restarts

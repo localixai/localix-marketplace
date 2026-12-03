@@ -16,8 +16,6 @@ import {
   rangePosition,
   type MarketSummary,
 } from '../model/quoteSummary'
-import { askAgent, buildCarryStatPrefill } from '../model/askAgent'
-import { useWorkItemSessionId } from '@localixai/mini-app-sdk/ui/work-item-session'
 import { marketInactiveBadge } from '../model/marketBadges'
 import { MarketPicker } from './MarketPicker'
 import { useSecondTick } from '../model/useSecondTick'
@@ -98,8 +96,6 @@ export function ChartHeader({
   openInterest,
   onSelectMarket,
 }: ChartHeaderProps) {
-  // The chat a clicked stat asks — the chart tab's own. Without one the stats are not buttons.
-  const sessionId = useWorkItemSessionId()
   const [pickerOpen, setPickerOpen] = useState(false)
   const tick = useTickFlash(summary.last)
   const price = (v: number | null | undefined) => formatPrice(v ?? null, market, precisionMode)
@@ -290,7 +286,7 @@ export function ChartHeader({
               (funding.nextFundingTime
                 ? `. Next settlement ${new Date(funding.nextFundingTime).toLocaleString()}`
                 : '') +
-              '. Click to ask the agent.'
+              '.'
             }
             tone={
               funding.rate > 0
@@ -300,23 +296,6 @@ export function ChartHeader({
                   : undefined
             }
             sub={<Countdown at={funding.nextFundingTime} />}
-            // The carry cost is the figure a leveraged holder most often wants EXPLAINED — a
-            // click hands it to the agent with the live `funding` leaf linked (askAgent pattern).
-            onClick={
-              sessionId
-                ? () =>
-                    askAgent(
-                      sessionId,
-                      buildCarryStatPrefill(
-                        { connectionId, symbol },
-                        {
-                          label: 'funding',
-                          value: formatFundingRate(funding.rate, funding.interval),
-                        },
-                      ),
-                    )
-                : undefined
-            }
           >
             {formatFundingRate(funding.rate, funding.interval)}
           </Stat>
@@ -324,24 +303,7 @@ export function ChartHeader({
         {openInterest?.amount != null && (
           <Stat
             label="Open interest"
-            title="Total size of all open positions in this contract, in the unit the venue counts. Click to ask the agent."
-            onClick={
-              sessionId
-                ? () =>
-                    askAgent(
-                      sessionId,
-                      buildCarryStatPrefill(
-                        { connectionId, symbol },
-                        {
-                          label: 'open interest',
-                          value:
-                            formatCompactVolume(openInterest.amount) +
-                            (sizeUnit(market).label ? ` ${sizeUnit(market).label}` : ''),
-                        },
-                      ),
-                    )
-                : undefined
-            }
+            title="Total size of all open positions in this contract, in the unit the venue counts."
           >
             {formatCompactVolume(openInterest.amount)}
             {/* The venue counts open interest in CONTRACTS (ccxt `openInterestAmount` is OKX's `oi`,
@@ -368,24 +330,18 @@ export function ChartHeader({
  * One `label` / `value` column. The label sits above the figure and is the quiet element: a trader
  * scans the numbers and reads a caption only when one surprises them. `sub` carries a second, even
  * quieter line (the funding countdown) without inventing a second column for it.
- *
- * With `onClick` the column renders as a BUTTON (an ask-agent affordance — funding, open
- * interest): same layout, hover tint and a focus ring, so the strip stays scannable and the
- * clickable cells are still keyboard-reachable.
  */
 function Stat({
   label,
   title,
   tone,
   sub,
-  onClick,
   children,
 }: {
   label: string
   title?: string
   tone?: string
   sub?: React.ReactNode
-  onClick?: () => void
   children: React.ReactNode
 }) {
   const body = (
@@ -401,18 +357,6 @@ function Stat({
       </span>
     </>
   )
-  if (onClick) {
-    return (
-      <button // mini-app: native-control — header text that opens its menu; a kit Button would restyle the heading
-        type="button"
-        onClick={onClick}
-        title={title}
-        className="-mx-1 flex shrink-0 flex-col justify-center rounded-md px-1 text-left outline-none transition-colors hover:bg-surface-hover focus-ring"
-      >
-        {body}
-      </button>
-    )
-  }
   return (
     <div className="flex shrink-0 flex-col justify-center" title={title}>
       {body}

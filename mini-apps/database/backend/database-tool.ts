@@ -4,8 +4,8 @@
  * The contract and its read/write classifier live in `database-tool-schema.ts`; each verb's body
  * stays its own module, the way `api_client` fronts requests and environments.
  */
-import { defineAgentTool, type AgentToolExecutionContext } from '@localixai/mini-app-sdk/backend'
-import { DATABASE_CHANGES_CHANNEL, DATABASE_MINI_APP } from '../shared/database-changes'
+import { defineAgentTool } from '@localixai/mini-app-sdk/backend'
+import { announceDatabaseChange } from './changes-stream'
 import { createDbBrowseTool, type DbBrowsePort } from './db-browse'
 import { runConnectionAction, type DbConnectionsPort } from './db-connections'
 import { createDbQueryTool, type DbQueryPort } from './db-query'
@@ -13,7 +13,6 @@ import { createDbSchemaTool, type DbSchemaPort } from './db-schema'
 import {
   changeOfCall,
   classifyDatabaseCallClass,
-  databaseCallPaths,
   databaseCallProblem,
   databaseToolSchema,
   type DatabaseToolInput,
@@ -82,36 +81,17 @@ export function createDatabaseTool(options: { userId: string; ports: DatabaseToo
     // (`mini-app-identity-guard`), and a bare `database` is a word core rightly uses everywhere.
     name: 'database_client',
     label: 'Database',
-    activeVerb: 'Working with the database',
     description: DATABASE_TOOL_DESCRIPTION,
     inputSchema: databaseToolSchema,
-    // One tool cannot be two execution modes: a query or a connect racing another write would
-    // decide the outcome by arrival order, so the stricter of the bodies' modes wins.
-    executionMode: 'sequential',
     mutates: true,
-    // A remote database and the saved-connection list are no filesystem path; a SQLite
-    // file opened by `connect`/`test` is one (it is created when missing) — see the helper.
-    permissionPaths: databaseCallPaths,
     classify: classifyDatabaseCallClass,
-    async execute(
-      toolCallId,
-      input: DatabaseToolInput,
-      signal?: AbortSignal,
-      _onUpdate?: unknown,
-      executionContext?: AgentToolExecutionContext,
-    ) {
+    async execute(toolCallId, input: DatabaseToolInput, signal?: AbortSignal) {
       const problem = databaseCallProblem(input)
       if (problem) return { content: problem, isError: true }
       const result = await run(toolCallId, input, signal)
       // The workbench learns of its own writes from its own calls, never of these: say what moved.
       const change = result.isError ? null : changeOfCall(input)
-      if (change) {
-        executionContext?.session?.emitCommand?.(
-          DATABASE_MINI_APP,
-          DATABASE_CHANGES_CHANNEL,
-          change,
-        )
-      }
+      if (change) announceDatabaseChange(userId, change)
       return result
     },
   })

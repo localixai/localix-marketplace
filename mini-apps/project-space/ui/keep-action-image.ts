@@ -41,7 +41,7 @@ async function boundedImage(response: Response): Promise<Blob> {
 }
 
 export async function keepActionImage(
-  sessionId: string,
+  projectId: string,
   src: string,
 ): Promise<{ path: string } | { url: string }> {
   const route = mediaRoute(src)
@@ -60,7 +60,7 @@ export async function keepActionImage(
   if (file) {
     const extension =
       file.type.split('/')[1]?.replace('svg+xml', 'svg').replace('jpeg', 'jpg') || 'png'
-    return { path: await spaceApi.keepFile(sessionId, file, `image.${extension}`) }
+    return { path: await spaceApi.keepFile(projectId, file, `image.${extension}`) }
   }
   if (webUrl(src)) return { url: src }
   if (localPath(src)) return { path: src }

@@ -25,20 +25,24 @@ Look for, in this order:
    use external. A tool with a repeated identical call that changes state declares
    `behaviorHints: { idempotentHint: false }`.
 2. **State that is lost.** Anything a person creates lives in a collection (`defineCollection`; one
-   chat's with `scope: 'chat'`), never only in a module variable; `register(ctx)` runs more than
-   once.
+   project's with `scope: 'project'`) or under `ctx.projectStorage`, never only in a module
+   variable; `register(ctx)` runs more than once. A project-scoped route or tool refuses when it
+   was given no project (`c.env.projectId`, `context.project.id`), and never uses another one.
 3. **A screen and an agent that disagree.** The screen reads and changes collections through
    `useCollection`, never a second copy of the list; it computes what it shows with the same shared
-   function the tools answer with, and publishes it with `useAgentContext`. Each thing the person
-   can do on the screen, the agent can do with a tool. A route that takes a body declares it with
+   function the tools answer with. The agent sees the app only through its tools (served over MCP),
+   never the screen: each thing the person can see or do on the screen, the agent can read or do
+   with a tool. A screen event that should start the agent goes through `askAgent`. A route that takes a body declares it with
    `jsonBody(schema)`.
 4. **A backend that freezes Localix.** The backend runs in Localix's own process: `Bun.spawnSync`,
    `execSync` or a synchronous read stalls every request while it runs. A slow command or network
    call on a view's timer does so again and again.
-5. **Trust.** Who acted comes from `ctx.agents.list` or the session's agent, never from model or
-   client input. No secret in the manifest's `config` defaults; secrets go through the vault host
+5. **Trust.** Who acted comes from the host (the route's `c.env.userId`, the tool's context), never
+   from model or client input. No secret in the manifest's `config` defaults; secrets go through the vault host
    service. No network call the guide does not mention.
-6. **The guide.** `guide.md` names every tool, says when to use it and what to tell the person.
+6. **The guide.** `guide.md` names every tool, says when to use it and what to tell the person, and
+   promises nothing the agent cannot do: no `@`-references to the app, no dragging into the chat,
+   no "the agent sees the open tab".
 7. **Tests.** Each tool through `callTool` and each route through `requestRoute`
    (`@localixai/mini-app-sdk/backend/testing`), and the shared logic directly — not by reading
    source.

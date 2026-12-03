@@ -6,8 +6,7 @@ formats, and can explicitly export reviewable request files into a repository.
 
 For people using it, see the user guide: [api.md](docs/api.md).
 
-Its tools and workspace surface follow the active agent's capability rules; inspect or change them
-in the Store (**Mini apps**) or the agent's Access tab.
+The agent reaches it only through its tool, `api_client`; the workspace is opened per project.
 
 ## Contributions
 
@@ -15,7 +14,7 @@ in the Store (**Mini apps**) or the agent's Access tab.
 | ---------------- | ---------------------------------------------------------------------------- |
 | `api_client`     | Send, save, import, export, and manage requests and environments.            |
 | API workbench    | Request tree, editable tabs, response inspection, and saved-request history. |
-| Resources/search | Saved requests can be mentioned, searched, and attached as context.          |
+| Search           | Saved requests are found by name and open the workbench on that request.     |
 
 The environment menu shares the Requests header; the filter keeps the full sidebar width. Request
 and response panes use the shared workbench tabs, toolbars, resize targets, and code editor. Body
@@ -25,8 +24,8 @@ the host's loading indicator; a resend leaves the previous response readable whi
 ## Credentials and environments
 
 A saved request can hold a `${secret:KEY}` reference. The backend resolves that reference from the
-Localix credential vault when it sends the request; list, search, export, and context surfaces keep
-the reference instead of exposing the value.
+Localix credential vault when it sends the request; list, search and export keep the
+reference instead of exposing the value.
 
 Imported literal credentials are moved into the vault when the host supplies its create-only secret
 writer. Requests with recognized literal credentials are refused if vaulting fails, while other
@@ -40,27 +39,27 @@ their file. Rows marked Secret are backed by Localix's native Vault: the file st
 
 ## Collection storage
 
-The working collection lives under `.localix/api/` in the session's resolved working directory.
-Sessions using the same directory share requests, environments, and the active-environment service;
-a session ID does not create a separate collection folder. Project sessions normally resolve to the
-project directory; sessions without a project use the host's session workspace.
+The working collection lives under `.localix/api/` in the project's working directory. Projects on
+the same directory share requests, environments, and the active-environment service; a project ID
+does not create a separate collection folder.
 
 Requests use the typed `*.request.json` suffix. Valid legacy `*.json` requests migrate on first
 read. Requests and environments are separate files. The active-environment pointer uses a hidden
-`.state/` folder for a service first opened with a session, or the mini app state directory for an
+`.state/` folder for a service first opened with a project, or the mini app state directory for an
 unscoped service; services are cached by collection root. `.localix/` is local data and should
 remain ignored by git.
 
-Saved-request history is separate: at most ten responses per request, keyed by user and session,
+Saved-request history is separate: at most ten responses per request, keyed by user and project,
 held in backend memory. Restart clears it, and memory pressure can evict older history. It is not a
 durable request log.
 
 The sidebar's request and environment lists hear changes instead of polling for them: a save by
-`api_client` arrives as its `collection_changed` command, and a file under `.localix/api/` rewritten
-on disk (by the agent's file tools, a checkout or another editor) through the host's workspace
-watcher. Both trigger a refresh. While the workspace watcher is healthy, no polling timer runs. A
-visible workbench falls back to a 15-second poll when its watcher is unavailable; initial
-subscription, focus, and returning to visibility also reconcile the collection.
+`api_client` arrives as its `collection_changed` command on the app's own realtime stream, and a
+file under `.localix/api/` rewritten on disk (by the agent's file tools, a checkout or another
+editor) through the host's workspace watcher. Both trigger a refresh. While the workspace watcher
+is healthy, no polling timer runs. A visible workbench falls back to a 15-second poll when its
+watcher is unavailable; initial subscription, focus, and returning to visibility also reconcile
+the collection.
 
 Repository sharing is explicit: export writes a portable snapshot under `.localix/rest/`, and a
 later import can populate another working collection from that snapshot.

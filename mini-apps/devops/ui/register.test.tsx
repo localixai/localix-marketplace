@@ -35,8 +35,8 @@ test('registers one DevOps Workspace viewlet over both provider contribution set
     'devops:kubernetes-resource',
     'devops:workspace',
   ])
-  // Only the Docker resource tab acts for no chat. The rest open shells in, or tabs into, the chat
-  // they belong to, so they are session kinds.
+  // Only the Docker resource tab acts for no project. The rest open shells in, or tabs into, the
+  // project they belong to, so they are project kinds.
   expect(workItems.filter((item) => item.scope === 'global').map((item) => item.kind)).toEqual([
     'devops:docker-resource',
   ])

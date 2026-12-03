@@ -1,5 +1,4 @@
 import { describe, expect, test } from 'bun:test'
-import { resourceNav } from '@localixai/mini-app-sdk/backend'
 
 import { parseReaderUri, readerBookUri, readerChapterUri, readerRootUri } from './resource-uri'
 
@@ -14,13 +13,12 @@ describe('reader resource URI', () => {
     })
   })
 
-  test('is natively drillable as Reader → book → chapter', () => {
+  test('nests as Reader → book → chapter in plain path segments', () => {
     const source = { path: '/Users/dev/Books/Deep Work.epub' }
     const book = readerBookUri(source)
-    const chapter = readerChapterUri(source, 3)
     expect(book).not.toContain('?')
-    expect(resourceNav(`${book}/`)).toMatchObject({ parent: book, segment: '', provider: 'reader' })
-    expect(resourceNav(chapter)).toMatchObject({ parent: book, segment: '3', provider: 'reader' })
+    expect(book.startsWith(`${readerRootUri()}/`)).toBe(true)
+    expect(readerChapterUri(source, 3)).toBe(`${book}/3`)
   })
 
   test('round-trips uploaded media identities', () => {

@@ -14,7 +14,7 @@ export const validated = routeValidator()
 
 export interface RouteDeps {
   service: Service
-  ctx: Pick<MiniAppContext, 'decisions' | 'host' | 'userId'>
+  ctx: Pick<MiniAppContext, 'host' | 'userId'>
 }
 
 /** Run a handler; a domain error answers its status and sentence, nothing else is swallowed. */
@@ -40,6 +40,6 @@ export function queryOf<S extends z.ZodObject>(
   return { ok: false, response: jsonError(c, 400, 'invalid_query', message) }
 }
 
-export function judgeDeps(deps: RouteDeps, c: RouteContext): JudgeDeps {
-  return { core: deps.service.core, ctx: deps.ctx, sessionId: c.env?.sessionId }
+export function judgeDeps(deps: RouteDeps): JudgeDeps {
+  return { core: deps.service.core, ctx: deps.ctx }
 }

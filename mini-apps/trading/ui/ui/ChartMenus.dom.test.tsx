@@ -5,11 +5,12 @@
  * was a popover form of segmented rows and checkboxes. Both now render through `MenuEntries`; these
  * cases pin what that buys — `menuitemradio` rows with the check on the chosen one, a pick that
  * steps back and shows as its row's value — and that the actions did not change: the same chart
- * type callback, the same composer insert into the chart's own chat, the kit added first.
+ * type callback, the same request to the agent of the chart's own project, the kit added first.
  */
 import { afterAll, afterEach, beforeAll, describe, expect, mock, test } from 'bun:test'
 import '@localixai/kit/testing/host-runtime'
-import { composerBus, registerDom, type ComposerInsert } from '@localixai/kit/testing'
+import { registerDom } from '@localixai/kit/testing'
+import { bindMiniAppUiTransport } from '@localixai/mini-app-sdk/ui/transport'
 
 const turns = async (n = 10) => {
   for (let i = 0; i < n; i++) await new Promise((r) => setImmediate(r))
@@ -112,25 +113,25 @@ describe('chart type menu', () => {
 })
 
 describe('analyze menu', () => {
-  async function analyze(sessionId: string | null) {
+  async function analyze(projectId: string | null) {
     const { ChartAnalysisMenu } = await import('./ChartAnalysisMenu')
-    const { WorkItemSessionProvider } = await import('@localixai/mini-app-sdk/ui/work-item-session')
+    const { WorkItemProjectProvider } = await import('@localixai/mini-app-sdk/ui/work-item-project')
     const applied: string[][] = []
     const view = await mount(async () => (
-      <WorkItemSessionProvider sessionId={sessionId}>
+      <WorkItemProjectProvider projectId={projectId}>
         <ChartAnalysisMenu
           market={{ connectionId: 'public:hyperliquid', symbol: 'BTC/USDC:USDC', timeframe: '1h' }}
           activeIndicators={['ema:20']}
           onApplyIndicators={(ids) => applied.push([...ids])}
         />
-      </WorkItemSessionProvider>
+      </WorkItemProjectProvider>
     ))
     await view.open('AI technical analysis')
     return { ...view, applied }
   }
 
   test('names the market and shows each pick as its row value', async () => {
-    const view = await analyze('chat-a')
+    const view = await analyze('project-a')
     expect(view.menu()!.textContent).toContain('BTC/USDC:USDC · 1h')
     expect(view.value('Style')).toBe('Intraday')
     expect(view.value('Playbook')).toBe('Auto')
@@ -139,7 +140,7 @@ describe('analyze menu', () => {
   })
 
   test('a pick keeps the menu open, steps back and shows on its row', async () => {
-    const view = await analyze('chat-a')
+    const view = await analyze('project-a')
     await view.click(view.row('Risk'))
     // The risk profile's hard numbers are each option's description.
     expect(view.choices()[0]!.textContent).toContain('≤0.5% risk per trade · min R:R 1:3')
@@ -151,24 +152,28 @@ describe('analyze menu', () => {
     await view.pick('Risk', 'Balanced')
   })
 
-  test('a playbook offers to set up the chart, and Ask agent applies it then asks this chat', async () => {
-    const view = await analyze('chat-a')
+  test("a playbook offers to set up the chart, and Ask agent applies it then asks this project's agent", async () => {
+    const view = await analyze('project-a')
     expect(view.row('Set up chart')).toBeUndefined()
     await view.pick('Playbook', 'Trend')
     expect(view.row('Set up chart')?.getAttribute('aria-checked')).toBe('true')
-    const inserts: ComposerInsert[] = []
-    const unsubscribe = composerBus.subscribe((request) => {
-      inserts.push(request)
+    const asked: Array<{ path: string; body: { message: string } }> = []
+    const unbind = bindMiniAppUiTransport({
+      url: (path) => path,
+      request: async (path, init) => {
+        asked.push({ path, body: JSON.parse(String(init?.body)) })
+        return Response.json({ outcome: { status: 'delivered' } })
+      },
     })
     try {
       await view.click(view.row('Ask agent'))
     } finally {
-      unsubscribe()
+      unbind()
     }
     expect(view.applied).toEqual([['ema:20', 'ema:50', 'ema:200', 'adx:14', 'atr:14']])
-    expect(inserts).toHaveLength(1)
-    expect(inserts[0]!.sessionId).toBe('chat-a')
-    expect(inserts[0]!.submit).toBe(true)
+    expect(asked).toHaveLength(1)
+    expect(asked[0]!.path).toContain('/rpc/trading/ask?projectId=project-a')
+    expect(asked[0]!.body.message).toContain('Run a full technical analysis of BTC/USDC:USDC')
     // The act closes the menu.
     expect(view.menu()).toBeNull()
     // Restore the default playbook for the persisted prefs.
@@ -176,10 +181,10 @@ describe('analyze menu', () => {
     await view.pick('Playbook', 'Auto')
   })
 
-  test('with no chat behind the chart, Ask agent is offered disabled and says why', async () => {
+  test('with no project behind the chart, Ask agent is offered disabled and says why', async () => {
     const view = await analyze(null)
     const ask = view.row('Ask agent')!
     expect(ask.getAttribute('aria-disabled')).toBe('true')
-    expect(ask.textContent).toContain('No chat behind this chart')
+    expect(ask.textContent).toContain('No project behind this chart')
   })
 })

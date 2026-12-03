@@ -17,7 +17,7 @@ const base: Omit<ElementViewProps, 'props'> = {
   selected: true,
   editing: false,
   missing: false,
-  sessionId: 'board-chat',
+  projectId: 'board-chat',
   stamp: 0,
   commit: () => {},
   resize: () => {},

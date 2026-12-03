@@ -12,8 +12,9 @@ allowed-tools: Bash(mini-app:*) Bash(${CLAUDE_PLUGIN_ROOT}/bin/mini-app:*)
 
 A **mini app** is a Localix application: a backend `register(ctx)` that keeps state and gives the
 chat agent tools, a screen the person works in, and a `guide.md` that tells the agent how to use
-them. The agent in Localix's chat does the understanding (text, images, files); the app keeps the
-state, shows it and acts. A mini app never has its own chat.
+them. The agent in the project's chat (the person's own Claude Code, Codex or another ACP agent)
+does the understanding (text, images, files) and reaches the app only through its tools, served
+over MCP; the app keeps the state, shows it and acts. A mini app never has its own chat.
 
 Everything named below is under `${CLAUDE_SKILL_DIR}`, and also prints from anywhere:
 `mini-app doc <topic>` prints `references/<topic>.md`, `mini-app doc <example>` an example's README
@@ -23,7 +24,7 @@ a screen from nothing.
 ## Order of work
 
 1. **Decide the model.** What the person keeps (collections and their relations), what belongs to
-   one chat and what to the whole app, which tools the agent needs, which screens show it. Write
+   one project and what to the whole app, which tools the agent needs, which screens show it. Write
    `shared/model.ts` first: the schemas and the pure logic both sides share.
 2. **Backend.** Collection specs, tools, routes in `backend/`; `register(ctx)` wires them and holds no
    state of its own.
@@ -43,14 +44,14 @@ a screen from nothing.
 | --- | --- | --- |
 | Anything (start here for a new app) | `references/architecture.md` | the app itself (made by `mini-app create`) |
 | Collections, relations, schema changes, routes, live data | `references/data.md` | `examples/tracker/` |
-| Agent tools, guide, commands, context, decisions, waking the agent | `references/agent.md` | `examples/tracker/`, `examples/board/` |
+| Agent tools, guide, commands, context, search, waking the agent | `references/agent.md` | `examples/tracker/`, `examples/board/` |
 | Screens, tabs, navigation, keyboard, states, long lists | `references/screens.md` | `examples/tracker/` |
 | A list, table, detail pane, form, filters | `references/design-localix.md` | `examples/tracker/` |
-| A board that belongs to one chat, drag and drop | `references/screens.md`, `references/data.md` | `examples/board/` |
+| A board that belongs to one project, drag and drop | `references/screens.md`, `references/data.md` | `examples/board/` |
 | Numbers, charts, a dashboard | `references/design-localix.md` | `examples/dashboard/` |
 | A canvas: nodes, links, camera, the agent steering it | `references/canvas.md` | `examples/canvas-board/` |
 | A game, a learning app, media: its own look and motion | `references/design-own.md` | `examples/game/` |
-| Joining Localix: file editors, tool cards, the composer, @-mentions, terminal, actions | `references/workspace.md` | `examples/workspace/` |
+| Joining Localix: file editors, the project's breadcrumb, terminal, actions | `references/workspace.md` | `examples/workspace/` |
 | Tests of any kind | `references/testing.md` | every example |
 | Manifest, settings, commands, file associations, icon | `references/manifest.md` | every example |
 

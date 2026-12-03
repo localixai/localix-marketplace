@@ -17,7 +17,7 @@ import { buildLens } from './lens'
  * was deleted since) falls back to the root rather than failing the whole poll.
  */
 export interface ViewQuery {
-  sessionId?: string
+  projectId?: string
   scope?: string
   node?: string
   q?: string
@@ -43,7 +43,7 @@ const LIVE_FRESHNESS_MS = 5 * 60_000
 export async function buildSnapshot(index: ProjectIndex, query: ViewQuery): Promise<GraphSnapshot> {
   index.touch(query.live ? LIVE_FRESHNESS_MS : POLL_FRESHNESS_MS)
   const published = index.current
-  const agent = readAgentView(index.root, query.sessionId)
+  const agent = readAgentView(index.root, query.projectId)
   const snapshot: GraphSnapshot = {
     project: basename(index.root),
     root: index.root,

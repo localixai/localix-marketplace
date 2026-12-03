@@ -177,17 +177,15 @@ test('no cards at all points to the chat; a failed read offers a retry', async (
   }
 })
 
-test('N opens a new card, and what the agent is told names the filters and the open card', async () => {
+test('N opens a new card, and a card from the list opens beside it', async () => {
   const screen = await cards()
   try {
     await screen.act(async () => press(screen.container.querySelector('[role="list"]')!, 'n'))
     expect(screen.container.textContent).toContain('New card')
     await screen.act(async () => click(byLabel('Open Hola means hello')))
     await screen.settle()
-    const told = JSON.stringify(screen.contexts.at(-1))
-    expect(told).toContain('Recall is open on the Cards tab.')
-    expect(told).toContain('Open card:')
-    expect(told).toContain('Hola means hello')
+    // The open card's history shows: only a card that exists has one.
+    expect(screen.container.textContent).toContain('3 reviews · 0 misses')
   } finally {
     await screen.unmount()
   }
@@ -332,17 +330,6 @@ test('a new search, filter, deck or sort clears the selection, and so does Esc a
   }
 })
 
-test('the agent is told how many cards are selected, and that it is all of them', async () => {
-  const screen = await cards({ rows: many(120) })
-  try {
-    await screen.act(async () => click(byLabel('Select all shown cards')))
-    expect(JSON.stringify(screen.contexts.at(-1))).toContain('120 cards match; 50 selected')
-    await screen.act(async () => click(barButton('Select all 120 cards')!))
-    expect(JSON.stringify(screen.contexts.at(-1))).toContain('All 120 matching cards selected')
-  } finally {
-    await screen.unmount()
-  }
-})
 
 test('a refused bulk action (the list changed) shows the sentence and keeps the selection', async () => {
   const screen = await cards({ rows: many(120) })
@@ -471,20 +458,18 @@ test('all mode: Accept drafts sends the match and the count', async () => {
   }
 })
 
-test('once all mode is entered and the screen has settled, nothing more is asked or published', async () => {
+test('once all mode is entered and the screen has settled, nothing more is asked', async () => {
   const screen = await cards({ rows: many(120) })
   try {
     await screen.act(async () => click(byLabel('Select all shown cards')))
     await screen.act(async () => click(barButton('Select all 120 cards')!))
     await screen.settle()
     const asked = screen.fake.calls.length
-    const published = screen.contexts.length
-    // Longer than any debounce or poll the screen has: a loop would show as more requests or publishes.
+    // Longer than any debounce or poll the screen has: a loop would show as more requests.
     for (let second = 0; second < 4; second += 1) {
       await screen.act(async () => void (await new Promise((resolve) => setTimeout(resolve, 250))))
     }
     expect(screen.fake.calls.length).toBe(asked)
-    expect(screen.contexts.length).toBe(published)
   } finally {
     await screen.unmount()
   }

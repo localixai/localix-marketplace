@@ -17,7 +17,7 @@ import { registerUi } from './register'
  * job is to prove registration works. Four mini apps hit that at once when status items landed. The
  * completeness check belongs in the package that owns the contract, and does.
  */
-test('keeps the library and course tabs session-scoped', () => {
+test('keeps the library and course tabs project-scoped', () => {
   const { host, registrations } = recordingMiniAppUiHost()
 
   registerUi(host)
@@ -28,26 +28,26 @@ test('keeps the library and course tabs session-scoped', () => {
 
   expect(viewlets.map((viewlet) => viewlet.kind)).toEqual(['learning:workspace'])
   expect(workItems.map((item) => item.kind)).toEqual(['learning:workspace', 'learning:course'])
-  expect(workItems.every((item) => item.scope === 'session')).toBe(true)
+  expect(workItems.every((item) => item.scope === 'project')).toBe(true)
   expect(
     anchor?.resolve(
-      'localix://resource/learning/session-1/module/module-1/lesson/lesson-1/step/step-1',
+      'localix://resource/learning/course-1/module/module-1/lesson/lesson-1/step/step-1',
     ),
   ).toMatchObject({
     kind: 'work-item',
     workKind: 'learning:course',
-    id: 'learning:course:session-1',
+    id: 'learning:course:course-1',
     payload: {
-      courseId: 'session-1',
+      courseId: 'course-1',
       resourceUri:
-        'localix://resource/learning/session-1/module/module-1/lesson/lesson-1/step/step-1',
+        'localix://resource/learning/course-1/module/module-1/lesson/lesson-1/step/step-1',
     },
   })
-  expect(anchor?.resolve('localix://resource/learning/session-1/module/module-1')).toMatchObject({
+  expect(anchor?.resolve('localix://resource/learning/course-1/module/module-1')).toMatchObject({
     kind: 'work-item',
     workKind: 'learning:course',
-    id: 'learning:course:session-1',
-    payload: { courseId: 'session-1' },
+    id: 'learning:course:course-1',
+    payload: { courseId: 'course-1' },
   })
 
   // Asserted here rather than in a second test: `registerUi` is once-only, so a second call

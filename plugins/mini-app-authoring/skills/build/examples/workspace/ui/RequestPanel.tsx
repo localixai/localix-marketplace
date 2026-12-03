@@ -18,19 +18,19 @@ import type { FileRequests } from './useFileRequests'
  *
  * - Clicking a request opens the file at the request's line (`miniAppWorkspace.openFile` with `line`): the
  *   editor that is already open scrolls there rather than opening a second tab.
- * - "Run" sends it with curl in the chat's terminal.
+ * - "Run" sends it with curl in the project's terminal.
  */
 export function RequestPanel({
-  sessionId,
+  projectId,
   path,
   state,
 }: {
-  sessionId: string
+  projectId: string
   path: string
   state: FileRequests
 }) {
   const goTo = (request: ParsedRequest) =>
-    miniAppWorkspace.openFile({ sessionId, path, line: request.line })
+    miniAppWorkspace.openFile({ projectId, path, line: request.line })
   return (
     <section aria-label="Requests in this file" className="flex max-h-56 min-h-0 flex-col">
       <p className="px-3 py-1.5 text-2xs text-text-faint" role="status">
@@ -61,7 +61,7 @@ export function RequestPanel({
                 size="sm"
                 aria-label={`Run ${request.name}`}
                 tooltip="Run in terminal"
-                onClick={() => void runRequest(sessionId, request)}
+                onClick={() => void runRequest(projectId, request)}
               >
                 <Play />
               </IconButton>

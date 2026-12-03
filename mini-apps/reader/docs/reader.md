@@ -1,6 +1,6 @@
 # Reader Workspace
 
-Reader turns books and long-form documents into first-class Localix context. Open **Reader** from
+Reader is a focused reading surface for books and long-form documents. Open **Reader** from
 the navigation rail and choose a book, open it from the file tree, or drop it into the workspace.
 
 ![A sample Markdown release review guide in Reader, with its table of contents and selected chapter](assets/document--2026-10-08.png)
@@ -72,9 +72,8 @@ two partial columns.
 
 EPUB/DPUB footnotes, endnotes, definitions, and references keep their safe semantic metadata.
 Activating a note reference opens a collision-aware Localix popover at the reference without losing
-the reading position; it supports exact navigation, copy, and focus return. **Add context** attaches
-the note as a bounded snippet beside its canonical chapter resource, without writing prompt text.
-Semantic note, tip, caution, and warning callouts inherit the current Localix theme.
+the reading position; it supports exact navigation, copy, and focus return. Semantic note, tip,
+caution, and warning callouts inherit the current Localix theme.
 
 Safe embedded illustrations stay inline and bounded by the reading measure. Reader does not add a
 second image-viewer surface or image-specific toolbar; linked illustrations keep ordinary in-book or
@@ -97,25 +96,17 @@ opened shelf. Contains, whole-word, nearby-word, case/diacritic, and bounded reg
 modes share one platform-agnostic search engine. Results are grouped by chapter and reopen the exact
 passage with a transient highlight.
 
-## Agent context and links
+## The agent and links
 
-Reader uses the same context model as the rest of Localix:
+- The agent reads your shelf through one read-only tool, `reader_research`: the shelf, a book's
+  outline, bounded chapter text, and exact search passages. It sees only books you opened in Reader.
+- The agent does not see which book is open, the page on screen or your selection. Name the book,
+  or paste the passage you mean: the agent searches the book for it.
+- Books and chapters have stable `localix://resource/reader/...` links that reopen the book at that
+  chapter.
+- Titles and paths of explicitly opened books, and the passages in them, appear in global search.
 
-- The visible chapter is published as a `reader` resource binding, accompanied by a bounded snippet
-  of the actual visible passage (or numbered page in page mode).
-- A text selection adds a bounded snippet binding beside the chapter resource.
-- The user asks naturally in the shared chat. Reader does not manufacture prompt text or duplicate
-  chat actions in its toolbar; the agent receives the current resource and snippets through the
-  normal context pipeline. Whole-book work can use the read-only `reader_research` tool to inspect
-  the explicit shelf, outline, bounded chapters, and exact search passages.
-- Books and chapters have stable `localix://resource/reader/...` links that can reopen the exact
-  surface.
-- The agent can browse the Reader resource tree and expand a library, book, or chapter through the
-  context fabric.
-- Titles and paths of explicitly opened books participate in global search.
-
-This keeps one conversation and one binding system across code, documents, and reading material;
-there is no separate assistant history inside Reader.
+There is no separate assistant history inside Reader: you ask in the project's chat.
 
 ## Storage and limits
 
@@ -127,11 +118,10 @@ devices. Removing a book from the shelf leaves its source file intact.
 Sources are limited to 64 MiB. EPUB/CBZ archives accept at most 3,000 entries and 160 MiB of
 uncompressed content. Documents retain at most 400 chapters; PDFs above 400 pages are rejected.
 Oversized chapter text is truncated, and oversized markup falls back to bounded text. Books that
-exceed those limits may be rejected or only partly available for reading and agent context.
+exceed those limits may be rejected or only partly available for reading and to the agent.
 
-The `Research` tool reads up to 32,000 characters per call and returns a continuation offset.
-Resource expansion is capped at 48,000 characters, so attaching a book does not promise that the
-agent receives its complete text in one turn.
+The `Research` tool reads up to 32,000 characters per call and returns a continuation offset, so
+the agent reads a long chapter over several calls.
 
 Reading insights show active time, sessions, positions, progress, and streaks. The activity trail
 contains the latest 14 active dates. Events are deduplicated by ID, capped at two minutes each, and
@@ -142,8 +132,6 @@ handwriting adapter. These are availability limits, not a release schedule.
 
 ## Related guides
 
-- [Workspace context](https://localix.ai/docs/features--workspace#explicit-and-automatic-context)
-- [Context checkpoints](https://localix.ai/docs/features--context-checkpoints)
 - [Reader implementation guide](../README.md)
 
 ## Source of truth
@@ -155,6 +143,5 @@ handwriting adapter. These are availability limits, not a release schedule.
 - [Browser reading records](../ui/readerStorage.ts)
 - [Reading statistics](../backend/stats.ts)
 - [Research tool](../backend/research-tool.ts)
-- [Resource expansion](../backend/resource-provider.ts)
 - [Search policy](../shared/search.ts)
 - [Reading interactions](../ui/ReaderReadingPane.tsx)

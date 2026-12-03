@@ -63,7 +63,7 @@ export function describeApplication(
   return `- ${application.role} at ${company} [${application.status}${pay}] (id ${application.id})`
 }
 
-/** The whole picture, for the screen's published context and the agent's tool answers. */
+/** The whole picture, for the agent's tool answers. */
 export function describeForAgent(
   companies: readonly Company[],
   applications: readonly Application[],

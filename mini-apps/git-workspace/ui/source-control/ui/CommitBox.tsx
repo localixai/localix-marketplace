@@ -1,22 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check } from 'lucide-react'
 import { Spinner } from '@localixai/kit/spinner'
-import { InlineCompletionGhost } from '@localixai/kit/inline-completion-ghost'
-import {
-  useMiniAppEditPredictionEnabled,
-  useMiniAppTextInputCompletion,
-} from '@localixai/mini-app-sdk/ui/runtime-hooks'
 import { Button } from '@localixai/kit/button'
 import { useCommitRecall } from '../model/useCommitRecall'
 import { CommitBoxFooter } from './CommitBoxFooter'
 
-// Namespaced, matching what the mini app's backend registers. The bare `'commit'` this used to send
-// reached no surface at all once the id space opened: core owns only un-namespaced ids.
-const COMMIT_COMPLETION_SURFACE_ID = 'git-workspace.commit' as const
-
 /**
  * Minimalist commit composer: an auto-growing message field (one line at rest,
- * expands to show a body) with inline completion and a **Commit** button. A
+ * expands to show a body) and a **Commit** button. A
  * textarea — not an input — so multi-line messages keep their body. Commit is
  * enabled whenever there's a message; the parent stages everything first when
  * nothing is staged. ⌘/Ctrl+Enter commits.
@@ -31,28 +22,17 @@ const COMMIT_COMPLETION_SURFACE_ID = 'git-workspace.commit' as const
  * draft. Editing the text exits recall so navigation never eats normal typing.
  */
 export function CommitBox({
-  sessionId,
-  repoRoot,
-  contextKey,
   stagedCount,
   headMessage,
   recentMessages,
-  refreshContext,
   onCommit,
   onAmend,
 }: {
-  sessionId: string
-  /** Active multi-root repository; the server validates and resolves it. */
-  repoRoot?: string
-  /** Cheap client-side invalidation key; rich diff context stays server-side. */
-  contextKey: string
   stagedCount: number
   /** HEAD's commit message (for amend prefill); null on an unborn branch — hides the toggle. */
   headMessage: string | null
   /** Recent commit messages (newest first) for ↑/↓ recall. */
   recentMessages: string[]
-  /** Re-read status/changeVersion before this field becomes completion-eligible. */
-  refreshContext?: () => Promise<void>
   /** Resolves true only when the operation succeeded and the draft may be cleared. */
   onCommit: (message: string) => Promise<boolean>
   /** Resolves true only when the operation succeeded and the draft may be cleared. */
@@ -61,43 +41,12 @@ export function CommitBox({
   const [message, setMessage] = useState('')
   const [committing, setCommitting] = useState(false)
   const [amendOn, setAmendOn] = useState(false)
-  const [focused, setFocused] = useState(false)
-  const [contextReady, setContextReady] = useState(true)
-  const [caretAtEnd, setCaretAtEnd] = useState(true)
   // The message we auto-filled when Amend was toggled on — so toggling off can
   // clear it iff the user hasn't since edited it.
   const prefilledRef = useRef<string | null>(null)
   const ref = useRef<HTMLTextAreaElement>(null)
-  const mirrorRef = useRef<HTMLDivElement>(null)
-  const contextRefreshRef = useRef(0)
   const history = useCommitRecall(recentMessages, message, setMessage, ref)
   const { caretRef, edit: editMessage } = history
-
-  const completionEnabled = useMiniAppEditPredictionEnabled()
-  const completion = useMiniAppTextInputCompletion({
-    surface: COMMIT_COMPLETION_SURFACE_ID,
-    sessionId,
-    value: message,
-    setValue: (next) => {
-      caretRef.current = next.length
-      editMessage(next)
-    },
-    payload: { draft: message, ...(repoRoot ? { repoRoot } : {}) },
-    contextKey,
-    enabled: completionEnabled,
-    active: !committing && contextReady && !message.includes('\n') && message.length < 72,
-    focused,
-    caretAtEnd,
-  })
-
-  const reportCaret = () => {
-    const element = ref.current
-    if (!element) return
-    setCaretAtEnd(
-      element.selectionStart === element.selectionEnd &&
-        element.selectionEnd === element.value.length,
-    )
-  }
 
   const canAmend = headMessage !== null
   // Effective amend intent — auto-off when nothing is amendable (unborn branch),
@@ -161,55 +110,15 @@ export function CommitBox({
           from a darker ground than the panel, so the commit box read as a black bar at its foot. */}
       <div className="flex items-center gap-1.5 rounded-lg border border-control-border bg-input/20 py-1 pl-2.5 pr-1.5 transition-colors focus-within:border-control-border-focus dark:bg-input/30">
         <div className="relative min-w-0 flex-1">
-          {completion.suggestion && (
-            <div
-              ref={mirrorRef}
-              aria-hidden
-              className="pointer-events-none absolute inset-0 max-h-40 overflow-hidden whitespace-pre-wrap break-words text-xs leading-5 text-transparent"
-            >
-              {message}
-              <InlineCompletionGhost>{completion.suggestion}</InlineCompletionGhost>
-            </div>
-          )}
           <textarea // mini-app: native-control — the commit message grows with its text inside the commit box frame; a kit Textarea would add a second frame
             aria-label={amend ? 'Amend commit message' : 'Commit message'}
             disabled={committing}
-            onCompositionStart={completion.handleCompositionStart}
-            onCompositionEnd={completion.handleCompositionEnd}
             ref={ref}
             rows={1}
             value={message}
-            onChange={(event) => {
-              editMessage(event.target.value)
-              setCaretAtEnd(
-                event.target.selectionStart === event.target.selectionEnd &&
-                  event.target.selectionEnd === event.target.value.length,
-              )
-            }}
-            onFocus={() => {
-              setFocused(true)
-              reportCaret()
-              if (refreshContext) {
-                const request = ++contextRefreshRef.current
-                setContextReady(false)
-                void refreshContext().finally(() => {
-                  if (request === contextRefreshRef.current) setContextReady(true)
-                })
-              }
-            }}
-            onBlur={() => {
-              contextRefreshRef.current++
-              setFocused(false)
-            }}
-            onSelect={reportCaret}
-            onClick={reportCaret}
-            onKeyUp={reportCaret}
-            onScroll={(event) => {
-              if (mirrorRef.current) mirrorRef.current.scrollTop = event.currentTarget.scrollTop
-            }}
+            onChange={(event) => editMessage(event.target.value)}
             onKeyDown={(event) => {
               if (event.nativeEvent.isComposing || event.keyCode === 229) return
-              if (completion.handleKeyDown(event)) return
               // Commit chord (⌘/Ctrl+Enter); plain Enter inserts a message body line.
               if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
                 event.preventDefault()
@@ -228,13 +137,7 @@ export function CommitBox({
                   event.preventDefault()
               }
             }}
-            placeholder={
-              completion.suggestion
-                ? ''
-                : amend
-                  ? 'Amend the last commit…'
-                  : 'Commit message (Conventional Commits)…'
-            }
+            placeholder={amend ? 'Amend the last commit…' : 'Commit message (Conventional Commits)…'}
             className="relative block max-h-40 w-full resize-none bg-transparent text-xs leading-5 text-text-strong placeholder:text-text-faint focus:outline-none scrollbar-thin"
           />
         </div>

@@ -9,7 +9,9 @@ import { z } from 'zod'
 
 /** The mini app's name: its routes are `/rpc/<APP>/…`. */
 export const APP = 'example-board'
-/** The collection: its routes are `/rpc/<APP>/<CARDS>`. It is a chat collection (see cards.ts). */
+/**
+ * The collection: its routes are `/rpc/<APP>/<CARDS>`. It is a project collection (see cards.ts).
+ */
 export const CARDS = 'cards'
 
 /** The columns, left to right. The order is the flow a card follows. */

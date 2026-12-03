@@ -1,6 +1,6 @@
 # Source control
 
-Source control resolves a session working directory to a Git repository and exposes status, diffs,
+Source control resolves a project working directory to a Git repository and exposes status, diffs,
 history, and mutations through one backend port. Use this page when changing repository scoping, Git
 command policy, mutation guarantees, or the Source Control workspace surface.
 
@@ -8,8 +8,8 @@ command policy, mutation guarantees, or the Source Control workspace surface.
 
 | Term            | Meaning                                                                     | Boundary                                                     |
 | --------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| Scan root       | The named session's resolved working directory                              | It can be a repository or a container of repositories        |
-| Repository root | A discovered directory containing a `.git` file or directory                | An explicit root must belong to the session's discovered set |
+| Scan root       | The named project's resolved working directory                              | It can be a repository or a container of repositories        |
+| Repository root | A discovered directory containing a `.git` file or directory                | An explicit root must belong to the project's discovered set |
 | Backend         | A `SourceControlBackend` implementation selected for a working directory    | Git is the only registered implementation                    |
 | Status envelope | `SourceControlStatus` with repository state and backend identity            | Not a repo: `isRepo: false`; no directory yet: `unresolved`  |
 | Mutation        | An operation that changes the index, worktree, refs, notes, or remote state | It requires a resolved backend and returns refreshed status  |
@@ -30,15 +30,15 @@ command policy, mutation guarantees, or the Source Control workspace surface.
 
 The user workflow and confirmation surfaces belong to
 [Use Source Control](../source-control.md). This subsystem only consumes the resolved
-session working directory; it does not decide what that directory is.
+project working directory; it does not decide what that directory is.
 
 ## How it works
 
 ### Resolution and backend dispatch
 
 ```text
-user + session + optional repoRoot
-  -> resolve session scan root
+user + project + optional repoRoot
+  -> resolve project scan root
   -> validate explicit repoRoot against discovered roots
   -> detect SourceControlBackend for cwd
   -> run read or mutation
@@ -60,10 +60,10 @@ root itself may still be traversed so a repository used as a container can expos
 outside skipped directories.
 
 Git reports paths relative to the repository top level, while a `-- <path>` pathspec is read
-relative to the process directory. A session directory inside a repository would therefore miss
+relative to the process directory. A project directory inside a repository would therefore miss
 every file it names.
 [`git/repo-root.ts`](../../backend/source-control/git/repo-root.ts) wraps
-the Git backend once, so each method receives the top level instead of the session directory. It
+the Git backend once, so each method receives the top level instead of the project directory. It
 finds that directory by walking up to the nearest `.git` entry, which starts no process and is never
 cached, so a new nested repository is seen immediately.
 
@@ -108,17 +108,17 @@ keys each line by its raw-diff index, so a change run of the document is the pay
 | Mutation        | Stage, commit, rebase, bisect, fetch, or push | The operation completes before status is read and returned         |
 | Decoration read | Blame, notes, stashes, message recall         | Backend errors become an empty value instead of breaking the panel |
 
-A status read whose session directory the host has not resolved yet (common during startup) sets
+A status read whose project directory the host has not resolved yet (common during startup) sets
 `unresolved: true` beside `isRepo: false`. The panel shows it as loading and keeps polling; only a
 resolved directory without a repository shows "Not a git repository" and keeps the idle discovery
-interval. The poller is mounted per chat — on the `chat.background` surface while that chat's pane
-is focused, and by the Git tab for its own chat while the tab is visible — never for "the active
-session".
+interval. The poller is mounted per project — on the `workspace.background` project surface while
+that project's workspace is shown, and by the Git tab for its own project while the tab is visible —
+never for "the active project".
 
-Session/project changes use a fresh read after any older request settles; pending directory
+A project change uses a fresh read after any older request settles; pending directory
 resolution retries at the active cadence, while negative probes remain at the idle cadence.
 
-The poller subscribes to the chat's workspace changes (`miniAppFiles.watchWorkspace`, which reports
+The poller subscribes to the project's workspace changes (`miniAppFiles.watchWorkspace`, which reports
 `.git` too), so a terminal branch switch is read within the change window; the status read runs with
 `GIT_OPTIONAL_LOCKS=0`, because a refreshing `git status` rewrites `.git/index` and that write would
 itself be the change that schedules the next read. Line deltas come from `git diff --numstat -z`:
@@ -214,7 +214,7 @@ requests forge status and pull requests only while its work item is visible.
 | Git output ceiling            | 8,000,000 bytes              | Applies per invocation                                 |
 | Workspace change window       | 2 seconds                    | One read per window of file changes, from the first    |
 | Backstop poll with live watch | 120 seconds                  | The watcher signal drives reads; this catches its gaps |
-| Visible polling while running | 6 seconds                    | No live watch (remote session, failed watcher) only    |
+| Visible polling while pending | 6 seconds                    | No live watch (remote project, failed watcher) only    |
 | Visible polling while idle    | 30 seconds                   | No live watch only; event triggers can refresh sooner  |
 
 Directory discovery skips hidden directories plus `node_modules`, `dist`, `build`, `out`, `target`,
@@ -237,7 +237,7 @@ Directory discovery skips hidden directories plus `node_modules`, `dist`, `build
   The subsystem does not provide a general undo stack.
 - Nuke uses `git clean -fd`, not `-fdx`; ignored files survive even when untracked removal is
   enabled. It runs at the repository top level, so it cleans the whole tree even from a subfolder
-  session.
+  project.
 - Source-control commits receive notes and a co-author trailer only through the service path.
   Terminal-created commits bypass that annotation path.
 - Forge support is GitHub-only and requires `gh`. Pull-request listing is not part of the Git status

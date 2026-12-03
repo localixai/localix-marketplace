@@ -29,8 +29,8 @@ force an old draft through. A batch is atomic: one invalid operation saves nothi
 
 ## Preserve content
 
-Use section links for focused discussion. A published editor draft may differ from saved state; read
-authoritative state before mutating. Hidden sections remain in the core but do not appear in text or
+You do not see the editor or its unsaved draft: the user may be editing while you work, so read the
+saved state with `get` before mutating, and pass its revision. Hidden sections remain in the core but do not appear in text or
 Markdown exports. Job descriptions and target-role notes are context, not resume content.
 
 Descriptions accept plain strings or restricted rich-text JSON, documented by `guide`. Preserve

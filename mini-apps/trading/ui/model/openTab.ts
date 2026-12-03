@@ -35,12 +35,8 @@ export function tradingChartTabId(connectionId: string, symbol: string): string 
 /**
  * What a chart tab is ABOUT — the one normalized reading of a `trading:chart` payload.
  *
- * Both the RENDER (which connection the tab charts) and the REF-BUILDER (which `localix://resource/trade/…`
- * the tab drags into chat) go through this helper, so "what the tab shows" and "what the
- * tab refers to" cannot diverge. They did: the render mapped an unflagged
- * credentialed `connectionId` onto the venue's public profile while the drag ref kept the
- * raw id — a tab showing a public chart handed the agent a ref to an account-bearing
- * connection.
+ * The render (which connection the tab charts), the titlebar and the search anchor read the
+ * payload through this helper, so a restored tab charts what it claims and nothing more.
  *
  * The rules:
  * - A payload that CLAIMS `credentialed: true` (set only by an explicit opener) keeps its connection id — that tab charts the account's venue view.
@@ -84,8 +80,8 @@ export function tradingTechnicalsTabId(connectionId: string, symbol: string): st
 /**
  * Open (or focus) the technicals page for a market — its own grid tab.
  *
- * An APP-LEVEL tab (`scope: null`): the page reads public market data only and acts for no chat,
- * so it has no session to name and is the same page in every chat.
+ * An APP-LEVEL tab (`scope: null`): the page reads public market data only and acts for no
+ * project, so it is the same page in every project.
  */
 export function openTradingTechnicalsTab(args: { connectionId: string; symbol: string }): void {
   miniAppWorkspace.openWorkItem({
@@ -98,16 +94,15 @@ export function openTradingTechnicalsTab(args: { connectionId: string; symbol: s
 }
 
 /**
- * Open (or focus) a market's chart IN `sessionId`'s workspace. A chart asks that chat's agent
- * (its book, tape and carry clicks, the analysis wizard), so it is a session tab: opened without
- * the chat, its questions went to whichever composer was on screen.
+ * Open (or focus) a market's chart IN `projectId`'s workspace. A chart's Analyze menu asks that
+ * project's agent and `manage_chart` drives the charts of its project, so it is a project tab.
  */
-export function openTradingChartTab(sessionId: string, args: OpenChartArgs): void {
+export function openTradingChartTab(projectId: string, args: OpenChartArgs): void {
   miniAppWorkspace.openWorkItem({
     workKind: 'trading:chart',
     id: tradingChartTabId(args.connectionId, args.symbol),
     title: args.symbol,
-    scope: sessionId,
+    scope: projectId,
     payload: {
       connectionId: args.connectionId,
       symbol: args.symbol,

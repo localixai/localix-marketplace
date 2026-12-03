@@ -1,7 +1,6 @@
 import { afterAll, beforeAll } from 'bun:test'
 import type { ReactElement } from 'react'
 import { registerDom } from '@localixai/kit/testing'
-import type { PublishedMessageContext } from '@localixai/mini-app-sdk/ui'
 import { bindMiniAppUiTestDoubles } from '@localixai/mini-app-sdk/ui/testing'
 import { bindMiniAppUiTransport } from '@localixai/mini-app-sdk/ui/transport'
 import {
@@ -174,7 +173,6 @@ export function bindBackend(
 export interface Mounted {
   container: HTMLElement
   backend: Harness
-  contexts: (PublishedMessageContext | null)[]
   act: (callback: () => unknown) => Promise<void>
   /** Let pending promises, timers and the polled reads settle. */
   settle: () => Promise<void>
@@ -189,21 +187,17 @@ export async function mount(
   const { createRoot } = await import('react-dom/client')
   const { App } = await import('./App')
   const backend = bindBackend(options)
-  const contexts: Mounted['contexts'] = []
   const container = document.createElement('div')
   document.body.append(container)
   const root = createRoot(container)
   const settle = () =>
     act(async () => void (await new Promise((resolve) => setTimeout(resolve, 0))))
-  const element: ReactElement = (
-    <App active publishMessageContext={(context) => contexts.push(context)} />
-  )
+  const element: ReactElement = <App active />
   await act(async () => root.render(element))
   if (!options.hold) await settle()
   return {
     container,
     backend,
-    contexts,
     act: (callback) => act(async () => void (await callback())),
     settle,
     unmount: async () => {

@@ -53,7 +53,7 @@ export const ChartCanvas = memo(function ChartCanvas({
   onLoadOlder,
   loading = false,
   controlKey,
-  controlSessionId,
+  controlProjectId,
   analysisMarket,
   overlayDrawings,
 }: {
@@ -70,10 +70,10 @@ export const ChartCanvas = memo(function ChartCanvas({
   /** The chart tab id this canvas answers agent commands under (chartControlBus key). Absent in
    *  contexts with no agent control (nothing subscribes). */
   controlKey?: string
-  /** The chat this canvas's chart belongs to. Agent commands and the published live state are
-   *  addressed by chat AND `controlKey`, so another chat's chart of the same market never moves
-   *  this one; absent, the canvas answers no agent at all. */
-  controlSessionId?: string
+  /** The project this canvas's chart belongs to. Agent commands and the published live state are
+   *  addressed by project AND `controlKey`, so another project's chart of the same market never
+   *  moves this one; absent, the canvas answers no agent at all. */
+  controlProjectId?: string
   /** The market + timeframe behind this canvas — what the AI-analysis wizard hands the agent.
    *  Absent in contexts with no agent (the button simply does not render). */
   analysisMarket?: AnalysisMarket
@@ -91,7 +91,7 @@ export const ChartCanvas = memo(function ChartCanvas({
   const rt = useChartRuntime(candles, {
     priceFormat,
     controlKey,
-    controlSessionId,
+    controlProjectId,
     onLoadOlder,
     overlay: overlayDrawings ?? EMPTY_OVERLAY,
   })
@@ -123,7 +123,7 @@ export const ChartCanvas = memo(function ChartCanvas({
   useChartPointer(rt, ix)
   useChartAgentCommands({
     controlKey,
-    controlSessionId,
+    controlProjectId,
     runtime: rt,
     setIndicatorItems,
     setScaleMode,

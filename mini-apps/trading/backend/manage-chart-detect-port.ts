@@ -1,5 +1,5 @@
 import type { MarketDataCandle } from './market-data-port'
-import type { ChartCommandPayload } from './chart-command'
+import type { ChartCommandSink } from './chart-channel'
 import type { FundingRate, OrderBook } from './contracts'
 
 /** What a detect scan reads: the same service candles `market_data` reads, plus best-effort extras. */
@@ -18,6 +18,4 @@ export interface ChartDetectPort {
 }
 
 /** The UI command channel, when the run has one — detect only uses it for `auto_draw`. */
-export interface DetectCommandSink {
-  emitCommand?(miniApp: string, channel: string, payload: ChartCommandPayload): void
-}
+export type DetectCommandSink = Pick<ChartCommandSink, 'emitCommand'>

@@ -9,15 +9,15 @@ import { useFileRequests } from './useFileRequests'
  * the editor to add to it.
  *
  * Registered with `host.fileEditors` in register.tsx, and declared in `fileAssociations` of
- * mini-app.json so the Store offers this app for such a file. `sessionId` is the chat the file tab
- * belongs to, passed down to every action the panel takes.
+ * mini-app.json so the Store offers this app for such a file. `projectId` is the project the file
+ * tab belongs to, passed down to every action the panel takes.
  */
 export function HttpFileTab(props: FileEditorProps) {
-  const state = useFileRequests(props.sessionId, props.path)
+  const state = useFileRequests(props.projectId, props.path)
   return (
     <FileTab
       {...props}
-      bottomPanel={<RequestPanel sessionId={props.sessionId} path={props.path} state={state} />}
+      bottomPanel={<RequestPanel projectId={props.projectId} path={props.path} state={state} />}
     />
   )
 }

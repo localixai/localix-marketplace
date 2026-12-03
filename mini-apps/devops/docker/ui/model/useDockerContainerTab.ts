@@ -1,16 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { resourceMessageBindingDraft, type PublishMessageContext } from '@localixai/mini-app-sdk/ui'
 import { dockerApi } from '../dockerApi'
 import type { DevOpsIssue } from '../../../ui/DevOpsProblem'
 import { dockerActionIssue } from './useDockerSidebarActions'
 import {
-  dockerContainerSection,
   loadDockerContainerPanel,
   saveDockerContainerPanel,
   type DockerContainerPanel,
 } from './containerPanel'
 import { useDockerContainerData } from './useDockerContainerData'
-import { dockerContainerUri } from './openTab'
 
 interface ActionState {
   containerId: string
@@ -26,12 +23,10 @@ export function useDockerContainerTab({
   active,
   containerId,
   name,
-  publishMessageContext,
 }: {
   active: boolean
   containerId: string
   name: string
-  publishMessageContext?: PublishMessageContext
 }) {
   const [panel, setPanelState] = useState<DockerContainerPanel>(loadDockerContainerPanel)
   // An action's progress belongs to the container it was started on: a different container
@@ -53,19 +48,6 @@ export function useDockerContainerTab({
     saveDockerContainerPanel(next)
   }, [])
 
-  useEffect(() => {
-    if (!publishMessageContext || !containerId) return
-    const section = dockerContainerSection(panel)
-    publishMessageContext({
-      strategy: 'replace',
-      bindings: [
-        resourceMessageBindingDraft({
-          uri: `${dockerContainerUri(containerId)}/${section}`,
-          label: `${data.container?.name ?? name} ${section}`,
-        }),
-      ],
-    })
-  }, [containerId, data.container?.name, name, panel, publishMessageContext])
 
   // An action still running on the previous container must not report on this one.
   useEffect(() => {

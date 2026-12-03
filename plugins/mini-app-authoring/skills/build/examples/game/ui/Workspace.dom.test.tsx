@@ -1,8 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test'
-import type { PublishedMessageContext } from '@localixai/mini-app-sdk/ui'
-import { bindMiniAppUiRuntime, type MiniAppUiRuntime } from '@localixai/mini-app-sdk/ui/runtime'
 import { bindMiniAppUiTransport } from '@localixai/mini-app-sdk/ui/transport'
-import { WorkItemSessionProvider } from '@localixai/mini-app-sdk/ui/work-item-session'
+import { WorkItemProjectProvider } from '@localixai/mini-app-sdk/ui/work-item-project'
 import { registerDom } from '@localixai/kit/testing'
 
 import { dropChip, newGame, type Game } from '../shared/game'
@@ -31,9 +29,7 @@ function played(columns: number[]): Game {
 
 /**
  * A backend made of the real rules. A drop from the screen places the person's chip and records
- * that the chat was woken; `agentPlays` is the agent's tool landing between two polls. The ACTIVE
- * session the runtime reports is a different chat from the board's own: the board must never
- * address it.
+ * that the project's chat was woken; `agentPlays` is the agent's tool landing between two polls.
  */
 function fakeBackend(start: Game, failFirstRead = false, unreachable?: string) {
   let game = start
@@ -48,8 +44,6 @@ function fakeBackend(start: Game, failFirstRead = false, unreachable?: string) {
         readFailed = true
         throw new Error('Temporary read failure')
       }
-      if (path.startsWith('/rpc/example-game/game/opponent'))
-        game = { ...game, opponent: (body as { opponent: Game['opponent'] }).opponent }
       if (path.startsWith('/rpc/example-game/game/drop')) {
         const since = new Date().toISOString()
         game = {
@@ -62,23 +56,17 @@ function fakeBackend(start: Game, failFirstRead = false, unreachable?: string) {
       return Response.json(game)
     },
   })
-  const unbindRuntime = bindMiniAppUiRuntime({
-    sessions: { list: () => [], subscribe: () => () => {} },
-  } as unknown as MiniAppUiRuntime)
   return {
     requests,
     agentPlays: (column: number) => {
       game = dropChip(game, column, 'agent', AT)
     },
-    unbind: () => {
-      unbindTransport()
-      unbindRuntime()
-    },
+    unbind: () => unbindTransport(),
   }
 }
 
 async function mount(
-  sessionId: string | null,
+  projectId: string | null,
   options: { start?: Game; failFirstRead?: boolean; unreachable?: string } = {},
 ) {
   const { act } = await import('react')
@@ -89,17 +77,16 @@ async function mount(
     options.failFirstRead,
     options.unreachable,
   )
-  let context: PublishedMessageContext | null = null
   const host = document.createElement('div')
   document.body.append(host)
   const root = createRoot(host)
-  // The host wraps every mini app tab in the session it BELONGS to.
+  // The host wraps every mini app tab in the project it BELONGS to.
   const render = (active = true) =>
     act(async () =>
       root.render(
-        <WorkItemSessionProvider sessionId={sessionId}>
-          <Workspace active={active} publishMessageContext={(next) => (context = next)} />
-        </WorkItemSessionProvider>,
+        <WorkItemProjectProvider projectId={projectId}>
+          <Workspace active={active} />
+        </WorkItemProjectProvider>,
       ),
     )
   await render()
@@ -107,7 +94,6 @@ async function mount(
     act,
     host,
     backend,
-    context: () => context,
     column: (number: number) =>
       host.querySelector<HTMLButtonElement>(`[aria-label^="Column ${number},"]`),
     chips: () => Array.from(host.querySelectorAll<HTMLElement>('.example-game-chip')),
@@ -125,8 +111,8 @@ async function mount(
   }
 }
 
-test('a click drops a chip, wakes the board’s own chat, and the agent’s move lands on the next look', async () => {
-  const view = await mount('s1')
+test('a click drops a chip, wakes the board’s own project, and the agent’s move lands on the next look', async () => {
+  const view = await mount('p1')
   try {
     expect(view.host.querySelector('h1')?.textContent).toBe('Connect Four')
     expect(view.host.textContent).toContain('Your turn')
@@ -135,11 +121,11 @@ test('a click drops a chip, wakes the board’s own chat, and the agent’s move
 
     await view.act(async () => view.column(4)!.click())
 
-    // The board's chat, not the one the runtime says is active.
+    // Every request names the board's own project.
     expect(view.backend.requests.filter(({ path }) => path.includes('/game/drop'))).toEqual([
-      { path: '/rpc/example-game/game/drop?sessionId=s1', body: { column: 3 } },
+      { path: '/rpc/example-game/game/drop?projectId=p1', body: { column: 3 } },
     ])
-    expect(view.backend.requests.every(({ path }) => path.endsWith('sessionId=s1'))).toBe(true)
+    expect(view.backend.requests.every(({ path }) => path.endsWith('projectId=p1'))).toBe(true)
     expect(view.host.textContent).toContain('Thinking')
     // The chip is on the board and animated in; while the agent owes a move no column takes a click.
     expect(view.chips().map((chip) => chip.dataset.by)).toEqual(['you'])
@@ -155,8 +141,6 @@ test('a click drops a chip, wakes the board’s own chat, and the agent’s move
     expect(view.host.querySelector('[aria-live="polite"]')?.textContent).toContain(
       'The agent dropped a chip into column 4.',
     )
-    // What the agent reads beside the board is the board on screen.
-    expect(JSON.stringify(view.context())).toContain('The user’s turn (X).')
   } finally {
     await view.unmount()
   }
@@ -165,7 +149,7 @@ test('a click drops a chip, wakes the board’s own chat, and the agent’s move
 test('a game won in front of the person draws its line and celebrates; reopened, it rests', async () => {
   // The person has three on the floor (columns 1–3); the agent has three chips in column 7.
   const before = played([0, 6, 1, 6, 2, 6])
-  const view = await mount('s1', { start: before })
+  const view = await mount('p1', { start: before })
   try {
     await view.act(async () => view.column(4)!.click())
     expect(view.host.querySelector('[role="dialog"]')?.textContent).toContain('You won')
@@ -177,7 +161,7 @@ test('a game won in front of the person draws its line and celebrates; reopened,
     await view.unmount()
   }
 
-  const reopened = await mount('s1', { start: played([0, 6, 1, 6, 2, 6, 3]) })
+  const reopened = await mount('p1', { start: played([0, 6, 1, 6, 2, 6, 3]) })
   try {
     // The same ended game, shown at rest: the line and the card, but nothing moving.
     expect(reopened.host.querySelector('[role="dialog"]')?.textContent).toContain('You won')
@@ -191,10 +175,10 @@ test('a game won in front of the person draws its line and celebrates; reopened,
   }
 })
 
-test('a board that belongs to no chat says so, and asks the server nothing', async () => {
+test('a board that belongs to no project says so, and asks the server nothing', async () => {
   const view = await mount(null)
   try {
-    expect(view.host.textContent).toContain('Open the board from a chat')
+    expect(view.host.textContent).toContain('Open the board in a project')
     expect(view.backend.requests).toEqual([])
   } finally {
     await view.unmount()
@@ -202,7 +186,7 @@ test('a board that belongs to no chat says so, and asks the server nothing', asy
 })
 
 test('an initial read failure offers a retry that restores the board', async () => {
-  const view = await mount('s1', { failFirstRead: true })
+  const view = await mount('p1', { failFirstRead: true })
   try {
     expect(view.host.textContent).toContain('The board is unavailable')
     const retry = Array.from(view.host.querySelectorAll('button')).find((button) =>
@@ -217,7 +201,7 @@ test('an initial read failure offers a retry that restores the board', async () 
 })
 
 test('the arrow keys walk the columns and stop at the edges', async () => {
-  const view = await mount('s1')
+  const view = await mount('p1')
   try {
     view.column(1)!.focus()
     const press = (key: string) =>
@@ -236,8 +220,8 @@ test('the arrow keys walk the columns and stop at the edges', async () => {
   }
 })
 
-test('an opponent that did not move says why over the board, with a way out', async () => {
-  const view = await mount('s1', { unreachable: 'This app cannot wake a chat.' })
+test('an agent that did not move says why over the board, with a way out', async () => {
+  const view = await mount('p1', { unreachable: 'This app cannot wake a chat.' })
   try {
     await view.act(async () => view.column(4)!.click())
     const problem = view.host.querySelector('[data-slot="game-problem"]')!
@@ -249,9 +233,8 @@ test('an opponent that did not move says why over the board, with a way out', as
 
     const button = (label: string) =>
       Array.from(problem.querySelectorAll('button')).find((b) => b.textContent?.includes(label))
-    expect(button('Ask again')).toBeDefined()
-    await view.act(async () => button('Use the decision model')!.click())
-    expect(view.backend.requests.some(({ path }) => path.includes('/game/opponent'))).toBe(true)
+    await view.act(async () => button('Ask again')!.click())
+    expect(view.backend.requests.some(({ path }) => path.includes('/game/remind'))).toBe(true)
   } finally {
     await view.unmount()
   }

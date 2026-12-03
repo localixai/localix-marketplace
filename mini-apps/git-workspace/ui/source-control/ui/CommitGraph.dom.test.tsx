@@ -31,7 +31,7 @@ describe('CommitGraph read failures', () => {
     const host = document.createElement('div')
     const root = createRoot(host)
 
-    await act(async () => root.render(<CommitGraph sessionId="s1" />))
+    await act(async () => root.render(<CommitGraph projectId="s1" />))
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 0))
     })

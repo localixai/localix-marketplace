@@ -11,32 +11,31 @@ import { createGameRoutes } from './routes'
 import { createGameTools } from './tools'
 
 /**
- * Connect Four: one board per chat in the workbench, and the agent in that chat (or a decision
- * model) as the opponent.
+ * Connect Four: one board per project in the workbench, and the agent working in it as the other
+ * side.
  *
  * `register(ctx)` runs more than once: for the backend, and again for each run's tools. Only the
  * backend load carries `ctx.host`. That split is deliberate: the ROUTES are where a person acts,
- * and only a person's move asks the other side for one, so only they need `wake` and `decisions`.
- * Both loads carry `ctx.sessionStorage`, so tools and routes reach the same board, the one in the
- * chat's own folder. No module state: the game lives in that folder.
+ * and only a person's move wakes the agent for one, so only they need `wake`.
+ * Both loads carry `ctx.projectStorage`, so tools and routes reach the same board, the one in the
+ * project's own folder. No module state: the game lives in that folder.
  *
  * This app has no collection, so it does not use `createMiniApp`: the table is one document per
- * chat, and the feed below is what lets an open board hear the agent's move instead of polling.
+ * project, and the feed below is what lets an open board hear the agent's move instead of polling.
  */
 export function register(ctx: MiniAppContext): MiniAppRegistration {
-  const storage = ctx.sessionStorage
+  const storage = ctx.projectStorage
   const games = createGameService({
     ...(storage ? { resolveDir: (...args) => storage.resolveDataDir(...args) } : {}),
     ...(ctx.host?.wake ? { wake: ctx.host.wake } : {}),
-    ...(ctx.host?.decisions ? { decisions: ctx.host.decisions } : {}),
   })
-  // Every write to a chat's game nudges the boards following that chat. The nudge names the chat,
-  // never the state: the board re-reads through its route.
+  // Every write to a project's game nudges the boards following that project. The nudge names the
+  // project, never the state: the board re-reads through its route.
   const feed = createJsonStoreFeed({
     watchPath: ctx.watchPath ?? ctx.host?.watchPath,
     miniApp: APP,
-    resolveDir: async (userId, sessionId) =>
-      sessionId && storage ? storage.resolveDataDir(userId, sessionId) : null,
+    resolveDir: async (userId, projectId) =>
+      projectId && storage ? storage.resolveDataDir(userId, projectId) : null,
   })
   return {
     backend: [

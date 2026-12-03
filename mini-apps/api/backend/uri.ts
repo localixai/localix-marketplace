@@ -1,6 +1,6 @@
 /**
- * PURE `localix://resource/api` URI grammar — the one source of truth for this mini app's resource
- * tree, shared by the resource provider, the search provider, the context provider AND THE UI.
+ * PURE `localix://resource/api` URI grammar — the one source of truth for this mini app's links,
+ * shared by the search provider, the tool's "open this" offers AND THE UI's anchor.
  *
  * The only import is `@localixai/mini-app-sdk/navigation`, and that is deliberate: it is a leaf
  * module with no `node:` reach, exactly as trading's `uri.ts` imports it. The BARREL
@@ -15,8 +15,7 @@
  *
  * Two levels, and the flatness below them is honest: a saved request has no sub-parts worth
  * referencing separately. The COLLECTION level is not decoration — it is what an agent hands
- * back after an import creates eight requests at once ("open the API client"), and what a user
- * `@`-mentions to put the whole roster in context instead of picking one request at a time.
+ * back after an import creates eight requests at once ("open the API client").
  *
  * A saved name is user-supplied and may hold `/`, `#` or spaces, so it travels as ONE breadcrumb
  * segment (the builder percent-encodes it) — it must NEVER be split across segments. A literal
@@ -27,8 +26,7 @@ import { localixResourceUri, parseLocalixUri } from '@localixai/mini-app-sdk/nav
 
 /**
  * The provider segment, spelled here because this file must stay off the backend barrel (see the
- * header). `uri.provider.test.ts` pins it to this mini app's provider id — a test can
- * import the SDK because a test is not the browser.
+ * header). It equals the anchor namespace `ui/register.tsx` claims.
  */
 const API_PROVIDER = 'api'
 

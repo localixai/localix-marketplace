@@ -6,7 +6,7 @@ import {
   type MiniAppOpenFileRequest,
   type MiniAppUiRuntime,
 } from '@localixai/mini-app-sdk/ui/runtime'
-import { WorkItemSessionProvider } from '@localixai/mini-app-sdk/ui/work-item-session'
+import { WorkItemProjectProvider } from '@localixai/mini-app-sdk/ui/work-item-project'
 
 import type { KanbanArtifact } from '../../shared/contracts'
 import { ArtifactList } from './artifacts'
@@ -25,22 +25,22 @@ afterAll(async () => {
 })
 
 /**
- * A card's file and command act in the chat whose board the card is on — the tab's own. They used
- * to act in whichever chat was in front: a card of chat A opened its file in chat B's workspace and
- * pasted its command into B's shell. Outside a chat's tab nothing is offered, because there is no
- * workspace or shell to act in and guessing one is the defect.
+ * A card's file and command act in the project whose board the card is on — the tab's own. They
+ * used to act in whichever project was in front: a card of project A opened its file in project B's
+ * workspace and pasted its command into B's shell. Outside a project's tab nothing is offered,
+ * because there is no workspace or shell to act in and guessing one is the defect.
  */
 const artifacts: KanbanArtifact[] = [
   { kind: 'file', value: '/repo/CHANGELOG.md' },
   { kind: 'command', value: 'bun test' },
 ]
 
-async function render(sessionId: string | null) {
+async function render(projectId: string | null) {
   const files: MiniAppOpenFileRequest[] = []
-  const pastes: { sessionId: string; command: string }[] = []
+  const pastes: { projectId: string; command: string }[] = []
   const unbind = bindMiniAppUiRuntime({
     workspace: { openFile: (request: MiniAppOpenFileRequest) => files.push(request) },
-    terminal: { paste: (request: { sessionId: string; command: string }) => pastes.push(request) },
+    terminal: { paste: (request: { projectId: string; command: string }) => pastes.push(request) },
   } as unknown as MiniAppUiRuntime)
   const { createRoot } = await import('react-dom/client')
   const host = document.createElement('div')
@@ -48,9 +48,9 @@ async function render(sessionId: string | null) {
   const root = createRoot(host)
   await act(async () =>
     root.render(
-      <WorkItemSessionProvider sessionId={sessionId}>
+      <WorkItemProjectProvider projectId={projectId}>
         <ArtifactList artifacts={artifacts} />
-      </WorkItemSessionProvider>,
+      </WorkItemProjectProvider>,
     ),
   )
   const cleanup = async () => {
@@ -61,20 +61,20 @@ async function render(sessionId: string | null) {
   return { host, files, pastes, cleanup }
 }
 
-test('a file opens, and a command is pasted, in the chat the board belongs to', async () => {
-  const { host, files, pastes, cleanup } = await render('chat-a')
+test('a file opens, and a command is pasted, in the project the board belongs to', async () => {
+  const { host, files, pastes, cleanup } = await render('project-a')
   try {
     const buttons = [...host.querySelectorAll('button')]
     expect(buttons).toHaveLength(2)
     await act(async () => buttons.forEach((button) => button.click()))
-    expect(files).toEqual([{ sessionId: 'chat-a', path: '/repo/CHANGELOG.md' }])
-    expect(pastes).toEqual([{ sessionId: 'chat-a', command: 'bun test' }])
+    expect(files).toEqual([{ projectId: 'project-a', path: '/repo/CHANGELOG.md' }])
+    expect(pastes).toEqual([{ projectId: 'project-a', command: 'bun test' }])
   } finally {
     await cleanup()
   }
 })
 
-test('outside a chat the payloads are text, not actions', async () => {
+test('outside a project the payloads are text, not actions', async () => {
   const { host, cleanup } = await render(null)
   try {
     expect(host.querySelectorAll('button')).toHaveLength(0)

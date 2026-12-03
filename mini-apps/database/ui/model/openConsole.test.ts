@@ -40,9 +40,9 @@ const connection = {
 describe('database work-item identities', () => {
   test('connection, primary console and diagram use stable restorable identities', () => {
     capture()
-    openDbConnection('chat-a', connection)
-    openDbConsole('chat-a', connection.id, connection.name, connection.dialect)
-    openDbDiagram('chat-a', connection)
+    openDbConnection('project-a', connection)
+    openDbConsole('project-a', connection.id, connection.name, connection.dialect)
+    openDbDiagram('project-a', connection)
 
     expect(requests.map((request) => (request.kind === 'work-item' ? request.id : ''))).toEqual([
       connectionWorkItemId('primary'),
@@ -50,11 +50,11 @@ describe('database work-item identities', () => {
       diagramWorkItemId('primary'),
     ])
     expect(requests.every((request) => request.kind === 'work-item')).toBe(true)
-    // Each tab names the chat it opens in; the host refuses a session kind that names none.
+    // Each tab names the project it opens in; the host refuses a project kind that names none.
     expect(requests.map((request) => (request.kind === 'work-item' ? request.scope : ''))).toEqual([
-      'chat-a',
-      'chat-a',
-      'chat-a',
+      'project-a',
+      'project-a',
+      'project-a',
     ])
     expect(requests[1]).toMatchObject({
       kind: 'work-item',
@@ -65,8 +65,8 @@ describe('database work-item identities', () => {
 
   test('additional consoles keep independent ids under the connection prefix', () => {
     capture()
-    newDbConsole('chat-a', 'primary', 'Primary', 'postgres')
-    newDbConsole('chat-a', 'primary', 'Primary', 'postgres')
+    newDbConsole('project-a', 'primary', 'Primary', 'postgres')
+    newDbConsole('project-a', 'primary', 'Primary', 'postgres')
 
     const ids = requests.map((request) => (request.kind === 'work-item' ? request.id : ''))
     expect(ids[0]).toStartWith(`${consolePrefix('primary')}:`)
@@ -77,7 +77,7 @@ describe('database work-item identities', () => {
   test('table identity safely preserves schema/table punctuation and its requested mode', () => {
     capture()
     openDbTable({
-      sessionId: 'chat-a',
+      projectId: 'project-a',
       connectionId: 'primary',
       connectionName: 'Primary',
       dialect: 'postgres',
@@ -90,7 +90,7 @@ describe('database work-item identities', () => {
       kind: 'work-item',
       workKind: 'database:table',
       id: tableWorkItemId('primary', 'order:items', 'team/data'),
-      scope: 'chat-a',
+      scope: 'project-a',
       payload: {
         connectionId: 'primary',
         schema: 'team/data',
@@ -103,31 +103,31 @@ describe('database work-item identities', () => {
     )
   })
 
-  test('removing a connection closes every owned tab family in EVERY chat, including extra consoles', () => {
-    // The connection is app-wide: closing only the removing chat's tabs left other chats holding
-    // tabs for a connection that no longer exists. Session tabs carry their chat in their grid id,
-    // so the close says it reaches every chat rather than naming none.
+  test('removing a connection closes every owned tab family in EVERY project, including extra consoles', () => {
+    // The connection is app-wide: closing only the removing project's tabs left other projects
+    // holding tabs for a connection that no longer exists. Project tabs carry their project in
+    // their grid id, so the close says it reaches every project rather than naming none.
     capture()
     closeDbConnectionWorkItems('primary')
     expect(requests).toEqual([
-      { kind: 'close-work-items', prefix: 'database:connection:primary', everyChat: true },
-      { kind: 'close-work-items', prefix: 'database:console:primary', everyChat: true },
-      { kind: 'close-work-items', prefix: 'database:table:primary:', everyChat: true },
-      { kind: 'close-work-items', prefix: 'database:diagram:primary', everyChat: true },
+      { kind: 'close-work-items', prefix: 'database:connection:primary', everyProject: true },
+      { kind: 'close-work-items', prefix: 'database:console:primary', everyProject: true },
+      { kind: 'close-work-items', prefix: 'database:table:primary:', everyProject: true },
+      { kind: 'close-work-items', prefix: 'database:diagram:primary', everyProject: true },
     ])
   })
 })
 
 describe('console commands', () => {
-  test('reach only the console of the chat that sent them', () => {
-    // Two chats each hold a console for one connection. Keyed by connection alone, "open this
-    // query" from chat A replaced the draft in chat B's console too.
+  test('reach only the console of the project that sent them', () => {
+    // Two projects each hold a console for one connection. Keyed by connection alone, "open this
+    // query" from project A replaced the draft in project B's console too.
     const seenA: DbConsoleCommand[] = []
     const seenB: DbConsoleCommand[] = []
-    const offA = dbConsoleBus.subscribe('chat-a', 'primary', (cmd) => seenA.push(cmd))
-    const offB = dbConsoleBus.subscribe('chat-b', 'primary', (cmd) => seenB.push(cmd))
+    const offA = dbConsoleBus.subscribe('project-a', 'primary', (cmd) => seenA.push(cmd))
+    const offB = dbConsoleBus.subscribe('project-b', 'primary', (cmd) => seenB.push(cmd))
     try {
-      dbConsoleBus.send('chat-a', 'primary', { kind: 'set-query', sql: 'select 1' })
+      dbConsoleBus.send('project-a', 'primary', { kind: 'set-query', sql: 'select 1' })
       expect(seenA).toEqual([{ kind: 'set-query', sql: 'select 1' }])
       expect(seenB).toEqual([])
     } finally {

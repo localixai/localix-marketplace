@@ -18,7 +18,6 @@ function model(overrides: Partial<KubernetesResourceTabModel> = {}): KubernetesR
     closeScale: () => {},
     loading: false,
     error: null,
-    resourceUri: 'localix://resource/k8s/local/apps/deployment/web',
     resolvedContext: 'local',
     refresh: async () => {},
     loadDeployment: async () => {},
@@ -38,7 +37,7 @@ test('deployment header exposes Pods and Scale while service header does not', (
   )
   const service = renderToStaticMarkup(
     <KubernetesResourceHeader
-      model={model({ resourceUri: 'localix://resource/k8s/local/apps/service/web' })}
+      model={model()}
       resourceKind="service"
       name="web"
       namespace="apps"
@@ -83,7 +82,8 @@ test('owned pods use the compact relation grid with no empty Actions or Link col
     />,
   )
   expect(html).toContain('grid-cols-[minmax(0,1fr)_7rem]')
-  expect(html).toContain('role="listitem" draggable="true"')
+  expect(html).toContain('role="listitem"')
+  expect(html).not.toContain('draggable="true"')
   expect(html).not.toContain('>Actions<')
   expect(html).not.toContain('data-resource-column="link"')
   expect(html).not.toContain('data-resource-column="action"')

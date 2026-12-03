@@ -6,11 +6,9 @@
  * kebab button revealed on hover/focus, so the menu is keyboard-reachable and not mouse-only. Both
  * offer Open / Open in new tab / Duplicate / Rename / Delete plus "Export as cURL". Rename swaps
  * the row's name for an input in place — Enter commits, Escape abandons — instead of routing
- * through a modal. Agent context is ambient for the active request; rows retain drag bindings for
- * intentionally attaching another request.
+ * through a modal.
  *
- * The row is draggable into chat as its `localix://resource/api/…` ref: the same grammar the
- * backend's resource provider mints, imported from it rather than re-spelled here.
+ * The row drags onto a folder of the tree to re-file the request there.
  */
 
 import { useEffect, useRef, useState } from 'react'
@@ -29,12 +27,7 @@ import type { MenuEntry } from '@localixai/mini-app-sdk/ui'
 import { copyText } from '@localixai/mini-app-sdk/ui/interactions'
 import { toast } from '@localixai/mini-app-sdk/ui'
 import { cn } from '@localixai/mini-app-sdk/ui/classes'
-import {
-  createMessageBindingDraft,
-  setMessageBindingDrag,
-} from '@localixai/mini-app-sdk/ui/message-binding-drag'
 import type { RequestInfo } from '../../backend/contracts'
-import { buildRequestUri } from '../../backend/uri'
 import { REQUEST_MOVE_MIME } from '../model/moveRequest'
 import { restApi } from '../restApi'
 import { methodLabel, methodTone } from '../model/presentation'
@@ -50,7 +43,7 @@ const METHOD_TEXT: Record<ReturnType<typeof methodTone>, string> = {
 }
 
 export function RequestRow({
-  sessionId,
+  projectId,
   request,
   displayName,
   busy,
@@ -61,8 +54,8 @@ export function RequestRow({
   onDuplicate,
   onRename,
 }: {
-  /** The chat whose project holds the request — the workspace tab's session. */
-  sessionId: string
+  /** The project that holds the request — the workspace tab's own. */
+  projectId: string
   request: RequestInfo
   /** Leaf label inside a folder tree; actions still use request.name, the full stored path. */
   displayName?: string
@@ -101,7 +94,7 @@ export function RequestRow({
 
   const exportCurl = () => {
     void restApi
-      .exportCurl(sessionId, name)
+      .exportCurl(projectId, name)
       .then((curl) => copyText(curl, 'cURL command'))
       .catch((cause: unknown) => {
         toast.error('Could not export cURL', {
@@ -152,16 +145,10 @@ export function RequestRow({
           )}
           draggable={!renaming}
           onDragStart={(e) => {
-            // TWO payloads on one drag, because a row has two destinations. The composer reads
-            // the binding and references the request; the tree reads the move and re-files it.
-            // HTML5 drag data is a set of MIME types, so neither destination sees the other's.
-            setMessageBindingDrag(
-              e.dataTransfer,
-              createMessageBindingDraft('resource', buildRequestUri(name), name),
-            )
+            // The tree reads the move and re-files the request; nothing else accepts it.
             e.dataTransfer.setData(REQUEST_MOVE_MIME, name)
           }}
-          title="Drag into chat to reference it, or onto a folder to move it"
+          title="Drag onto a folder to move it"
         >
           {renaming ? (
             <div className="flex min-w-0 flex-1 items-center gap-2">

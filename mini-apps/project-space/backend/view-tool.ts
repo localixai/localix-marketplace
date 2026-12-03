@@ -35,7 +35,6 @@ export function createViewTool(ctx: MiniAppContext, resolveRoot: ResolveRoot) {
   return ctx.defineTool({
     name: SPACE_TOOLS.view,
     label: 'Move the Project Space camera',
-    activeVerb: 'Moving the camera',
     description: `Move the camera of the board tab the person is looking at, and see what it then shows (a roster of the elements in view, far cheaper than a screenshot). One call, one move: \`focus\` frames elements, groups or frames by id — ONE element is brought close enough to read (up to ${percent(FRAME_ZOOM_CAP.one)}), several are fitted whole (up to ${percent(FRAME_ZOOM_CAP.many)}), and what you focus glows for a moment so the person sees what you point at; \`area\` frames a board rectangle; \`fit\` frames the whole board; \`zoom\` (${CAMERA_ZOOM.min}–${CAMERA_ZOOM.max}, 1 is 100%) sets how close — with focus/area/fit it pins the zoom instead of fitting, alone it zooms about the centre; \`pan\` slides by fractions of the view ({x: 0.5} is half a screen right, {y: -1} a screen up). Changes nothing on the board.`,
     inputSchema: z.object({
       focus: z
@@ -53,34 +52,32 @@ export function createViewTool(ctx: MiniAppContext, resolveRoot: ResolveRoot) {
         })
         .optional(),
     }),
-    executionMode: 'sequential',
     mutates: false,
     // Moving the camera changes what the person sees, never the board.
     classify: () => ({ effect: 'view' }),
     behaviorHints: { readOnlyHint: true },
-    permissionPaths: () => [],
     async execute(_id, input, _signal, _onUpdate, context) {
-      const sessionId = context?.session?.id
-      if (!sessionId)
+      const projectId = context?.project?.id
+      if (!projectId)
         return {
-          content: 'The camera belongs to a chat’s board tab; this run has no chat.',
+          content: 'The camera belongs to a project’s board tab; this call has no project.',
           isError: true,
         }
-      const root = await resolveRoot(sessionId)
+      const root = await resolveRoot(projectId)
       const { space } = await spaceStore.read(root, 'agent')
       const move = cameraMove(space, input)
       if (typeof move === 'string') return { content: `Nothing moved: ${move}.`, isError: true }
 
-      const open = cameraHub.listening(sessionId)
-      const seq = cameraHub.send(sessionId, move)
-      const report = await cameraHub.awaitReport(sessionId, seq, open ? ANSWER_MS : OPENING_MS)
+      const open = cameraHub.listening(projectId)
+      const seq = cameraHub.send(projectId, move)
+      const report = await cameraHub.awaitReport(projectId, seq, open ? ANSWER_MS : OPENING_MS)
       const details = {
-        reveal: ctx.ui.offer({ uri: spaceUri(sessionId), label: 'Open Project Space' }),
+        reveal: ctx.ui.offer({ uri: spaceUri(), label: 'Open Project Space' }),
       }
       if (!report)
         return {
           content:
-            'The move was sent, but the board tab did not answer: it is not open in a chat the person is looking at. Give the user the App view link to open it, or read it with space_read meanwhile.',
+            'The move was sent, but the board tab did not answer: it is not open in this project. Give the user the App view link to open it, or read it with space_read meanwhile.',
           details,
         }
       return { content: describeView(space, report), details }

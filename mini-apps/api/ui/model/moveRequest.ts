@@ -6,18 +6,13 @@
  * folder IS part of the name here, so "rename" and "move"
  * are the same operation and only one of them is discoverable.
  *
- * A ROW ALREADY HAS A DRAG. It carries a chat binding, so dropping a request into the composer
- * references it — and that must keep working. HTML5 drag data is a set of MIME types, not one
- * payload, so the row advertises both and each destination reads the one it understands. The
- * composer never sees a move; the tree never sees a binding.
- *
  * Pure module: the DOM handlers live in the tree, the rename call in the caller. What is here is
  * the part worth testing without either.
  */
 
 import { isAtOrUnder } from '@localixai/mini-app-sdk/ui/utilities'
 
-/** The transport for a request move. Distinct from the chat binding on the same drag. */
+/** The transport for a request move: a MIME type of its own, so no other drop target reads it. */
 export const REQUEST_MOVE_MIME = 'application/x-localix-api-request-move'
 
 /** The name of the request being dragged, or null when this drag is not one of ours. */

@@ -1,7 +1,6 @@
 import { expect, test } from 'bun:test'
 import {
   containerPollNeeded,
-  dockerContainerSection,
   normalizeDockerContainerPanel,
   sameContainer,
 } from './containerPanel'
@@ -70,10 +69,4 @@ test('normalizes persisted Docker container panels without accepting future junk
   expect(normalizeDockerContainerPanel('top')).toBe('top')
   expect(normalizeDockerContainerPanel('inspect')).toBe('logs')
   expect(normalizeDockerContainerPanel(null)).toBe('logs')
-})
-
-test('maps the UI process panel to the canonical Docker resource section', () => {
-  expect(dockerContainerSection('logs')).toBe('logs')
-  expect(dockerContainerSection('stats')).toBe('stats')
-  expect(dockerContainerSection('top')).toBe('processes')
 })

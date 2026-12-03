@@ -1,8 +1,8 @@
 # Research public markets
 
 Trading Workspace is a workbench for read-only public market data. Use it to browse venues,
-chart markets, inspect order books and trades, run technical analysis, or attach market context to a
-session.
+chart markets, inspect order books and trades, run technical analysis, or ask your agent for a
+trade plan on a chart.
 
 **Availability:** Install the `trading` mini app from the Store (**Mini apps**); it needs network access
 to a venue. The registered surface has no credential, account, or order route.
@@ -18,7 +18,7 @@ to a venue. The registered surface has no credential, account, or order route.
 | Change the price view                  | Switch among candles, OHLC bars, line, and area views                                  | Chart type is stored per chart tab                                             |
 | Add analysis                           | Configure indicators, drawings, scale mode, or open the separate technical-ratings tab | Calculations use the candles available for the selected timeframe              |
 | Inspect market activity                | Switch between the order book and recent public trades beside the chart                | Each feed depends on venue support; neither is an order ticket                 |
-| Add market context                     | Drag a market surface or choose a `localix://resource/trade/...` reference             | Context capture accepts only ephemeral public profiles                         |
+| Ask for a trade plan                   | **Analyze** on a chart, then **Ask agent**                                              | Wakes the chat open in the chart's project; with none open it says so          |
 | Search markets                         | Select the lazy Trading scope in global search                                         | The provider queries live venue rosters only when selected                     |
 | Ask an agent to read or control charts | Use `market_data` or `manage_chart`                                                    | The registered tool connection roster contains only the default public venue   |
 
@@ -51,24 +51,23 @@ polling; hidden chart tabs pause their live reads.
 The chart keeps the selected timeframe per connection. Chart type, indicators, drawings, and visual
 configuration are stored per tab in client-side preferences.
 
-### Context and agent tools
+### Agent tools
 
-Trading owns a reference tree from venue to market type, market, and leaf. Leaves include ticker,
-candles, order book, trades, funding, and technicals. The Context Fabric adapter resolves public
-references at send time and records a revisioned snapshot for the session.
+The agent does not see the screen; it reads markets and charts through two tools.
 
 | Tool           | Main actions                                                                                                                                           | Boundary                                                                                           |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
-| `market_data`  | List the tool's connection roster, quote one market or up to 20 symbols, read candles and depth, compute indicators, or estimate visible-book slippage | Read-only; one-market candle windows cap at 200 and depth at 50 per side                           |
-| `manage_chart` | Open or inspect a chart, set timeframe, indicators, chart type, and scale, navigate, manage drawings, or run server-side detection                     | UI mutations use the session command stream; snapshot and detection can read without opening a tab |
+| `market_data`  | List the tool's connection roster, quote one market or up to 20 symbols, read candles and depth, compute indicators, estimate visible-book slippage, read the Technicals rating or the recent trade tape | Read-only; one-market candle windows cap at 200 and depth at 50 per side |
+| `manage_chart` | Open or inspect a chart, set timeframe, indicators, chart type, and scale, navigate, manage drawings, or run server-side detection                     | Reaches the charts of its own project; snapshot and detection can read without opening a tab |
 
 The host classifies `snapshot` and plain `detect` as reads. Chart-changing actions, including
 `detect` with `auto_draw: true`, have effect `view`; permission rules and the conversation's mode
 still apply. None of these calls places an exchange order.
 
-`manage_chart` commands are emitted as replayable `mini-app.command` session events. The Trading UI
-accepts commands for its mini app and chart channel, opens or focuses the matching chart when
-required, and applies the command through the chart control bus.
+`manage_chart` sends its commands over Trading's own chart channel to the Localix windows that show
+the calling project. Each such window follows the channel in the background, opens or focuses the
+matching chart when required, and applies the command through the chart control bus. With no
+window showing the project, the tool says so instead of pretending.
 
 ## Configuration
 
@@ -99,15 +98,14 @@ required, and applies the command through the chart control bus.
   read failures instead of converting them to an empty market or a zero value.
 - Technical calculations describe the candle window they receive. They do not create account state,
   place orders, or verify that a displayed market is executable.
-- Public context capture is capped by a five-second provider timeout and an 8,000-token provider
-  quota. Saved connections and account references are rejected by this adapter.
+- `manage_chart` reaches only a Localix window that shows the calling project; a snapshot waits five
+  seconds for its answer and then says no reply came.
 - Global Trading search is lazy because it can require a live market-roster read. It does not run as
   part of the default cross-workspace query.
 
 ## Related guides
 
 - [Workspace](https://localix.ai/docs/features--workspace)
-- [Sessions and projects](https://localix.ai/docs/features--sessions-and-projects)
 - [Mini apps](https://localix.ai/docs/extending--mini-apps)
 - [Trading subsystem notes](internals/trading-workbench.md)
 
@@ -121,7 +119,7 @@ required, and applies the command through the chart control bus.
 - [Live-stream registry](../backend/stream.ts)
 - [Workbench registration](../ui/register.tsx)
 - [Chart workspace](../ui/TradingChartTab.tsx)
-- [Public context adapter](../backend/context-provider.ts)
+- [Chart channel](../backend/chart-channel.ts)
 - [`market_data`](../backend/market-data.ts)
   and
   [`manage_chart`](../backend/manage-chart.ts)

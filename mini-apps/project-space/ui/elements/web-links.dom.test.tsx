@@ -34,7 +34,7 @@ test('a note offers a web link without opening it while selecting or editing tex
     editing: false,
     selected: false,
     missing: false,
-    sessionId: '',
+    projectId: '',
     stamp: 0,
     commit: () => undefined,
     resize: () => undefined,
@@ -85,7 +85,7 @@ test('a link card has a visible open action and its form saves a normalized addr
           editing={false}
           selected={false}
           missing={false}
-          sessionId=""
+          projectId=""
           stamp={0}
           commit={() => undefined}
           resize={() => undefined}

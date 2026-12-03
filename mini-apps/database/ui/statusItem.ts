@@ -31,21 +31,21 @@ const OFFLINE_ICON = tonedIcon(Unplug, 'neutral')
  * at the moment a query is being written, which is when it matters.
  *
  * No saved connections means nothing to report and nothing to switch between — no control at all.
- * Every row and the click open a database tab, which belongs to a chat; outside one (`sessionId`
+ * Every row and the click open a database tab, which belongs to a project; outside one (`projectId`
  * null) there is nowhere to open it, so there is no control either.
  */
-export function useDatabaseStatusItem(sessionId: string | null): StatusItemState | null {
+export function useDatabaseStatusItem(projectId: string | null): StatusItemState | null {
   const workspace = useMiniAppWorkspace()
   // The same store the Database tabs and .sql files read, so a connect or rename there is here
   // at once — and the titlebar is not a separate copy of the list with its own request.
-  useStoreChanges({ miniApp: 'database', sessionId: null }, refreshConnections)
+  useStoreChanges({ miniApp: 'database', projectId: null }, refreshConnections)
   const { connections: list } = useConnectionsSnapshot()
   useEffect(() => ensureConnectionsListed(), [])
 
   const focusedId = workspace.focusedId
   const active = focusedId ? workspace.items[focusedId]?.kind === WORKSPACE_KIND : false
 
-  if (!sessionId || list.length === 0) return null
+  if (!projectId || list.length === 0) return null
 
   const live = list.filter((connection) => connection.connected)
   const writable = live.filter((connection) => !connection.readonly)
@@ -55,7 +55,7 @@ export function useDatabaseStatusItem(sessionId: string | null): StatusItemState
       workKind: WORKSPACE_KIND,
       id: WORKSPACE_KIND,
       title: 'Database',
-      scope: sessionId,
+      scope: projectId,
     })
 
   /**
@@ -70,14 +70,14 @@ export function useDatabaseStatusItem(sessionId: string | null): StatusItemState
    */
   const reveal = (connection: DbConnectionInfo) => {
     if (connection.connected) {
-      openDbConnection(sessionId, connection)
+      openDbConnection(projectId, connection)
       return
     }
     runMiniAppAction(
       () =>
         databaseApi
           .reconnect(connection.id)
-          .then((reconnected) => openDbConnection(sessionId, reconnected)),
+          .then((reconnected) => openDbConnection(projectId, reconnected)),
       `Could not connect to “${connectionDisplayName(connection)}”`,
     )
   }

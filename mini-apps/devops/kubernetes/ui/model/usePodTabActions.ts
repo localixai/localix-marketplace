@@ -4,8 +4,8 @@ import { execIntoPod } from './execCommand'
 import { toKubeIssue, type KubeIssue } from './kubernetesState'
 
 interface PodTabActionsOptions {
-  /** The pod tab's chat — where Exec opens its shell. */
-  sessionId: string
+  /** The pod tab's project — where Exec opens its shell. */
+  projectId: string
   podName: string
   namespace: string
   context?: string
@@ -16,7 +16,7 @@ interface PodTabActionsOptions {
 
 /** Mutating pod-tab actions share one busy/confirm/error surface. */
 export function usePodTabActions(options: PodTabActionsOptions) {
-  const { sessionId, podName, namespace, context, container, markAbsent, stopForward } = options
+  const { projectId, podName, namespace, context, container, markAbsent, stopForward } = options
   const [error, setError] = useState<{ title: string; issue: KubeIssue } | null>(null)
   const [busy, setBusy] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -39,7 +39,7 @@ export function usePodTabActions(options: PodTabActionsOptions) {
     setError(null)
     try {
       await execIntoPod({
-        sessionId,
+        projectId,
         pod: podName,
         namespace,
         context: context || undefined,

@@ -1,8 +1,8 @@
 {
   "name": "@localix-mini-app/battleship",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "Dependencies for the Battleship mini app: a board whose shots wake the agent in its chat.",
+  "description": "Dependencies for the Battleship mini app: a board whose shots wake the agent in the project’s chat.",
   "license": "MIT",
   "type": "module",
   "scripts": {

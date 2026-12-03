@@ -69,7 +69,7 @@ function pageText(items: Array<Record<string, unknown>>): string {
 /**
  * Text-first PDF adapter. Exact visual rendering stays available through the native
  * PDF viewer; Reader exposes bounded, searchable, selectable pages to annotations
- * and the agent context fabric.
+ * and the agent's `reader_research` tool.
  */
 export async function extractPdf(bytes: Uint8Array): Promise<ExtractedPdf> {
   const releaseGlobals = acquirePdfGlobals()

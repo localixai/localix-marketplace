@@ -11,9 +11,9 @@ import { buildSnapshot, type ViewQuery } from './snapshot'
  * The view's routes. Every one answers with the full snapshot for the query it was sent with, so
  * an action (reindex, dismiss the agent's highlight) shows its result without a second request.
  *
- * The project is the request's own: `c.env.cwd` is resolved per call from the chat the view
+ * The project is the request's own: `c.env.cwd` is resolved per call from the project the view
  * belongs to, never captured when the mini app loaded — a backend loaded once would otherwise keep
- * mapping the first project it saw after the person switched chats.
+ * mapping the first project it saw after the person switched projects.
  */
 export function createGraphRoutes(dataDir: string) {
   const indexOf = (cwd: string) => projectIndex(dataDir, cwd)
@@ -27,7 +27,7 @@ export function createGraphRoutes(dataDir: string) {
       .filter(Boolean)
       .slice(0, MAX_TRAIL)
     return {
-      sessionId: text('sessionId'),
+      projectId: text('projectId'),
       scope: text('scope'),
       node: text('node'),
       q: text('q'),
@@ -66,15 +66,15 @@ export function createGraphRoutes(dataDir: string) {
       return context.json({ ok: true })
     })
     .post('/agent/clear', noFields, async (context) => {
-      const sessionId = context.req.query('sessionId')
-      if (!sessionId) return jsonError(context, 400, 'missing_session', 'A chat is required.')
-      clearAgentView(indexOf(context.env.cwd).root, sessionId)
+      const projectId = context.req.query('projectId')
+      if (!projectId) return jsonError(context, 400, 'missing_project', 'A project is required.')
+      clearAgentView(indexOf(context.env.cwd).root, projectId)
       return answer(context, context.env.cwd, context.req.url)
     })
     .post('/camera/report', jsonBody(graphCameraReportSchema), (context) => {
-      const sessionId = context.req.query('sessionId')
-      if (!sessionId) return jsonError(context, 400, 'missing_session', 'A chat is required.')
-      reportGraphView(indexOf(context.env.cwd).root, sessionId, context.req.valid('json'))
+      const projectId = context.req.query('projectId')
+      if (!projectId) return jsonError(context, 400, 'missing_project', 'A project is required.')
+      reportGraphView(indexOf(context.env.cwd).root, projectId, context.req.valid('json'))
       return context.json({ ok: true })
     })
 }

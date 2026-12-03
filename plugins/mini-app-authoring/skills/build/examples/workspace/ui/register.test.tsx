@@ -2,12 +2,10 @@ import { afterEach, describe, expect, test } from 'bun:test'
 import type {
   ActionContribution,
   FileEditorContribution,
-  SessionSurfaceContribution,
-  ToolCardContribution,
+  ProjectSurfaceContribution,
 } from '@localixai/mini-app-sdk/ui'
 import { bindMiniAppUiTransport } from '@localixai/mini-app-sdk/ui/transport'
 import { recordingMiniAppUiHost } from '@localixai/mini-app-sdk/ui/testing'
-import { SAVE_TOOL } from '../shared/model'
 import { registerUi } from './register'
 
 /** One test per registration, each against what the host would do with it. */
@@ -22,7 +20,7 @@ describe('what Example Workspace registers with the host', () => {
     const { host, registrations } = registered()
     registerUi(host)
     expect(registrations.fileEditors).toHaveLength(1)
-    expect(registrations.sessionSurfaces).toHaveLength(1)
+    expect(registrations.projectSurfaces).toHaveLength(1)
     const second = registered()
     expect(second.registrations.fileEditors).toHaveLength(1)
   })
@@ -36,35 +34,13 @@ describe('what Example Workspace registers with the host', () => {
     expect(claims('src/http')).toBe(false)
   })
 
-  test('gives the save tool a card, and every other tool a verb and an icon', () => {
-    const cards = registered().registrations.toolCards as ToolCardContribution[]
-    const byTool = new Map(cards.map((card) => [card.tool, card]))
-    expect(byTool.get(SAVE_TOOL)?.Component).toBeDefined()
-    expect(byTool.get(SAVE_TOOL)?.presentation).toMatchObject({ label: 'Saved', verb: 'Saving' })
-    expect([...byTool.keys()].sort()).toEqual([
-      'example_workspace_curl_request',
-      'example_workspace_list_requests',
-      'example_workspace_remove_request',
-      SAVE_TOOL,
-    ])
-    const plain = byTool.get('example_workspace_list_requests')!
-    expect(plain.Component).toBeUndefined()
-    expect(plain.presentation.readOnly).toBe(true)
-    expect(byTool.get('example_workspace_remove_request')!.presentation.readOnly).toBe(false)
-  })
-
-  test('puts the strip above the composer', () => {
-    const [surface] = registered().registrations.sessionSurfaces as SessionSurfaceContribution[]
-    expect(surface).toMatchObject({ surface: 'composer.header' })
-  })
-
-  test('draws the request glyph for its @ mentions', () => {
-    const [icons] = registered().registrations.resourceRefIcons as Record<string, unknown>[]
-    expect(Object.keys(icons!)).toEqual(['request'])
+  test('puts the badge after the project breadcrumb', () => {
+    const [surface] = registered().registrations.projectSurfaces as ProjectSurfaceContribution[]
+    expect(surface).toMatchObject({ surface: 'breadcrumb.trailing' })
   })
 })
 
-describe('the Save requests action on a chat code block', () => {
+describe('the Save requests action on a code block', () => {
   const sent: { path: string; body: unknown }[] = []
   let unbind: (() => void) | undefined
   afterEach(() => {
@@ -78,20 +54,17 @@ describe('the Save requests action on a chat code block', () => {
 
   test('shows on a code block that holds a request, and nowhere else', () => {
     const { when } = action()
-    const context = (surface: string, target: Parameters<typeof when>[0]['target']) => ({
-      sessionId: 'chat-a',
-      surface,
+    const context = (target: Parameters<typeof when>[0]['target']) => ({
+      projectId: 'project-a',
+      surface: 'file.content',
       target,
     })
-    expect(when(context('chat.content', code(REQUEST)))).toBe(true)
-    expect(when(context('chat.content', code('npm install')))).toBe(false)
-    expect(
-      when(context('chat.content', { kind: 'markdown', block: 'paragraph', markdown: REQUEST })),
-    ).toBe(false)
-    expect(when(context('board.element', code(REQUEST)))).toBe(false)
+    expect(when(context(code(REQUEST)))).toBe(true)
+    expect(when(context(code('npm install')))).toBe(false)
+    expect(when(context({ kind: 'markdown', block: 'paragraph', markdown: REQUEST }))).toBe(false)
   })
 
-  test('saves every request in the block to the chat the block belongs to', async () => {
+  test('saves every request in the block to the project the block belongs to', async () => {
     unbind = bindMiniAppUiTransport({
       url: (path) => path,
       request: async (path, init) => {
@@ -100,14 +73,14 @@ describe('the Save requests action on a chat code block', () => {
       },
     })
     const result = await action().run({
-      sessionId: 'chat a',
-      surface: 'chat.content',
+      projectId: 'project a',
+      surface: 'file.content',
       target: code(`${REQUEST}\n### Reset\nPOST https://example.com/reset\n`),
     })
     expect(result).toEqual({ message: 'Saved 2 requests' })
     expect(sent.map(({ path }) => path)).toEqual([
-      '/rpc/example-workspace/requests?sessionId=chat%20a',
-      '/rpc/example-workspace/requests?sessionId=chat%20a',
+      '/rpc/example-workspace/requests?projectId=project%20a',
+      '/rpc/example-workspace/requests?projectId=project%20a',
     ])
     expect(sent[0]!.body).toEqual({
       name: 'Ping',

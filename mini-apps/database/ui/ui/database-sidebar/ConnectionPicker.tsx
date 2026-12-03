@@ -1,10 +1,6 @@
-import { GripVertical, MoreHorizontal, Pencil, SlidersHorizontal, Trash2 } from 'lucide-react'
+import { MoreHorizontal, Pencil, SlidersHorizontal, Trash2 } from 'lucide-react'
 import { cn } from '@localixai/mini-app-sdk/ui/classes'
 import { ActivityOrb } from '@localixai/kit/activity-orb'
-import {
-  createMessageBindingDraft,
-  setMessageBindingDrag,
-} from '@localixai/mini-app-sdk/ui/message-binding-drag'
 import { Combobox, type ComboboxOption } from '@localixai/kit/combobox'
 import {
   DropdownMenu,
@@ -20,7 +16,6 @@ import { connectionBorderLeftClass } from '../../model/connectionColor'
 import { DIALECT_LABEL } from '../../model/dialects'
 import { ConnectionBadges } from '../ConnectionBadge'
 import { connectionDisplayName } from '../../model/connectionDisplayName'
-import { dbConnectionResourceUri } from '../../model/dbResourceUri'
 import type { RenameDraft } from './useDatabaseSidebar'
 import { focusOnMount } from '../focusOnMount'
 
@@ -101,26 +96,6 @@ export function ConnectionPicker({
       </div>
 
       <div className="flex min-w-0 items-center gap-1">
-        {selected && (
-          <span
-            draggable={!selectedIsRenaming}
-            onDragStart={(event) =>
-              setMessageBindingDrag(
-                event.dataTransfer,
-                createMessageBindingDraft(
-                  'resource',
-                  dbConnectionResourceUri(selected.id),
-                  selected.name,
-                ),
-              )
-            }
-            title="Drag into the composer to link this connection"
-            className="flex size-5 shrink-0 cursor-grab items-center justify-center rounded-sm text-text-faint hover:bg-surface-hover hover:text-text-soft"
-          >
-            <GripVertical className="size-3" />
-          </span>
-        )}
-
         {selectedIsRenaming ? (
           <Input
             value={editing.draft}

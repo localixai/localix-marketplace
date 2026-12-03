@@ -111,7 +111,7 @@ describe('Database Workspace navigation', () => {
 
     try {
       await act(async () => {
-        root.render(<DatabaseWorkspace sessionId="chat-a" requestedArea="overview" />)
+        root.render(<DatabaseWorkspace projectId="project-a" requestedArea="overview" />)
         await turns()
       })
       expect(host.textContent).toContain('Primary PostgreSQL')
@@ -140,8 +140,8 @@ describe('Database Workspace navigation', () => {
         workKind: 'database:connection',
         id: 'database:connection:primary',
         title: 'Primary PostgreSQL',
-        // The tab opens in the workspace's own chat, never one the host guessed.
-        scope: 'chat-a',
+        // The tab opens in the workspace's own project, never one the host guessed.
+        scope: 'project-a',
         payload: { connectionId: 'primary', dialect: 'postgres' },
       })
     } finally {
@@ -163,7 +163,7 @@ describe('Database Workspace navigation', () => {
 
     try {
       await act(async () => {
-        root.render(<DatabaseWorkspace sessionId="chat-a" requestedArea="overview" />)
+        root.render(<DatabaseWorkspace projectId="project-a" requestedArea="overview" />)
         await turns()
       })
       const add = host.querySelector<HTMLButtonElement>('[aria-label="New connection"]')
@@ -209,7 +209,7 @@ describe('Database Workspace navigation', () => {
 
     try {
       await act(async () => {
-        root.render(<DatabaseWorkspace sessionId="chat-a" requestedArea="explorer" />)
+        root.render(<DatabaseWorkspace projectId="project-a" requestedArea="explorer" />)
         await turns()
       })
       const expand = host.querySelector<HTMLButtonElement>(
@@ -231,7 +231,7 @@ describe('Database Workspace navigation', () => {
         workKind: 'database:table',
         id: 'database:table:primary:public:users',
         title: 'users',
-        scope: 'chat-a',
+        scope: 'project-a',
         payload: {
           connectionId: 'primary',
           connectionName: 'Primary PostgreSQL',
@@ -278,7 +278,7 @@ describe('Database Workspace navigation', () => {
       await act(async () => {
         root.render(
           <DbTableTab
-            sessionId="chat-a"
+            projectId="project-a"
             connectionId="primary"
             connectionName="Primary PostgreSQL"
             dialect="postgres"
@@ -371,7 +371,7 @@ describe('Database Workspace navigation', () => {
 
     try {
       await act(async () => {
-        root.render(<DbConnectionTab sessionId="chat-a" connectionId="primary" />)
+        root.render(<DbConnectionTab projectId="project-a" connectionId="primary" />)
         await turns()
       })
       const actions = host.querySelector<HTMLButtonElement>(
@@ -392,7 +392,7 @@ describe('Database Workspace navigation', () => {
         workKind: 'database:diagram',
         id: 'database:diagram:primary',
         title: 'Primary PostgreSQL relationships',
-        scope: 'chat-a',
+        scope: 'project-a',
         payload: {
           connectionId: 'primary',
           connectionName: 'Primary PostgreSQL',
@@ -422,7 +422,7 @@ describe('Database Workspace navigation', () => {
       await act(async () => {
         root.render(
           <DatabaseWorkspace
-            sessionId="chat-a"
+            projectId="project-a"
             requestedResourceUri="localix://resource/db/primary/_/public/users"
           />,
         )

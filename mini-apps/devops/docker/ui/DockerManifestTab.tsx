@@ -37,15 +37,15 @@ import { spawnInTerminal } from './model/terminalSpawn'
  * `spawnInTerminal` (the same path as `docker exec` into a container).
  */
 export function DockerManifestTab(props: React.ComponentProps<typeof FileTab>) {
-  const { path, sessionId } = props
+  const { path, projectId } = props
   const kind = detectManifestKind(path) as DockerManifestKind // registry only routes here for a real manifest
   const fileName = baseName(path)
 
-  // The editor's own chat (the host's `sessionId` prop), so a Run lands in the terminal of the
-  // chat this manifest is open in — not whichever chat is on screen when the button is pressed.
+  // The editor's own project (the host's `projectId` prop), so a Run lands in the terminal of the
+  // project this manifest is open in — not whichever one is on screen when the button is pressed.
   const run = useCallback(
-    (command: string, title: string) => void spawnInTerminal(sessionId, command, title),
-    [sessionId],
+    (command: string, title: string) => void spawnInTerminal(projectId, command, title),
+    [projectId],
   )
 
   const bottomPanel = useMemo(

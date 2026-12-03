@@ -16,8 +16,9 @@ element shows the file as it is now and opens it.
    follow. The marks are `in <frame>`, `group inner<outer` (the group ids other operations take),
    `locked` and `opacity N`; `— MISSING on disk` flags a reference whose file is gone. Narrow a
    large board with `frame`, `ids` or `query` (every word, in any order — the person's search on the
-   board matches the same way). It names files by path; read them with your file tools — the board
-   never holds a copy.
+   board matches the same way). When the person says "these" or "this", read with `selected: true`:
+   it gives what they have selected on the open board. It names files by path; read them with your
+   file tools — the board never holds a copy.
 2. `space_apply` takes 1–200 operations, evaluated in order. A refused one is reported with the
    reason and changes nothing; other accepted operations remain in the batch's saved result. Fix
    only refused operations rather than resending successful ones. Accepted changes are persisted
@@ -132,13 +133,10 @@ A diagram is done when nothing more can be taken out. Before you draw, decide wh
   content into a note or a code element — the file element stays current.
 - A folder is a `folder`, an image an `image`, a PDF or Office file a `document`, a URL a `link`.
 - `code` is for a snippet that exists nowhere else (a proposal, an example).
-- Anything else the app can link is a `ref` (an app link) with the chat's own token:
-  `{ "op": "create", "type": "ref", "props": { "kind": "call", "token": "@call:<toolCallId>" } }`.
-  Kinds: `session` (`@session:LOCALIX-42`), `message` (`@message:<sessionId>/<messageId>`), `call`,
-  `terminal`, `project`, `resource` (`@resource:localix://resource/<provider>/…`). The card draws
-  the thing live — a call is its transcript card — so put the tool call that found the bug on the
-  board instead of retelling its output in a note. A call from another session also needs
-  `attributes.sessionId`.
+- A `localix://` address of a provider resource is a `ref` (an app link):
+  `{ "op": "create", "type": "ref", "props": { "kind": "resource", "uri": "localix://resource/<provider>/…", "label": "…" } }`.
+  The card shows its label, kind and address; it does not open or draw the thing, so say what
+  matters about it in a note beside it.
 
 ## Show it and look at it
 

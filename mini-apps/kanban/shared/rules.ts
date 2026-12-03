@@ -84,6 +84,20 @@ function describeUnmet(id: string, board: readonly Pick<KanbanTask, 'id' | 'stat
 /** The person's assignee id: a card assigned to it waits on them, not on an agent. */
 export const HUMAN_ASSIGNEE_ID = 'user'
 
+/**
+ * The project's agent's assignee id. The board knows no agent registry: whichever agent works in
+ * the project's chat (Claude Code, Codex, any ACP agent) takes and completes the agent's cards.
+ */
+export const AGENT_ASSIGNEE_ID = 'agent'
+
+/** The owners a card can name, by id; anything else is refused. */
+export function resolveOwner(reference: string): { agentId: string; assignee: string } | null {
+  const wanted = reference.trim().toLowerCase()
+  if (wanted === HUMAN_ASSIGNEE_ID) return { agentId: HUMAN_ASSIGNEE_ID, assignee: 'you' }
+  if (wanted === AGENT_ASSIGNEE_ID) return { agentId: AGENT_ASSIGNEE_ID, assignee: 'agent' }
+  return null
+}
+
 /** A card the person owns. */
 export const isHumanCard = (task: Pick<KanbanTask, 'agentId'>): boolean =>
   task.agentId === HUMAN_ASSIGNEE_ID

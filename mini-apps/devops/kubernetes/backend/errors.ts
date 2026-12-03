@@ -11,8 +11,7 @@
  * {@link mapKubeError}'s stderr classification.
  */
 
-// `/typed-error`, not `/backend`: `resource-nodes.ts` imports `mapKubeError` from here, and the
-// UI's `resourceLink.ts` imports the URI builders from THAT — so this file is browser-reachable.
+// `/typed-error`, not `/backend`: the UI imports from here, so this file is browser-reachable.
 // The `./backend` barrel re-exports `net-safety`, which touches `node:dns`, and Vite externalizes
 // that to a stub which throws on first property access. The whole DevOps mini app then failed to
 // register its UI with "Module node:dns has been externalized for browser compatibility", and

@@ -1,4 +1,3 @@
-import type { PublishMessageContext } from '@localixai/mini-app-sdk/ui'
 import { databaseApi } from './api/databaseApi'
 import { parseRedisType, readCommandForType, redisTouchesKeyspace } from './model/kvRead'
 import { schemaStore } from './model/schemaStore'
@@ -26,26 +25,21 @@ export function KvConsoleTab({
   connectionId,
   consoleId,
   dbLabel,
-  publishMessageContext,
 }: {
   connectionId: string
   /** This tab's WorkItem id — keys its own draft. */
   consoleId: string
   /** The tab's own title — what a person calls this console, and how its failures are filed. */
   dbLabel?: string
-  publishMessageContext?: PublishMessageContext
 }) {
   const { history, consoleState } = useEngineConsole({
     connectionId,
     consoleId,
     dbLabel,
-    draftNoun: 'command draft',
-    language: 'text',
     onExecuted: (cmd) => {
       if (redisTouchesKeyspace(cmd)) schemaStore.reload(connectionId)
     },
     onOpenObject: (key, _schema, console) => void openKey(connectionId, key, console),
-    publishMessageContext,
   })
 
   return (

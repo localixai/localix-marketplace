@@ -13,7 +13,7 @@ contributions.
 | API backend        | Injectable `KubernetesBackend` implementation over Kubernetes API clients | Routes and UI depend only on Localix contracts                  |
 | Pod informer       | Reference-counted list/watch entry keyed by context and namespace         | REST polling remains the reconciliation fallback                |
 | Managed forward    | In-memory loopback TCP listener bridged to a pod port-forward subresource | It survives only for the Localix process                        |
-| Resource reference | A `localix://resource/k8s` URI expanded by the provider                   | Expansion is read-only and does not include kubeconfig contents |
+| Resource reference | A `localix://resource/k8s` link a search hit or row carries               | Its UI anchor opens the matching tab                            |
 
 ## What you can do
 
@@ -25,7 +25,6 @@ contributions.
 | Run pod commands          | Mint a one-use loopback WebSocket relay into the Kubernetes exec subresource        | The token expires after 30 seconds and is consumed on connection           |
 | Forward a pod port        | Bind `127.0.0.1` and bridge TCP connections through the port-forward subresource    | Forward state and sockets are process-local                                |
 | Change cluster state      | Patch, evict, delete, or server-side-apply through typed service methods            | UI actions are explicit; agent-driven changes go through `kubectl` in bash |
-| Add cluster context       | Expand Kubernetes resource URIs into persisted Context Fabric snapshots             | The provider exports resource content, never credentials                   |
 
 User workflows and prerequisites belong to
 [Operate Kubernetes clusters](../kubernetes.md). Mini app composition belongs to
@@ -47,7 +46,7 @@ DevOps Workspace and Kubernetes detail tabs
 
 | Module                                                                                    | Mechanism and invariant                                                                                | Failure when violated                                                             |
 | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
-| [`backend/index.ts`](../../kubernetes/backend/index.ts)               | Returns one backend subsystem, resource/context/search providers, pod-watch frames, and shutdown hooks | Mini app disable leaves live sockets or a contribution without its owning service |
+| [`backend/index.ts`](../../kubernetes/backend/index.ts)               | Returns one backend subsystem, its search provider, pod-watch frames, and shutdown hooks               | Mini app disable leaves live sockets or a contribution without its owning service |
 | [`backend-port.ts`](../../kubernetes/backend/backend-port.ts)         | Keeps routes and UI on cluster-neutral Localix shapes                                                  | Generated client models leak across the subsystem boundary                        |
 | [`api-backend.ts`](../../kubernetes/backend/api-backend.ts)           | Selects context per config, maps API objects, and implements reads and mutations                       | A call can target the wrong cluster or return transport-specific data             |
 | [`api-http.ts`](../../kubernetes/backend/api-http.ts)                 | Applies kubeconfig authentication, CA, client certificate/key, server name, and HTTP proxy             | API requests fail or bypass configured trust material                             |
@@ -72,14 +71,14 @@ DevOps Workspace and Kubernetes detail tabs
 The workbench contributes **no agent tools**: wrapper schemas would cost roughly 930 tokens on every
 request to repeat verbs of a CLI the agent already drives through `Bash`. `kubectl delete` and
 `kubectl drain` match bash's dangerous-command patterns; the agent's permission rules decide whether
-to allow, confirm, or deny them. The panel, routes, resource/search/context providers, and the live
-pod watch are unaffected.
+to allow, confirm, or deny them. The panel, routes, search provider, and the live pod watch are
+unaffected.
 
 ### Contribution and lifecycle
 
-The backend subsystem mounts `/rpc/kubernetes`, owns `localix://resource/k8s`, contributes lazy
-global search, and exposes `devops:k8s.watch.subscribe` / `devops:k8s.watch.unsubscribe` with frame
-tag `w`. Shutdown stops every exec bridge, forward, and informer.
+The backend subsystem mounts `/rpc/kubernetes`, contributes lazy global search (hits are
+`localix://resource/k8s` links), and exposes `devops:k8s.watch.subscribe` /
+`devops:k8s.watch.unsubscribe` with frame tag `h` (`pod-watch-contract.ts`; Studio reserves `w`). Shutdown stops every exec bridge, forward, and informer.
 
 The root DevOps UI registers the restorable `devops` work item and overflow launcher. Kubernetes
 registers non-restorable `kubernetes-pod` and `kubernetes-resource` entity tabs. Broad resource
@@ -136,7 +135,6 @@ anchors open the DevOps singleton; entity anchors open the matching transient ta
   · [api-exec.test.ts](../../kubernetes/backend/api-exec.test.ts) ·
   [api-port-forward.test.ts](../../kubernetes/backend/api-port-forward.test.ts)
 - [API discovery](../../kubernetes/backend/discovery.ts)
-- [Resource and context references](../../kubernetes/backend/resource-provider.ts)
-  · [context-provider.ts](../../kubernetes/backend/context-provider.ts)
+- [Resource links](../../kubernetes/backend/resource-uris.ts)
 - [UI contributions](../../kubernetes/ui/register.tsx) ·
   [ui/register.test.tsx](../../kubernetes/ui/register.test.tsx)

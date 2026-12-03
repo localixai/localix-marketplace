@@ -18,14 +18,14 @@ export interface FileRequests {
  * while the watcher is not live. `prefix` narrows the changes that count to this file's path. The
  * editor's unsaved text is not on disk, so the panel follows the file as saved.
  */
-export function useFileRequests(sessionId: string, path: string): FileRequests {
+export function useFileRequests(projectId: string, path: string): FileRequests {
   const [state, setState] = useState<FileRequests>({ requests: [], loading: true, error: null })
   useFileResourceSync({
-    sessionId,
+    projectId,
     prefix: path,
     resetKey: path,
     read: async (signal) =>
-      parseHttpFile((await miniAppFiles.read(sessionId, path, { signal })).content),
+      parseHttpFile((await miniAppFiles.read(projectId, path, { signal })).content),
     apply: (requests) => setState({ requests, loading: false, error: null }),
     onError: (cause) =>
       setState((previous) => ({

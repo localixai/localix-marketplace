@@ -1,11 +1,9 @@
-import { lazy, Suspense, useEffect, useEffectEvent, useId, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useEffectEvent, useId, useRef, useState } from 'react'
 import { useNativeEditTarget, isPrimaryModifier } from '@localixai/kit/keybindings'
 import { LoadingHint } from '@localixai/kit/empty-hint'
 import { WorkbenchStatusBar, WorkbenchStatusItem } from '@localixai/kit/workbench-statusbar'
-import type { PublishMessageContext } from '@localixai/mini-app-sdk/ui'
 import type { ResumeDocument, ResumeSummary } from '../shared/schema'
 import { useResumes } from './useResumes'
-import { resumeMessageContext } from './bindings'
 import { WorkspaceActions } from './WorkspaceActions'
 import { WorkspaceNotices } from './WorkspaceNotices'
 import { HistoryPanel } from './HistoryPanel'
@@ -20,18 +18,16 @@ const CreateResumeDialog = lazy(() =>
 
 export function Workspace({
   active,
-  sessionId,
+  projectId,
   initialId,
   initialSectionId,
-  publishMessageContext,
 }: {
   active: boolean
-  sessionId: string
+  projectId: string
   initialId?: string
   initialSectionId?: string
-  publishMessageContext?: PublishMessageContext
 }) {
-  const state = useResumes(active, sessionId, initialId)
+  const state = useResumes(active, projectId, initialId)
   const [sectionId, setSectionId] = useState<string | null>(initialSectionId ?? null)
   const [library, setLibrary] = useState(!initialId)
   const [creating, setCreating] = useState<'blank' | 'sample' | 'import' | null>(null)
@@ -71,19 +67,6 @@ export function Workspace({
     return () => element.removeEventListener('keydown', listener)
   }, [])
   const { draft, base } = state
-  const section = draft?.sections.find((item) => item.id === sectionId)
-  const context = useMemo(
-    () =>
-      base && draft && !library
-        ? resumeMessageContext(base, draft, section?.id ?? null, state.dirty)
-        : null,
-    [base, draft, section?.id, state.dirty, library],
-  )
-  useEffect(() => {
-    if (showHistory && active && !library) return
-    publishMessageContext?.(active ? context : null)
-    return () => publishMessageContext?.(null)
-  }, [publishMessageContext, context, showHistory, active, library])
   const change = (value: ResumeDocument) => {
     state.setDraft(value)
     setConfirm(null)
@@ -93,7 +76,7 @@ export function Workspace({
     format: Parameters<typeof downloadResume>[1],
   ) => {
     try {
-      await downloadResume(await resumeApi.get(sessionId, resume.id), format, sessionId)
+      await downloadResume(await resumeApi.get(projectId, resume.id), format, projectId)
     } catch (error) {
       state.setError(error instanceof Error ? error.message : 'Export failed. Retry.')
     }
@@ -102,7 +85,7 @@ export function Workspace({
     if (!base || state.dirty || exporting) return
     setExporting(true)
     try {
-      await downloadResume(base, format, sessionId)
+      await downloadResume(base, format, projectId)
     } catch (error) {
       state.setError(
         error instanceof Error ? error.message : 'Export failed. Retry or export Markdown.',
@@ -144,13 +127,12 @@ export function Workspace({
         {showHistory && base && active && !library ? (
           <HistoryPanel
             key={base.id}
-            sessionId={sessionId}
+            projectId={projectId}
             resume={base}
             dirty={state.dirty}
             pending={state.pending}
             onRestore={state.restore}
             onClose={() => setShowHistory(false)}
-            publishMessageContext={publishMessageContext}
           />
         ) : state.loading && !base ? (
           <LoadingHint>Opening resumes…</LoadingHint>

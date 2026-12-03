@@ -6,7 +6,7 @@ import { Button } from '@localixai/kit/button'
 import { useWorkItemVisible } from '@localixai/mini-app-sdk/ui/visibility'
 import type { RepoCommit } from '../../../backend/source-control/contracts'
 import { sourceControlApi } from '../../api'
-import { useHeadStamp, useSessionGitField, useSourceControlStore } from '../model/store'
+import { useHeadStamp, useProjectGitField, useSourceControlStore } from '../model/store'
 import { assignCommitLanes } from '../model/commitLanes'
 import { gitDetail, gitReadProblem } from '../model/gitFailure'
 import { useCommitFilter } from '../model/useCommitFilter'
@@ -33,23 +33,23 @@ const LOG_LIMIT = 40
  * here…" and "Reword…" prompt. A failed read says why instead of claiming there are no commits.
  */
 export function CommitGraph({
-  sessionId,
+  projectId,
   onSelectCommit,
   onCompare,
 }: {
-  sessionId: string
+  projectId: string
   /** Click/keyboard-select a commit to open its full diff. */
   onSelectCommit?: (hash: string) => void
   /** Compare two commits: `from` (marked base) → `to`. Opens a range diff. */
   onCompare?: (from: string, to: string) => void
 }) {
   const workItemVisible = useWorkItemVisible()
-  const gitStatus = useSessionGitField(sessionId, 'status')
+  const gitStatus = useProjectGitField(projectId, 'status')
   const branch = gitStatus?.branch ?? null
   // The commit log follows the active repo (multi-root); its root scopes every read.
   const activeRepo = gitStatus?.root ?? undefined
   const bisect = gitStatus?.bisect ?? null
-  const stamp = useHeadStamp(sessionId)
+  const stamp = useHeadStamp(projectId)
   const filter = useCommitFilter()
 
   const [commits, setCommits] = useState<RepoCommit[] | null>(null)
@@ -68,7 +68,7 @@ export function CommitGraph({
     (done?: () => void) => {
       let cancelled = false
       sourceControlApi
-        .getLog(sessionId, LOG_LIMIT, filter.active, activeRepo)
+        .getLog(projectId, LOG_LIMIT, filter.active, activeRepo)
         .then((c) => {
           if (cancelled) return
           setCommits(c)
@@ -87,13 +87,13 @@ export function CommitGraph({
         cancelled = true
       }
     },
-    [sessionId, filter.active, activeRepo],
+    [projectId, filter.active, activeRepo],
   )
   const readKey = `${activeRepo ?? ''}\u0000${JSON.stringify(filter.active)}\u0000${stamp}`
   useReadWhenStale(workItemVisible, readKey, load)
   const reload = useCallback(() => void load(), [load])
 
-  const ops = useCommitGraphOps(sessionId, branch, reload)
+  const ops = useCommitGraphOps(projectId, branch, reload)
   const store = useSourceControlStore.getState()
 
   const dispatch = useStableHandler((action: CommitAction, c: RepoCommit, i: number) => {
@@ -221,7 +221,7 @@ export function CommitGraph({
         onSubmit={(name, target) => {
           setBranchAt(null)
           void ops.run(
-            () => store.createBranchAt(sessionId, name, target.hash),
+            () => store.createBranchAt(projectId, name, target.hash),
             `Could not create ${name}`,
           )
         }}
@@ -233,7 +233,7 @@ export function CommitGraph({
         onSubmit={(message, target) => {
           setRewordTarget(null)
           void ops.run(
-            () => store.rewordCommit(sessionId, target.hash, message),
+            () => store.rewordCommit(projectId, target.hash, message),
             `Could not reword ${target.shortHash}`,
           )
         }}

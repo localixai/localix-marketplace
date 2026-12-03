@@ -14,7 +14,7 @@ test('Settings is a tab with grouped rows in plain words and the estimate for th
   const screen = await openSettings()
   try {
     const text = page(screen).textContent!
-    for (const word of ['Studying', 'Goal', 'AI help', 'How much do you want to remember?', 'New cards a day', 'Answer buttons', 'Day starts at', 'Daily goal', 'Check typed answers with AI', 'Uses your Decisions budget', 'Suggest decks and tags']) {
+    for (const word of ['Studying', 'Goal', 'AI help', 'How much do you want to remember?', 'New cards a day', 'Answer buttons', 'Day starts at', 'Daily goal', 'Suggest decks and tags']) {
       expect(text).toContain(word)
     }
     expect(text).toContain('About 20 reviews a day at 90%')
@@ -45,10 +45,9 @@ test('buttons, switches and the day start each save just that setting', async ()
   const screen = await openSettings()
   try {
     await screen.act(async () => click(byText('Four buttons', '*', byLabel('Answer buttons'))))
-    await screen.act(async () => click(byLabel('Check typed answers with AI')))
     await screen.act(async () => click(byLabel('Suggest decks and tags')))
     await screen.settle()
-    expect(screen.fake.writes.map((w) => w.body)).toEqual([{ buttons: 'four' }, { typedAnswerCheck: true }, { suggestPlacement: false }])
+    expect(screen.fake.writes.map((w) => w.body)).toEqual([{ buttons: 'four' }, { suggestPlacement: false }])
   } finally {
     await screen.unmount()
   }

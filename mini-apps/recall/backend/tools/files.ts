@@ -24,15 +24,10 @@ const EXTENSIONS = { json: 'json', csv: 'csv', markdown: 'md' } as const
 
 export function fileTools(deps: ToolDeps) {
   const { ctx, service } = deps
-  const pathOf = (input: unknown) => {
-    const path = (input as { path?: unknown })?.path
-    return typeof path === 'string' && path.trim() ? [resolvePath(ctx.cwd, path)] : []
-  }
   return [
     ctx.defineTool({
       name: 'recall_import_file',
       label: 'Import a file',
-      activeVerb: 'Importing',
       description:
         'Import an Anki .apkg/.colpkg, a CSV/TSV, a Markdown Q:/A: file or a Recall JSON backup by its path. With dryRun it only previews (counts, decks, duplicates, warnings); otherwise it imports and answers with what it did.',
       inputSchema: z.object({
@@ -42,11 +37,9 @@ export function fileTools(deps: ToolDeps) {
         keepProgress: z.boolean().optional().describe('Keep the file\'s review history (default true).'),
         dryRun: z.boolean().optional().describe('Only preview; change nothing.'),
       }),
-      executionMode: 'sequential',
       mutates: true,
       classify: (input: unknown) =>
         (input as { dryRun?: boolean })?.dryRun ? { effect: 'read' as const } : { effect: 'host' as const },
-      permissionPaths: pathOf,
       async execute(_id, input) {
         return run(async () => {
           const path = resolvePath(ctx.cwd, input.path)
@@ -72,17 +65,14 @@ export function fileTools(deps: ToolDeps) {
     ctx.defineTool({
       name: 'recall_export',
       label: 'Export cards',
-      activeVerb: 'Exporting',
       description:
         'Write the whole collection to a file: json (a full backup with progress, imports back losslessly), csv or markdown. Answers with the path and counts.',
       inputSchema: z.object({
         format: exportFormatSchema.describe('json (full backup), csv or markdown.'),
         path: pathField.describe('Where to write: a file path, or a folder (a dated name is added). Absolute, ~/… or relative to the project folder.'),
       }),
-      executionMode: 'sequential',
       mutates: true,
       classify: () => ({ effect: 'files' as const }),
-      permissionPaths: pathOf,
       async execute(_id, input) {
         return run(async () => {
           const data = service.exportData()

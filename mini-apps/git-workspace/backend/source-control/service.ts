@@ -1,5 +1,5 @@
 /**
- * Source-control orchestration. VCS-agnostic: it resolves a session's working
+ * Source-control orchestration. VCS-agnostic: it resolves a project's working
  * directory, asks the backend resolver which backend owns it, and delegates.
  * When no backend claims the directory (not a repo, or unresolved cwd) reads
  * return an empty/"not a repo" envelope and writes 404 — callers never see a
@@ -7,7 +7,7 @@
  *
  * Multi-root: every method takes an optional trailing `repoRoot` naming which
  * repository of a multi-repo project the op targets. It threads to
- * `deps.resolveCwd`, which validates it against the session's discovered repos
+ * `deps.resolveCwd`, which validates it against the project's discovered repos
  * and falls back to the primary repo when absent/unknown. Omitting it preserves
  * the single-repo behaviour exactly.
  */
@@ -20,32 +20,19 @@ import { createSourceControlTreeWrites } from './ops/tree-writes'
 import { createSourceControlRefWrites } from './ops/ref-writes'
 
 /**
- * Optional: resolve the session metadata recorded in a commit's provenance note
- * (model + agent mode). Kept as an injected callback so the service stays
- * VCS-neutral and never imports chat internals. Null/absent → the note still
- * carries `{ sessionId, createdAt }`, just without the richer fields.
- */
-export type ResolveCommitNoteMeta = (input: {
-  userId: string
-  sessionId: string
-}) => Promise<{ model?: string; rationale?: string } | null>
-
-/**
- * Optional: list every repository discovered for a session (multi-root), each
+ * Optional: list every repository discovered for a project (multi-root), each
  * with its full status. Injected (from the repo-workspace service) so this
  * service stays free of filesystem-scan concerns. Absent → single-repo only.
  */
 export type ListRepoStatuses = (
   userId: string,
-  sessionId: string | null,
+  projectId: string | null,
 ) => Promise<RepoWithStatus[]>
 
 export interface SourceControlServiceDeps {
   resolveCwd: ResolveCwd
   resolveBackend: ResolveBackend
-  /** Optional: enrich the commit provenance note with the session's model. */
-  resolveCommitNoteMeta?: ResolveCommitNoteMeta
-  /** Optional: enumerate the session's repos with status (multi-root view). */
+  /** Optional: enumerate the project's repos with status (multi-root view). */
   listRepoStatuses?: ListRepoStatuses
   /** Is `git` on this machine — "no repository" may mean it is not (`git-prerequisite.ts`). */
   gitInstalled?: () => boolean
@@ -72,6 +59,6 @@ export function createSourceControlService(deps: SourceControlServiceDeps): Sour
       gitInstalled: deps.gitInstalled ?? defaultGitInstalled,
     }),
     ...createSourceControlTreeWrites(access),
-    ...createSourceControlRefWrites(access, { resolveCommitNoteMeta: deps.resolveCommitNoteMeta }),
+    ...createSourceControlRefWrites(access),
   }
 }

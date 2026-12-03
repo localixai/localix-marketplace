@@ -6,7 +6,7 @@ setupDom()
 const rowsOf = (container: HTMLElement) =>
   [...container.querySelectorAll('[role="listitem"]')].map((row) => row.textContent ?? '')
 
-test('lists live applications first, furthest along first, and tells the agent the same search', async () => {
+test('lists live applications first, furthest along first, and counts them as the agent’s report does', async () => {
   const screen = await mount()
   try {
     const rows = rowsOf(screen.container)
@@ -20,9 +20,6 @@ test('lists live applications first, furthest along first, and tells the agent t
     expect(rows[0]).toContain('$130K')
     // The header counts what the agent is told: the same function writes both.
     expect(screen.container.textContent).toContain('4 applications · 3 live')
-    const published = JSON.stringify(screen.contexts.at(-1))
-    expect(published).toContain('4 applications at 2 companies, 3 still live.')
-    expect(published).toContain('Design lead at Globex [interview, $130,000] (id a2)')
   } finally {
     await screen.unmount()
   }
@@ -118,7 +115,6 @@ test('an empty tracker says what to do; a tracker with companies only offers the
     expect(
       byText('New company', 'button', empty.container.querySelector('[role="tabpanel"]')!),
     ).toBeTruthy()
-    expect(JSON.stringify(empty.contexts.at(-1))).toContain('Nothing is tracked yet.')
   } finally {
     await empty.unmount()
   }

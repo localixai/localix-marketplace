@@ -28,7 +28,7 @@ const rows: TableRow[] = [
 async function seed(userId = 'u1') {
   return store.save({
     userId,
-    sessionId: 's1',
+    projectId: 's1',
     title: 'Players',
     columns,
     rows,
@@ -64,7 +64,7 @@ describe('table store', () => {
     for (let i = 0; i < 20; i++) {
       const rec = await capped.save({
         userId: 'cap',
-        sessionId: 's1',
+        projectId: 's1',
         title: `T${i}`,
         columns,
         rows,

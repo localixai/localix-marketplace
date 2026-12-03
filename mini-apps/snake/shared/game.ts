@@ -1,4 +1,3 @@
-import { agentWaitSchema, type AgentWait } from '@localixai/mini-app-sdk/agent-wait'
 import { z } from 'zod'
 
 /**
@@ -8,8 +7,8 @@ import { z } from 'zod'
  *
  * Cells are 0–255, row by row from the top left of a 16×16 grid. The snake is a list of cells,
  * head first. One tick moves the head one cell along `heading`; on food the snake grows and new
- * food appears, on a wall or its own body it dies. Who steers is the board's `mode`: the person,
- * or the host's decision model. There is no chat-agent player.
+ * food appears, on a wall or its own body it dies. The person steers; the chat agent reads the
+ * board and talks about it, and never steers.
  *
  * Food is placed by a seeded generator kept in the game (`seed`), not by `Math.random`: the view
  * plays the person's ticks itself and sends only the headings it played, and the backend replays
@@ -21,8 +20,6 @@ export const SIZE = 16
 export const CELLS = SIZE * SIZE
 export const directions = ['up', 'down', 'left', 'right'] as const
 export type Direction = (typeof directions)[number]
-export const modes = ['user', 'model'] as const
-export type Mode = (typeof modes)[number]
 
 /** How long one tick of the person's game lasts. */
 export const TICK_MS = 150
@@ -33,16 +30,12 @@ const cellIndex = z
   .min(0)
   .max(CELLS - 1)
 
-/** While the decision model plays: when it was asked, and whether it can answer. */
-export { agentWaitSchema, type AgentWait }
-
 export const gameSchema = z.object({
   id: z.string().min(1),
   /** Head first. */
   snake: z.array(cellIndex).min(1).max(CELLS),
   heading: z.enum(directions),
   food: cellIndex.nullable(),
-  mode: z.enum(modes),
   /** `won`: the snake fills the board. */
   status: z.enum(['playing', 'over', 'won']),
   score: z.number().int().min(0),
@@ -51,7 +44,6 @@ export const gameSchema = z.object({
   tick: z.number().int().min(0),
   /** The food generator's state (a 32-bit integer). */
   seed: z.number().int().min(0).max(0xffffffff),
-  waiting: agentWaitSchema.nullable(),
   startedAt: z.string(),
 })
 export type Game = z.infer<typeof gameSchema>
@@ -108,7 +100,6 @@ function placeFood(snake: readonly number[], seed: number): { food: number | nul
 
 export function newGame(input: {
   id: string
-  mode: Mode
   now: string
   best?: number
   seed: number
@@ -121,13 +112,11 @@ export function newGame(input: {
     snake,
     heading: 'right',
     food: placed.food,
-    mode: input.mode,
     status: 'playing',
     score: 0,
     best: input.best ?? 0,
     tick: 0,
     seed: placed.seed,
-    waiting: null,
     startedAt: input.now,
   }
 }
@@ -167,36 +156,3 @@ export function step(game: Game, direction: Direction): Game {
 /** The game after `headings`, one tick each, stopping where the game ends. */
 export const replay = (game: Game, headings: readonly Direction[]): Game =>
   headings.reduce((current, heading) => step(current, heading), game)
-
-/** Cells reachable from `from` without crossing `blocked` (a flood fill). */
-export function reachable(from: number | null, blocked: readonly number[]): number {
-  if (from === null) return 0
-  const wall = new Set(blocked)
-  const seen = new Set([from])
-  const queue = [from]
-  while (queue.length) {
-    const cell = queue.pop()!
-    for (const direction of directions) {
-      const near = neighbour(cell, direction)
-      if (near === null || wall.has(near) || seen.has(near)) continue
-      seen.add(near)
-      queue.push(near)
-    }
-  }
-  return seen.size
-}
-
-/** Steps from `a` to `b` on the grid, ignoring the body. */
-export const distance = (a: number, b: number) =>
-  Math.abs(Math.floor(a / SIZE) - Math.floor(b / SIZE)) + Math.abs((a % SIZE) - (b % SIZE))
-
-/** Whether the decision model is the one steering now. */
-export const modelPlays = (game: Pick<Game, 'mode' | 'status'> | null): boolean =>
-  game?.mode === 'model' && game.status === 'playing'
-
-/** The wait a person's Stop leaves: the model pauses until Continue. */
-export const STOPPED_REASON = 'Stopped by you.'
-
-/** Whether a person stopped the model on this board (Continue resumes it). */
-export const stopped = (game: Pick<Game, 'waiting'>): boolean =>
-  game.waiting?.status === 'unreachable' && game.waiting.reason === STOPPED_REASON

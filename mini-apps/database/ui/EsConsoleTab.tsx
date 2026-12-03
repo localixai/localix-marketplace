@@ -1,5 +1,4 @@
 import { Search } from 'lucide-react'
-import type { PublishMessageContext } from '@localixai/mini-app-sdk/ui'
 import { useEngineConsole } from './model/useEngineConsole'
 import { useSchema } from './model/useSchema'
 import { DocConsole } from './ui/DocConsole'
@@ -13,24 +12,19 @@ export function EsConsoleTab({
   connectionId,
   consoleId,
   dbLabel,
-  publishMessageContext,
 }: {
   connectionId: string
   /** This tab's WorkItem id — keys its own draft. */
   consoleId: string
   /** The tab's own title — what a person calls this console, and how its failures are filed. */
   dbLabel?: string
-  publishMessageContext?: PublishMessageContext
 }) {
   const { history, consoleState } = useEngineConsole({
     connectionId,
     consoleId,
     dbLabel,
-    draftNoun: 'search draft',
-    language: 'javascript',
     onOpenObject: (index, _schema, console) =>
       void console.runText(`${index}.search({"query":{"match_all":{}}})`),
-    publishMessageContext,
   })
   const { model } = useSchema(connectionId)
 

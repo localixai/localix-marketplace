@@ -28,7 +28,7 @@ const data: RecallExport = {
     { id: 'r1', cardId: 'c1', noteId: 'n1', rating: 3, state: 2, due: now, stability: 1, difficulty: 1, scheduledDays: 1, elapsedDays: 1, reviewedAt: '2026-01-02T00:00:00.000Z', durationMs: 4200, source: 'chat', prev },
     { id: 'r0', cardId: 'c1', noteId: 'n1', rating: 1, state: 1, due: now, stability: 1, difficulty: 1, scheduledDays: 0, elapsedDays: 0, reviewedAt: '2026-01-01T00:00:00.000Z', durationMs: 1000, source: 'screen', prev },
   ],
-  settings: { retention: 0.9, newPerDay: 20, buttons: 'two', dayStartsAt: 4, dailyGoal: 20, typedAnswerCheck: false, suggestPlacement: true, autoplaySounds: true },
+  settings: { retention: 0.9, newPerDay: 20, buttons: 'two', dayStartsAt: 4, dailyGoal: 20, suggestPlacement: true, autoplaySounds: true },
 }
 
 const read = (text: string, name = 'recall.json') =>

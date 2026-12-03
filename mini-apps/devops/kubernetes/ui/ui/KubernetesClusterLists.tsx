@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { useWorkItemSessionId } from '@localixai/mini-app-sdk/ui/work-item-session'
+import { useWorkItemProjectId } from '@localixai/mini-app-sdk/ui/work-item-project'
 
 import { ALL_NAMESPACES } from '../../backend/contracts'
 import {
@@ -26,13 +26,13 @@ import { EmptyResource, matchesResourceQuery } from './resourceListPresentation'
 import type { KubernetesResourceListProps } from './resourceListTypes'
 
 /*
- * Every row here opens a SESSION tab (a pod tab's Exec shells into a chat's terminal; a
- * node/deployment/service tab opens pod tabs), so each list opens it in the chat of the workspace
- * it is drawn in. With no chat there is nowhere to open it, and the click does nothing.
+ * Every row here opens a PROJECT tab (a pod tab's Exec shells into a project's terminal; a
+ * node/deployment/service tab opens pod tabs), so each list opens it in the project of the
+ * workspace it is drawn in. With no project there is nowhere to open it; the click does nothing.
  */
 
 export function KubernetesDeploymentsList(props: KubernetesResourceListProps) {
-  const sessionId = useWorkItemSessionId()
+  const projectId = useWorkItemProjectId()
   const visible = sortKubeDeployments(
     props.deployments.filter((deployment) =>
       matchesResourceQuery(props.query, deployment.name, deployment.namespace, deployment.ready),
@@ -53,9 +53,9 @@ export function KubernetesDeploymentsList(props: KubernetesResourceListProps) {
             context={props.context}
             showNamespace={props.namespace === ALL_NAMESPACES}
             onOpen={() => {
-              if (!sessionId) return
+              if (!projectId) return
               openKubernetesResourceTab(
-                sessionId,
+                projectId,
                 'deployment',
                 deployment.name,
                 deployment.namespace,
@@ -72,7 +72,7 @@ export function KubernetesDeploymentsList(props: KubernetesResourceListProps) {
 }
 
 export function KubernetesServicesList(props: KubernetesResourceListProps) {
-  const sessionId = useWorkItemSessionId()
+  const projectId = useWorkItemProjectId()
   const visible = sortKubeServices(
     props.services.filter((service) =>
       matchesResourceQuery(
@@ -100,9 +100,9 @@ export function KubernetesServicesList(props: KubernetesResourceListProps) {
             context={props.context}
             showNamespace={props.namespace === ALL_NAMESPACES}
             onOpen={() => {
-              if (!sessionId) return
+              if (!projectId) return
               openKubernetesResourceTab(
-                sessionId,
+                projectId,
                 'service',
                 service.name,
                 service.namespace,
@@ -120,17 +120,17 @@ export function KubernetesNodesList(props: KubernetesResourceListProps) {
   // A cluster can list dozens of nodes; one bundle keeps every unchanged row's props
   // identical between the 8s secondary polls.
   const { context, onNodeAction } = props
-  const sessionId = useWorkItemSessionId()
+  const projectId = useWorkItemProjectId()
   const nodeActions = useMemo<NodeRowActions>(
     () => ({
       onOpen: (node) => {
-        if (sessionId) openKubernetesNodeTab(sessionId, node, context)
+        if (projectId) openKubernetesNodeTab(projectId, node, context)
       },
       onCordon: (node) => onNodeAction(node, 'cordon'),
       onUncordon: (node) => onNodeAction(node, 'uncordon'),
       onDrain: (node) => onNodeAction(node, 'drain'),
     }),
-    [sessionId, context, onNodeAction],
+    [projectId, context, onNodeAction],
   )
   const visible = sortKubeNodes(
     props.nodes.filter((node) =>
@@ -160,7 +160,7 @@ export function KubernetesNodesList(props: KubernetesResourceListProps) {
 }
 
 export function KubernetesPortForwardsList(props: KubernetesResourceListProps) {
-  const sessionId = useWorkItemSessionId()
+  const projectId = useWorkItemProjectId()
   const visible = sortKubePortForwards(
     props.portForwards.filter((forward) =>
       matchesResourceQuery(
@@ -186,9 +186,9 @@ export function KubernetesPortForwardsList(props: KubernetesResourceListProps) {
             pf={forward}
             context={props.context}
             onOpen={() => {
-              if (!sessionId) return
+              if (!projectId) return
               openKubernetesPodTab(
-                sessionId,
+                projectId,
                 forward.pod,
                 forward.namespace,
                 forward.context || props.context || undefined,

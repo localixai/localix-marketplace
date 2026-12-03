@@ -1,4 +1,4 @@
-import { ArrowRight, Copy, MessageSquareText, X } from 'lucide-react'
+import { ArrowRight, Copy, X } from 'lucide-react'
 import { useRef } from 'react'
 
 import { Button } from '@localixai/kit/button'
@@ -32,14 +32,12 @@ export function ReaderNotePopover({
   value,
   onClose,
   onNavigate,
-  onAddContext,
   onCopy,
   onLink,
 }: {
   value: ReaderNotePopoverValue
   onClose: () => void
   onNavigate: () => void
-  onAddContext: () => void
   onCopy: () => void
   onLink: (anchor: HTMLAnchorElement) => void
 }) {
@@ -107,14 +105,6 @@ export function ReaderNotePopover({
         <PopoverFooter className="flex flex-wrap items-center gap-1">
           <Button variant="ghost" size="sm" onClick={onCopy} disabled={value.status !== 'ready'}>
             <Copy data-icon="inline-start" /> Copy
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={onAddContext}
-            disabled={value.status !== 'ready'}
-          >
-            <MessageSquareText data-icon="inline-start" /> Add context
           </Button>
           <Button
             variant="ghost"

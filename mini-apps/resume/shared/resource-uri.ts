@@ -1,6 +1,6 @@
 import { idSchema } from './schema'
 
-export const RESUME_ROOT = 'localix://resource/resume'
+const RESUME_ROOT = 'localix://resource/resume'
 export function resumeUri(id: string, sectionId?: string): string {
   idSchema.parse(id)
   if (sectionId) idSchema.parse(sectionId)

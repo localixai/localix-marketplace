@@ -1,4 +1,4 @@
-import type { ChatRef, Wake } from '@localixai/mini-app-sdk/backend'
+import type { TableRef, Wake } from '@localixai/mini-app-sdk/backend'
 
 import { recordLine, sinceLastTurn, suggestedCells, targetGrid } from '../shared/describe'
 import { viewFor, type Game } from '../shared/game'
@@ -7,23 +7,22 @@ import { cellName } from '../shared/rules'
 /**
  * HOW THE BOARD ASKS THE AGENT FOR ITS SHOT — the mini app's side of the host's wake contract.
  *
- * The agent plays in the chat the board BELONGS to — never whichever chat is open now. When the
- * board needs its shot, the mini app wakes that session with what the agent may know — its own
- * side's view, never the user's fleet — and the tools that answer it (`ctx.host.wake`); the agent
+ * The agent plays in the project the board BELONGS to. When the board needs its shot, the mini
+ * app wakes the chat open in that project with what the agent may know — its own side's view,
+ * never the user's fleet — and the tools that answer it (`ctx.host.wake`); the agent
  * replies by calling `battleship` to fire. Nothing here waits for that shot: the wake only says
- * whether the chat will take the turn, and the view shows the answer.
+ * whether a chat will take the turn, and the view shows the answer.
  */
 
-export type { ChatRef, Wake }
+export type { TableRef, Wake }
 
 /** The one tool a woken turn answers with — the host puts it on the wire before it starts. */
 export const ANSWER_TOOLS = ['battleship']
 
 /**
  * The words the woken turn reads; the host adds where they came from. Built from the AGENT's view
- * (`viewFor(game, 'agent')`), so the message cannot carry the user's fleet. No reply is asked for:
- * the shot that passes the turn ends it (a "fire" answers with `terminate` on a miss),
- * because the board already shows it.
+ * (`viewFor(game, 'agent')`), so the message cannot carry the user's fleet. No reply is asked for,
+ * because the board already shows the shot.
  */
 export function askForShot(game: Game): string {
   const view = viewFor(game, 'agent')

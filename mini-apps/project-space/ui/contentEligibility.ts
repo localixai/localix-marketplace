@@ -8,7 +8,7 @@ import { containsFragment } from './fragmentPresence'
 export function needsContent(context: ActionContext) {
   if (!canAddToSpace(context)) return false
   const id = knownFragmentId(context.target)
-  const view = savedSpaceView(context.sessionId)
+  const view = savedSpaceView(context.projectId)
   return !!id && !!view && !view.space.elements[id] && !containsFragment(view.space, context.target)
 }
 
@@ -20,7 +20,7 @@ export function subscribeContent(context: ActionContext, onChange: () => void) {
       if (active) onChange()
     })
     .catch(() => {})
-  const release = watchSpaceUpdates(context.sessionId, onChange)
+  const release = watchSpaceUpdates(context.projectId, onChange)
   return () => {
     active = false
     release()

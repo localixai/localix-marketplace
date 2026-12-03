@@ -25,8 +25,8 @@ unrelated material, then validate and activate the same course. Read learner att
 reviews before choosing difficulty. Preparing material does not complete a lesson for the learner.
 
 For bundle structure, examples, and the detailed quality checklist, read
-[Course bundle](guide/course-bundle.md) (MiniAppGuide page "course-bundle") before writing
-manifests.
+[Course bundle](guide/course-bundle.md) (`learning_course` action `guide` returns it) before
+writing manifests.
 
 ## Review learner practice
 
@@ -38,5 +38,5 @@ invent a submission or pass work without evidence for each criterion.
 
 A stale submission ID is refused: read the current attempt again. A second review of an already
 reviewed submission keeps the original result; do not use it to regrade that attempt. A passing
-review allows the learner to continue but does not complete the step itself. The successful review
-tool ends the agent turn and shows feedback in the course, so do not add a duplicate chat report.
+review allows the learner to continue but does not complete the step itself. The feedback shows in
+the course: once the review is recorded, end your turn without a duplicate chat report.

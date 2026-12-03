@@ -1,13 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import {
-  enqueueMicrotask,
-  resourceMessageBindingDraft,
-  type PublishMessageContext,
-} from '@localixai/mini-app-sdk/ui'
+import { enqueueMicrotask } from '@localixai/mini-app-sdk/ui'
 import type { KubeDeployment, KubeEvent, KubePod, KubeResourceKind } from '../../backend/contracts'
 import { kubernetesApi } from '../api/kubernetesApi'
 import { KubeApiError } from '../api/transport'
-import { buildK8sWorkloadUri, buildK8sWorkloadViewUri } from './resourceLink'
 
 export type KubernetesResourceView = 'describe' | 'pods' | 'events' | 'manifest'
 
@@ -17,14 +12,12 @@ export function useKubernetesResourceTab({
   name,
   namespace,
   context,
-  publishMessageContext,
 }: {
   active: boolean
   resourceKind: KubeResourceKind
   name: string
   namespace: string
   context?: string
-  publishMessageContext?: PublishMessageContext
 }) {
   const [view, setView] = useState<KubernetesResourceView>('describe')
   const [describe, setDescribe] = useState('')
@@ -37,30 +30,6 @@ export function useKubernetesResourceTab({
   const viewSeq = useRef(0)
   const deploymentSeq = useRef(0)
   const resolvedContext = context || undefined
-  const resourceUri = buildK8sWorkloadUri({
-    context,
-    namespace,
-    kind: resourceKind,
-    name,
-  })
-
-  useEffect(() => {
-    if (!publishMessageContext || !name || !namespace) return
-    const uri =
-      view === 'pods'
-        ? resourceUri
-        : buildK8sWorkloadViewUri({
-            context,
-            namespace,
-            kind: resourceKind,
-            name,
-            view,
-          })
-    publishMessageContext({
-      strategy: 'replace',
-      bindings: [resourceMessageBindingDraft({ uri, label: `${name} ${view}` })],
-    })
-  }, [context, name, namespace, publishMessageContext, resourceKind, resourceUri, view])
 
   const loadDeployment = useCallback(async () => {
     const seq = ++deploymentSeq.current
@@ -155,7 +124,6 @@ export function useKubernetesResourceTab({
     closeScale: () => setScaling(false),
     loading,
     error,
-    resourceUri,
     resolvedContext,
     refresh,
     loadDeployment,

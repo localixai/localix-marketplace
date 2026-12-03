@@ -1,14 +1,9 @@
 import type { RefObject } from 'react'
-import {
-  resourceMessageBindingDraft,
-  snippetMessageBindingDraft,
-  toast,
-} from '@localixai/mini-app-sdk/ui'
-import { miniAppComposer, miniAppFiles } from '@localixai/mini-app-sdk/ui/runtime'
+import { toast } from '@localixai/mini-app-sdk/ui'
+import { miniAppFiles } from '@localixai/mini-app-sdk/ui/runtime'
 import { errorMessage } from '@localixai/mini-app-sdk/ui/utilities'
 
 import type { ReaderChapter, ReaderDocument, ReaderSource } from '../shared/contracts'
-import { readerChapterUri } from '../shared/resource-uri'
 import {
   parseReaderAnnotationExport,
   type ReaderHighlightColor,
@@ -18,9 +13,8 @@ import {
 } from './model'
 import { readerAnnotationExportFileName } from './readerPaneModel'
 
-/** Creating, attaching, exporting and importing this book's annotations. */
+/** Creating, exporting and importing this book's annotations. */
 export function useReaderAnnotationActions({
-  sessionId,
   source,
   sourceKey,
   document,
@@ -39,7 +33,6 @@ export function useReaderAnnotationActions({
   setActiveAnnotationId,
   setEditingAnnotationId,
 }: {
-  sessionId: string
   source: ReaderSource
   sourceKey: string
   document: ReaderDocument | null
@@ -59,25 +52,6 @@ export function useReaderAnnotationActions({
   setActiveAnnotationId: (id: string | null) => void
   setEditingAnnotationId: (id: string | null) => void
 }) {
-  const attachAnnotationContext = (item: ReaderSavedQuote) => {
-    if (!document) return
-    const uri = readerChapterUri(source, item.chapter)
-    miniAppComposer.insert({
-      sessionId,
-      bindings: [
-        resourceMessageBindingDraft({
-          uri,
-          label: `${displayBookTitle} · ${item.chapterTitle}`,
-        }),
-        snippetMessageBindingDraft({
-          label: item.note ? `Note · ${item.chapterTitle}` : `Highlight · ${item.chapterTitle}`,
-          content: item.note ? `${item.quote}\n\nNote: ${item.note}` : item.quote,
-          language: 'text',
-        }),
-      ],
-    })
-  }
-
   const createAnnotation = (color: ReaderHighlightColor, editNote = false) => {
     if (!selectionTarget || !document || !chapter) return
     const id = saveQuote({
@@ -160,7 +134,6 @@ export function useReaderAnnotationActions({
   }
 
   return {
-    attachAnnotationContext,
     createAnnotation,
     exportAnnotations,
     importAnnotations,

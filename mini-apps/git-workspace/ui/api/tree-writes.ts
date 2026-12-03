@@ -13,7 +13,7 @@ import { client } from './client'
 
 export const treeWrites = {
   async revertHunk(
-    sessionId: string,
+    projectId: string,
     path: string,
     index: number,
     header: string,
@@ -21,14 +21,14 @@ export const treeWrites = {
   ): Promise<SourceControlMutation> {
     return unwrapMiniAppResponse<SourceControlMutation>(
       await client.rpc['source-control']['revert-hunk'].$post({
-        json: { sessionId, path, index, header, repoRoot },
+        json: { projectId, path, index, header, repoRoot },
       }),
     )
   },
 
   /** Stage exactly the selected diff lines of a file. */
   async stageLines(
-    sessionId: string,
+    projectId: string,
     path: string,
     lines: number[],
     diffId: string,
@@ -36,14 +36,14 @@ export const treeWrites = {
   ): Promise<SourceControlMutation> {
     return unwrapMiniAppResponse<SourceControlMutation>(
       await client.rpc['source-control']['stage-lines'].$post({
-        json: { sessionId, path, lines, diffId, repoRoot },
+        json: { projectId, path, lines, diffId, repoRoot },
       }),
     )
   },
 
   /** Unstage exactly the selected diff lines of a file. */
   async unstageLines(
-    sessionId: string,
+    projectId: string,
     path: string,
     lines: number[],
     diffId: string,
@@ -51,14 +51,14 @@ export const treeWrites = {
   ): Promise<SourceControlMutation> {
     return unwrapMiniAppResponse<SourceControlMutation>(
       await client.rpc['source-control']['unstage-lines'].$post({
-        json: { sessionId, path, lines, diffId, repoRoot },
+        json: { projectId, path, lines, diffId, repoRoot },
       }),
     )
   },
 
   /** Discard exactly the selected diff lines from the working tree (destructive). */
   async discardLines(
-    sessionId: string,
+    projectId: string,
     path: string,
     lines: number[],
     diffId: string,
@@ -66,50 +66,50 @@ export const treeWrites = {
   ): Promise<SourceControlMutation> {
     return unwrapMiniAppResponse<SourceControlMutation>(
       await client.rpc['source-control']['discard-lines'].$post({
-        json: { sessionId, path, lines, diffId, repoRoot },
+        json: { projectId, path, lines, diffId, repoRoot },
       }),
     )
   },
 
   async stage(
-    sessionId: string,
+    projectId: string,
     paths: string[],
     repoRoot?: string,
   ): Promise<SourceControlMutation> {
     return unwrapMiniAppResponse<SourceControlMutation>(
-      await client.rpc['source-control'].stage.$post({ json: { sessionId, paths, repoRoot } }),
+      await client.rpc['source-control'].stage.$post({ json: { projectId, paths, repoRoot } }),
     )
   },
 
   async unstage(
-    sessionId: string,
+    projectId: string,
     paths: string[],
     repoRoot?: string,
   ): Promise<SourceControlMutation> {
     return unwrapMiniAppResponse<SourceControlMutation>(
-      await client.rpc['source-control'].unstage.$post({ json: { sessionId, paths, repoRoot } }),
+      await client.rpc['source-control'].unstage.$post({ json: { projectId, paths, repoRoot } }),
     )
   },
 
   async discard(
-    sessionId: string,
+    projectId: string,
     paths: string[],
     repoRoot?: string,
   ): Promise<SourceControlMutation> {
     return unwrapMiniAppResponse<SourceControlMutation>(
-      await client.rpc['source-control'].discard.$post({ json: { sessionId, paths, repoRoot } }),
+      await client.rpc['source-control'].discard.$post({ json: { projectId, paths, repoRoot } }),
     )
   },
 
   /** Append gitignore patterns (repo-root anchored lines) to the repo's `.gitignore`. */
   async addToGitignore(
-    sessionId: string,
+    projectId: string,
     patterns: string[],
     repoRoot?: string,
   ): Promise<SourceControlMutation> {
     return unwrapMiniAppResponse<SourceControlMutation>(
       await client.rpc['source-control'].gitignore.$post({
-        json: { sessionId, patterns, repoRoot },
+        json: { projectId, patterns, repoRoot },
       }),
     )
   },

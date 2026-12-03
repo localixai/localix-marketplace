@@ -10,13 +10,12 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { filterRows, type SortSpec } from '@localixai/dataview'
-import { acknowledgeInline, type PublishMessageContext } from '@localixai/mini-app-sdk/ui'
+import { acknowledgeInline } from '@localixai/mini-app-sdk/ui'
 import { resourceKeyAffected } from '@localixai/mini-app-sdk/ui/resource-topics'
 import { databaseApi, DbApiError } from '../../api/databaseApi'
 import type { DbConnectionInfo } from '../../dbClient'
 import { adaptResult, type AdaptedResult } from '../../model/resultAdapter'
 import { DATABASE_DATA } from '../../model/topics'
-import { useTableViewContext } from '../../model/useTableViewContext'
 import { withLiveConnection } from '../../model/withLiveConnection'
 import type { DatabaseObjectTarget } from './target'
 
@@ -33,13 +32,11 @@ export function useBrowsePage({
   connection,
   target,
   visible,
-  publishMessageContext,
 }: {
   connection: DbConnectionInfo
   target: DatabaseObjectTarget
   /** The hosting work item is on screen; a parked tab does not read. */
   visible: boolean
-  publishMessageContext?: PublishMessageContext
 }) {
   const [page, setPage] = useState(0)
   const [revision, setRevision] = useState(0)
@@ -142,18 +139,6 @@ export function useBrowsePage({
   }
 
   const qualifiedName = target.schema ? `${target.schema}.${target.table}` : target.table
-  useTableViewContext({
-    publishMessageContext,
-    table: qualifiedName,
-    connection: connection.name,
-    columns: result?.columns,
-    rows: visibleRows,
-    page,
-    pageSize: PAGE_SIZE,
-    filter,
-    error: error?.message ?? null,
-  })
-
   // The grid's staged mutation ledger is keyed by row object identity. Page/sort/refresh
   // changes replace that identity domain, so the grid remounts on this key before the next
   // result, keeping page A's edits from being submitted through page B's result metadata.

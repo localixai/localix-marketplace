@@ -1,8 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import {
-  createMessageBindingDraft,
-  type MessageContextBindingDraft,
-} from '@localixai/mini-app-sdk/ui'
+import { linksInText } from '@localixai/kit/context-links'
 import { emptySpace } from '../../shared/format/document'
 import { spaceTypes } from '../../shared/types'
 import { dropEffectFor } from '../board/useBoardIO'
@@ -15,94 +12,47 @@ const pasted = (text: string) =>
     getData: (type: string) => (type === 'text/plain' ? text : ''),
   }) as unknown as DataTransfer
 
+const linkOf = (text: string) => linksInText(text).links[0]!
+
 describe('what an app link becomes on the board', () => {
   test('a file or a folder is the board card that reads it', () => {
-    expect(contentOfLink(createMessageBindingDraft('file', 'src/a.ts'))).toEqual({
+    expect(contentOfLink(linkOf('@file:src/a.ts'))).toEqual({
       kind: 'path',
       path: 'src/a.ts',
       isDir: false,
     })
-    expect(contentOfLink(createMessageBindingDraft('file', 'src/lib/'))).toMatchObject({
+    expect(contentOfLink(linkOf('@folder:src/lib'))).toMatchObject({
       path: 'src/lib',
       isDir: true,
     })
   })
 
-  test('a snippet is code holding its text', () => {
-    const snippet = createMessageBindingDraft('snippet', 'Query', 'Query', {
-      content: 'select 1',
-      language: 'sql',
+  test('a provider resource is an app link card that keeps its URI', () => {
+    const content = contentOfLink(linkOf('localix://resource/database/c1/users'))
+    expect(content).toMatchObject({
+      type: 'ref',
+      props: { kind: 'resource', uri: 'localix://resource/database/c1/users' },
     })
-    expect(contentOfLink(snippet)).toEqual({
-      kind: 'element',
-      type: 'code',
-      props: { code: 'select 1', language: 'sql', title: 'Query' },
-    })
-  })
-
-  test.each([
-    ['session', 'LOCALIX-42'],
-    ['call', 'tc_1'],
-    ['terminal', 'abcd1234ef'],
-    ['project', 'p1'],
-    ['message', 's1/m2'],
-  ] as const)('a %s is an app link card that keeps the whole link', (kind, id) => {
-    const link = createMessageBindingDraft(kind, id, `the ${kind}`)
-    const content = contentOfLink(link)
-    expect(content).toMatchObject({ kind: 'element', type: 'ref' })
-    const props = content?.kind === 'element' ? content.props : {}
-    expect(props).toMatchObject({ kind, token: link.target.token, label: `the ${kind}` })
+    const props = content.kind === 'element' ? content.props : {}
     expect(spaceTypes.read('ref', props, 1).status).toBe('ok')
   })
 
-  test('a provider resource keeps its URI and the mini app it came from', () => {
-    const link: MessageContextBindingDraft = {
-      ...createMessageBindingDraft('resource', 'localix://resource/database/c1/users', 'users'),
-      miniApp: 'database',
-    }
-    expect(contentOfLink(link)).toMatchObject({
-      type: 'ref',
-      props: { kind: 'resource', uri: 'localix://resource/database/c1/users', miniApp: 'database' },
-    })
-  })
-
-  test('a stored attachment is a link to its bytes, not a path', () => {
-    const attachment = {
-      kind: 'context',
-      source: 'drag',
-      target: {
-        kind: 'file',
-        token: '',
-        label: 'shot.png',
-        attributes: { mediaId: 'm1', name: 'shot.png' },
-      },
-    } as MessageContextBindingDraft
-    expect(contentOfLink(attachment)).toMatchObject({ type: 'ref', props: { kind: 'file' } })
-  })
-
-  test('a kind a newer build adds still lands, as a plain link', () => {
-    const future = {
-      kind: 'context',
-      source: 'drag',
-      target: { kind: 'dashboard', token: '@dashboard:x', label: 'KPIs' },
-    } as unknown as MessageContextBindingDraft
-    const content = contentOfLink(future)
-    expect(content?.kind === 'element' && spaceTypes.read('ref', content.props, 1).status).toBe(
-      'ok',
-    )
+  test('a kind an older board kept still reads, as a plain link', () => {
+    const kept = { kind: 'session', token: '@session:LOCALIX-42', label: 'Fix the login flow' }
+    expect(spaceTypes.read('ref', kept, 1).status).toBe('ok')
   })
 })
 
 describe('app links written as text', () => {
   test('a paste of nothing but links is those things; words around them make a note', async () => {
-    const links = incomingFromPaste(pasted('@session:LOCALIX-42 localix://resource/git/abc'))
+    const links = incomingFromPaste(pasted('@file:src/a.ts localix://resource/git/abc'))
     expect(links.map((item) => (item.kind === 'link' ? item.link.target.kind : item.kind))).toEqual(
-      ['session', 'resource'],
+      ['file', 'resource'],
     )
-    const ops = await opsFor(links, { x: 0, y: 0 }, 's', emptySpace())
-    expect(ops.map((op) => op.op === 'create' && op.type)).toEqual(['ref', 'ref'])
-    expect(incomingFromPaste(pasted('look at @session:LOCALIX-42'))).toEqual([
-      { kind: 'text', text: 'look at @session:LOCALIX-42' },
+    const ops = await opsFor(links, { x: 0, y: 0 }, 'p', emptySpace())
+    expect(ops.map((op) => op.op === 'create' && op.type)).toEqual(['file', 'ref'])
+    expect(incomingFromPaste(pasted('look at localix://resource/git/abc'))).toEqual([
+      { kind: 'text', text: 'look at localix://resource/git/abc' },
     ])
   })
 
@@ -110,7 +60,7 @@ describe('app links written as text', () => {
     const ops = await opsFor(
       incomingFromPaste(pasted('@file:src/a.ts')),
       { x: 0, y: 0 },
-      's',
+      'p',
       emptySpace(),
     )
     expect(ops[0]).toMatchObject({ op: 'create', type: 'file', props: { path: 'src/a.ts' } })

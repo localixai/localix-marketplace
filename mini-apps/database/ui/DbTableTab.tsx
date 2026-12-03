@@ -1,5 +1,4 @@
 import { useCallback, useMemo } from 'react'
-import type { PublishMessageContext } from '@localixai/mini-app-sdk/ui'
 import type { ConnectionColor, DbConnectionInfo, DbDialect } from './dbClient'
 import { dbConsoleBus } from './model/dbConsoleBus'
 import { openDbConsole, type DbTableOpenMode } from './model/openConsole'
@@ -12,7 +11,7 @@ import { TableDataWorkspace } from './ui/TableDataWorkspace'
  * other open table and SQL console.
  */
 export function DbTableTab({
-  sessionId,
+  projectId,
   connectionId,
   connectionName,
   dialect,
@@ -22,11 +21,9 @@ export function DbTableTab({
   schema: schemaName,
   requestedMode,
   requestNonce,
-  publishMessageContext,
 }: {
-  /** The chat this tab belongs to — where the consoles it opens go. */
-  sessionId: string
-  publishMessageContext?: PublishMessageContext
+  /** The project this tab belongs to — where the consoles it opens go. */
+  projectId: string
   connectionId: string
   connectionName: string
   dialect: DbDialect
@@ -52,20 +49,20 @@ export function DbTableTab({
   )
 
   const openConsole = useCallback(() => {
-    openDbConsole(sessionId, connectionId, connectionName, dialect, readonly, color)
-    dbConsoleBus.send(sessionId, connectionId, {
+    openDbConsole(projectId, connectionId, connectionName, dialect, readonly, color)
+    dbConsoleBus.send(projectId, connectionId, {
       kind: 'open-table',
       table,
       schema: schemaName,
     })
-  }, [sessionId, color, connectionId, connectionName, dialect, readonly, schemaName, table])
+  }, [projectId, color, connectionId, connectionName, dialect, readonly, schemaName, table])
 
   const openConsoleWithSql = useCallback(
     (sql: string) => {
-      openDbConsole(sessionId, connectionId, connectionName, dialect, readonly, color)
-      dbConsoleBus.send(sessionId, connectionId, { kind: 'set-query', sql })
+      openDbConsole(projectId, connectionId, connectionName, dialect, readonly, color)
+      dbConsoleBus.send(projectId, connectionId, { kind: 'set-query', sql })
     },
-    [sessionId, color, connectionId, connectionName, dialect, readonly],
+    [projectId, color, connectionId, connectionName, dialect, readonly],
   )
 
   return (
@@ -77,7 +74,6 @@ export function DbTableTab({
       requestNonce={requestNonce}
       onOpenConsole={openConsole}
       onOpenConsoleWithSql={openConsoleWithSql}
-      publishMessageContext={publishMessageContext}
     />
   )
 }

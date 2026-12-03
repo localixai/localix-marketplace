@@ -16,7 +16,7 @@ function project() {
   const root = mkdtempSync(join(tmpdir(), 'project-space-'))
   roots.push(root)
   const app = createSpaceRoutes()
-  const scope: MiniAppRouteScope = { userId: 'u1', sessionId: 's1', projectId: 'p1', cwd: root }
+  const scope: MiniAppRouteScope = { userId: 'u1', projectId: 'p1', cwd: root }
   const send = async (method: string, path: string, body?: unknown, raw?: BodyInit) => {
     const response = await app.request(
       path,

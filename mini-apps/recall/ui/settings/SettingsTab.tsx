@@ -178,10 +178,7 @@ export function SettingsTab() {
           {numberField('dailyGoal', 'Daily goal', 1, 5000)}
         </Row>
       </Group>
-      <Group id="settings-ai" title="AI help" description="Small judgments Recall can ask the model to make.">
-        <Row label="Check typed answers with AI" description="Uses your Decisions budget. Without it only exact answers are recognised and you grade the rest.">
-          <Switch aria-label="Check typed answers with AI" checked={value.typedAnswerCheck} onChange={(event) => void save({ typedAnswerCheck: event.target.checked })} />
-        </Row>
+      <Group id="settings-ai" title="AI help" description="Suggestions from what your cards mean. You accept each one.">
         <Row label="Suggest decks and tags" description="For cards without a deck. You accept each suggestion.">
           <Switch aria-label="Suggest decks and tags" checked={value.suggestPlacement} onChange={(event) => void save({ suggestPlacement: event.target.checked })} />
         </Row>

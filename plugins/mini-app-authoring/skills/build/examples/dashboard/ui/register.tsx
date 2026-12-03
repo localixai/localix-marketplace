@@ -6,7 +6,7 @@ import { APP } from '../shared/model'
 
 const App = lazy(() => import('./App').then((module) => ({ default: module.App })))
 
-/** The screen's registration: its tab, its launcher and what the agent is told while it is open. */
+/** The screen's registration: its tab, its launcher and the tools the agent reads it with. */
 export const registerUi = screenUi({
   app: APP,
   title: 'Spending',
@@ -21,7 +21,7 @@ export const registerUi = screenUi({
     tools: ['example_dashboard_add_expense', 'example_dashboard_report'],
     nextSteps: [
       'When the person says they spent something, call example_dashboard_add_expense.',
-      'Answer questions about the numbers from the published context; call example_dashboard_report for a fresh read.',
+      'Before you answer about the numbers, call example_dashboard_report and quote its figures.',
     ],
   },
 })

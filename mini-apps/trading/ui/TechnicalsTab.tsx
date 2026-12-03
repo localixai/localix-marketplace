@@ -19,9 +19,7 @@ import {
 import { publishTimeframeVerdict, useTimeframeVerdicts } from './model/useTimeframeVerdicts'
 import { VERDICT_DOT, VERDICT_LABEL } from './model/verdictPresentation'
 import { RatingGauge } from './ui/RatingGauge'
-import { resourceMessageBindingDraft, type PublishMessageContext } from '@localixai/mini-app-sdk/ui'
 import { SegmentedRadioGroup } from '@localixai/mini-app-sdk/ui/segmented-control'
-import { buildTradeUri } from '../backend/uri'
 import { DEFAULT_TIMEFRAME, TECHNICALS_TIMEFRAMES } from '../backend/timeframes'
 
 /**
@@ -45,12 +43,10 @@ export function TechnicalsTab({
   connectionId,
   symbol,
   active = true,
-  publishMessageContext,
 }: {
   connectionId: string
   symbol: string
   active?: boolean
-  publishMessageContext?: PublishMessageContext
 }) {
   const [timeframe, setTimeframe] = useState<string>(DEFAULT_TIMEFRAME)
   // Paused while warm-hidden (the grid keeps recent tab bodies mounted); repaints on re-show.
@@ -60,24 +56,6 @@ export function TechnicalsTab({
     loadJSON<RatingSort>(SORT_KEY) === 'signal' ? 'signal' : 'standard',
   )
   useEffect(() => saveJSON(SORT_KEY, sort === 'standard' ? null : sort), [sort])
-  useEffect(() => {
-    if (!publishMessageContext) return
-    publishMessageContext({
-      strategy: 'replace',
-      bindings: [
-        resourceMessageBindingDraft({
-          uri: buildTradeUri({
-            kind: 'marketLeaf',
-            connectionId,
-            symbol,
-            leaf: 'technicals',
-            timeframe,
-          }),
-          label: `${symbol} ${timeframe} technicals`,
-        }),
-      ],
-    })
-  }, [connectionId, publishMessageContext, symbol, timeframe])
   const { candles, loading, unreachable, error } = useOhlcv(connectionId, symbol, timeframe, {
     enabled: dataActive,
   })

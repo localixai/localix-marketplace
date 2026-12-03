@@ -17,11 +17,11 @@ export function buildExecCommand(containerId: string): string {
   return `docker exec -it ${shellQuote(containerId)} sh -c "command -v bash >/dev/null 2>&1 && exec bash || exec sh"`
 }
 
-/** Open an interactive `docker exec` shell for a container in `sessionId`'s terminal. */
+/** Open an interactive `docker exec` shell for a container in `projectId`'s terminal. */
 export async function execIntoContainer(
-  sessionId: string,
+  projectId: string,
   containerId: string,
   name: string,
 ): Promise<void> {
-  await spawnInTerminal(sessionId, buildExecCommand(containerId), `exec: ${name}`)
+  await spawnInTerminal(projectId, buildExecCommand(containerId), `exec: ${name}`)
 }

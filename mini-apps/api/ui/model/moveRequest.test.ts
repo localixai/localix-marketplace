@@ -44,8 +44,8 @@ describe('the transport', () => {
     expect(readMovedRequest(dt)).toBe('users/list')
   })
 
-  test('a drag carrying only a chat binding is not a move', () => {
-    // The same row advertises both MIMEs. The tree must ignore the one meant for the composer.
+  test('a drag without the move type is not a move', () => {
+    // A file or text dragged over the tree from elsewhere must not re-file anything.
     const dt = { getData: () => '' }
     expect(readMovedRequest(dt)).toBeNull()
   })

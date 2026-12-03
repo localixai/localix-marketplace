@@ -2,7 +2,7 @@ import type { AgentView } from '../shared/view'
 import type { GraphCameraReport } from '../shared/camera'
 
 /**
- * What the agent last asked the map to show, per project and chat.
+ * What the agent last asked the map to show, per project.
  *
  * It lives in the backend, not only in a message to the UI: an open tab is pushed each request as
  * it is made (`ws-frames.ts`), and the snapshot carries the latest too, so a highlight requested
@@ -17,7 +17,7 @@ const views = new Map<string, AgentView>()
 const reports = new Map<string, { report: GraphCameraReport; at: number }>()
 const waiting = new Map<string, Set<(report: GraphCameraReport, at: number) => void>>()
 const tabs = new Map<string, Set<(event: AgentViewEvent) => void>>()
-const keyOf = (root: string, sessionId: string) => JSON.stringify([root, sessionId])
+const keyOf = (root: string, projectId: string) => JSON.stringify([root, projectId])
 let revision = 0
 let asks = 0
 
@@ -31,34 +31,34 @@ const REPORT_TTL_MS = 10_000
 /** What an open tab is told, as it happens (`ws-frames.ts` carries it to the socket). */
 export type AgentViewEvent = { kind: 'agent'; agent: AgentView } | { kind: 'report'; ask: number }
 
-export function readAgentView(root: string, sessionId?: string): AgentView | undefined {
-  return sessionId ? views.get(keyOf(root, sessionId)) : undefined
+export function readAgentView(root: string, projectId?: string): AgentView | undefined {
+  return projectId ? views.get(keyOf(root, projectId)) : undefined
 }
 
 export function showInView(
   root: string,
-  sessionId: string,
+  projectId: string,
   request: Omit<AgentView, 'revision'>,
 ): AgentView {
   revision += 1
   const view: AgentView = { ...request, revision }
-  views.set(keyOf(root, sessionId), view)
-  for (const deliver of tabs.get(keyOf(root, sessionId)) ?? [])
+  views.set(keyOf(root, projectId), view)
+  for (const deliver of tabs.get(keyOf(root, projectId)) ?? [])
     deliver({ kind: 'agent', agent: view })
   return view
 }
 
 /**
- * Follow one chat's map requests while its tab is open. A request made in the last
+ * Follow one project's map requests while its tab is open. A request made in the last
  * {@link REQUEST_TTL_MS} is delivered at once, so a tab the tool just opened still gets the move
  * that opened it.
  */
 export function subscribeAgentView(
   root: string,
-  sessionId: string,
+  projectId: string,
   listener: (event: AgentViewEvent) => void,
 ): () => void {
-  const key = keyOf(root, sessionId)
+  const key = keyOf(root, projectId)
   const listeners = tabs.get(key) ?? new Set()
   tabs.set(key, listeners)
   listeners.add(listener)
@@ -75,23 +75,23 @@ export function subscribeAgentView(
 }
 
 /**
- * Ask the chat's open tabs to report their camera now. False when no tab is listening, so the
+ * Ask the project's open tabs to report their camera now. False when no tab is listening, so the
  * caller does not wait for an answer nobody can give.
  */
-export function requestGraphReport(root: string, sessionId: string): boolean {
-  const listeners = tabs.get(keyOf(root, sessionId))
+export function requestGraphReport(root: string, projectId: string): boolean {
+  const listeners = tabs.get(keyOf(root, projectId))
   if (!listeners?.size) return false
   asks += 1
   for (const deliver of listeners) deliver({ kind: 'report', ask: asks })
   return true
 }
 
-export function clearAgentView(root: string, sessionId: string): void {
-  views.delete(keyOf(root, sessionId))
+export function clearAgentView(root: string, projectId: string): void {
+  views.delete(keyOf(root, projectId))
 }
 
-export function reportGraphView(root: string, sessionId: string, report: GraphCameraReport): void {
-  const key = keyOf(root, sessionId)
+export function reportGraphView(root: string, projectId: string, report: GraphCameraReport): void {
+  const key = keyOf(root, projectId)
   const previous = reports.get(key)
   if (previous && previous.report.revision > report.revision) return
   const at = Date.now()
@@ -101,42 +101,42 @@ export function reportGraphView(root: string, sessionId: string, report: GraphCa
   for (const deliver of waiting.get(key) ?? []) deliver(report, at)
 }
 
-export function readGraphView(root: string, sessionId: string): GraphCameraReport | undefined {
-  const entry = reports.get(keyOf(root, sessionId))
+export function readGraphView(root: string, projectId: string): GraphCameraReport | undefined {
+  const entry = reports.get(keyOf(root, projectId))
   return entry && Date.now() - entry.at < REPORT_TTL_MS ? entry.report : undefined
 }
 
 /** A queued request is not an applied move: only the tab's matching report confirms it. */
 export function awaitGraphView(
   root: string,
-  sessionId: string,
+  projectId: string,
   revision: number,
   timeoutMs = 6000,
 ): Promise<GraphCameraReport | null> {
-  const ready = readGraphView(root, sessionId)
+  const ready = readGraphView(root, projectId)
   if (ready?.revision === revision) return Promise.resolve(ready)
-  return awaitReport(root, sessionId, (report) => report.revision === revision, timeoutMs)
+  return awaitReport(root, projectId, (report) => report.revision === revision, timeoutMs)
 }
 
 /** The first report the tab sends at or after `since` — the answer to {@link requestGraphReport}. */
 export function awaitGraphReportSince(
   root: string,
-  sessionId: string,
+  projectId: string,
   since: number,
   timeoutMs = 3000,
 ): Promise<GraphCameraReport | null> {
-  const entry = reports.get(keyOf(root, sessionId))
+  const entry = reports.get(keyOf(root, projectId))
   if (entry && entry.at >= since) return Promise.resolve(entry.report)
-  return awaitReport(root, sessionId, (_report, at) => at >= since, timeoutMs)
+  return awaitReport(root, projectId, (_report, at) => at >= since, timeoutMs)
 }
 
 function awaitReport(
   root: string,
-  sessionId: string,
+  projectId: string,
   accept: (report: GraphCameraReport, at: number) => boolean,
   timeoutMs: number,
 ): Promise<GraphCameraReport | null> {
-  const key = keyOf(root, sessionId)
+  const key = keyOf(root, projectId)
   return new Promise((resolve) => {
     const listeners = waiting.get(key) ?? new Set()
     waiting.set(key, listeners)

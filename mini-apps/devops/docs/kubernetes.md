@@ -40,8 +40,7 @@ binds a local listener to `127.0.0.1` and tunnels through the Kubernetes port-fo
 Closing a pod tab requests best-effort cleanup of forwards owned by that tab. Sidebar forwards have
 no tab owner and remain until stopped. Mini app shutdown closes every watch, exec, and forward.
 
-Kubernetes objects can enter chat as `localix://resource/k8s` references. The dedicated workbench
-views cover pods, deployments, services, and nodes. API discovery lists other listable kinds,
+The dedicated workbench views cover pods, deployments, services, and nodes. API discovery lists other listable kinds,
 including installed custom resources.
 
 ### Agent access
@@ -53,8 +52,8 @@ that CLI.
 `kubectl delete` and `kubectl drain` match bash's dangerous command patterns. The agent's permission
 rules decide whether the gate allows, confirms, or denies those calls.
 
-Cluster context still reaches the agent as context rather than as a tool: `localix://resource/k8s`
-resource references expand into read-only snapshots you can attach to a message.
+The agent does not see the workbench; it reads pods, logs, events and manifests with `kubectl`
+itself, naming the context and namespace.
 
 ## Configuration
 

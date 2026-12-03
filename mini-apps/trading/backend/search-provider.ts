@@ -3,8 +3,8 @@
  * exchange id) and their markets (by unified symbol / base / quote) over the exchange
  * workbench. `lazy`: it hits a live exchange to enumerate markets, so it runs ONLY when
  * the Trading scope is explicitly selected (an unreachable venue degrades to [] and never
- * stalls a default query). Hit ids reuse the `localix://resource/trade` grammar so a result opens /
- * drag-links straight into chat.
+ * stalls a default query). Hit ids reuse the `localix://resource/trade` grammar so a result opens
+ * the market's chart.
  */
 import { buildTradeUri } from './uri'
 import type { SearchHit, SearchProvider } from '@localixai/mini-app-sdk/backend'

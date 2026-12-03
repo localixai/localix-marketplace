@@ -50,19 +50,3 @@ export function outputEntryResultLine(entry: OutputEntry): string {
   const text = outputResultText(entry)
   return entry.status === 'error' ? text : `${text} in ${formatDurationMs(entry.durationMs)}`
 }
-
-/**
- * Render the whole Output console log as PLAIN TEXT — the same timestamped
- * `[ts] <db>> <sql>` / `[ts] <result>` shape the OutputLogView shows visually, for
- * capturing the log as a chat `snippet` context-ref. Entries in log order (newest
- * last), blank-line separated. Empty log → ''.
- */
-export function formatOutputLogText(log: OutputEntry[]): string {
-  return log
-    .map((entry) => {
-      const ts = formatSqlTimestamp(entry.at)
-      const prompt = `${entry.db ?? 'sql'}>`
-      return `[${ts}] ${prompt} ${entry.sql}\n[${ts}] ${outputEntryResultLine(entry)}`
-    })
-    .join('\n\n')
-}

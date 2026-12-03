@@ -1,11 +1,6 @@
 import { useCallback, useMemo, useState, type DragEvent, type RefObject } from 'react'
-import {
-  createMessageBindingDraft,
-  setMessageBindingDrag,
-} from '@localixai/mini-app-sdk/ui/message-binding-drag'
 
 import type { KanbanMove, KanbanStatus, KanbanTask } from '../../shared/contracts'
-import { taskUri } from '../../shared/resource'
 import { DROPPABLE } from './constants'
 import type { DropTarget } from './types'
 import { distributeSortOrders } from './utils'
@@ -25,7 +20,6 @@ const EMPTY_IDS: ReadonlySet<string> = new Set()
  * them at once and sends them as one request.
  */
 export function useKanbanDrag(
-  sessionId: string,
   tasks: KanbanTask[],
   visible: KanbanTask[],
   applyMoves: (moves: KanbanMove[]) => Promise<void>,
@@ -145,23 +139,12 @@ export function useKanbanDrag(
     (e: DragEvent, task: KanbanTask) => {
       e.dataTransfer.effectAllowed = 'move'
       e.dataTransfer.setData('text/plain', task.id)
-      // Also arm the message-binding payload, so dropping the card OUTSIDE the board — on the
-      // composer — links the card as a resource. Board moves are unaffected: sections key on
-      // `draggingId`, not on MIME types.
-      setMessageBindingDrag(
-        e.dataTransfer,
-        createMessageBindingDraft(
-          'resource',
-          taskUri(sessionId, task.id),
-          `${task.id} ${task.title}`,
-        ),
-      )
       const sel = selectedIdsRef?.current
       const ids = sel?.has(task.id) && sel.size > 1 ? new Set(sel) : new Set([task.id])
       setDraggingId(task.id)
       setDraggingIds(ids)
     },
-    [sessionId, selectedIdsRef],
+    [selectedIdsRef],
   )
 
   const onCardDragEnd = useCallback(() => {

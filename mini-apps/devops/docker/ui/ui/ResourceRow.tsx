@@ -5,7 +5,7 @@ import { cn } from '@localixai/mini-app-sdk/ui/classes'
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from '@localixai/kit/context-menu'
 import { MenuEntries } from '@localixai/kit/menu-entries'
 import { IconButton } from '@localixai/kit/icon-button'
-import { ResourceDragRow } from '../../../ui/ResourceDragRow'
+import { OpenableRow } from '../../../ui/OpenableRow'
 import { DOCKER_RESOURCE_GRID } from './DockerListHeader'
 
 /** The muted "No X." placeholder shown inside a collapsible section with no items. */
@@ -13,7 +13,7 @@ export function EmptyRow({ children }: { children: React.ReactNode }) {
   return <div className="px-3 py-1 text-2xs text-text-faint">{children}</div>
 }
 
-/** A generic image/volume/network row: a draggable open surface, metadata, and an
+/** A generic image/volume/network row: an open surface, metadata, and an
  * independent remove action. */
 function ResourceRowView({
   icon,
@@ -21,8 +21,6 @@ function ResourceRowView({
   titleText,
   meta,
   secondaryMeta,
-  dragUri,
-  dragLabel,
   removeLabel = 'Remove',
   onOpen,
   onRemove,
@@ -34,14 +32,11 @@ function ResourceRowView({
   titleText?: string
   meta: string
   secondaryMeta?: string
-  dragUri?: string
-  dragLabel?: string
   removeLabel?: string
   onOpen?: () => void
   onRemove?: () => void
 }) {
   const title = titleText ?? (typeof label === 'string' ? label : undefined)
-  const resourceLabel = dragLabel ?? title ?? 'Docker resource'
   // Right-click reaches what the row can do. The remove button only exists on hover, and on a
   // touch or keyboard pass there is no hover to reveal it.
   const menu: MenuEntry[] = [
@@ -63,9 +58,7 @@ function ResourceRowView({
       : []),
   ]
   const row = (
-    <ResourceDragRow
-      uri={dragUri}
-      label={resourceLabel}
+    <OpenableRow
       onOpen={onOpen}
       className={cn(
         DOCKER_RESOURCE_GRID,
@@ -74,7 +67,6 @@ function ResourceRowView({
     >
       <button
         type="button"
-        data-resource-drag-surface
         disabled={!onOpen}
         onClick={onOpen}
         className={cn(
@@ -106,7 +98,7 @@ function ResourceRowView({
           </IconButton>
         )}
       </span>
-    </ResourceDragRow>
+    </OpenableRow>
   )
   // A row with neither an open nor a remove handler has nothing to offer; an empty menu that
   // opens on right-click is worse than the native nothing.

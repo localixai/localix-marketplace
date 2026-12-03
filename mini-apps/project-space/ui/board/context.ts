@@ -3,7 +3,7 @@ import type { Side } from '../../shared/format/schema'
 import type { SpaceOp } from '../../shared/ops/contract'
 
 /**
- * What a node needs from the board it is on: how to change the board, the chat the tab belongs
+ * What a node needs from the board it is on: how to change the board, the project the tab belongs
  * to (the key to every file route), and two FLAGS — which element is being edited in place, and
  * which one is selected alone (it offers quick create).
  *
@@ -42,7 +42,7 @@ export function createFlagStore(): BoardFlagStore {
 }
 
 export interface BoardActions {
-  sessionId: string
+  projectId: string
   apply: (ops: readonly SpaceOp[]) => void
   setEditing: (id: string | null) => void
   /** Interaction inside a nested widget still selects and frames its card. */

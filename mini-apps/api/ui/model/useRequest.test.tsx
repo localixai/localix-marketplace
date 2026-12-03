@@ -83,8 +83,8 @@ describe('useRequest request ownership', () => {
     const originalGet = restApi.get.bind(restApi)
     const reads = new Map<string, ReturnType<typeof deferred<RequestResponse>>>()
     const sessions: string[] = []
-    restApi.get = (sessionId, name) => {
-      sessions.push(sessionId)
+    restApi.get = (projectId, name) => {
+      sessions.push(projectId)
       const read = deferred<RequestResponse>()
       reads.set(name, read)
       return read.promise

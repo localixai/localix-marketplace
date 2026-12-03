@@ -1,17 +1,13 @@
-import { useEffect } from 'react'
-import { ArrowRight, Hand as HandIcon, MessageSquareOff } from 'lucide-react'
-import type { PublishMessageContext } from '@localixai/mini-app-sdk/ui'
+import { ArrowRight, Hand as HandIcon, FolderOpen } from 'lucide-react'
 import { useElementVisible } from '@localixai/mini-app-sdk/ui/visibility'
 import { Button } from '@localixai/kit/button'
 import { LoadingHint } from '@localixai/kit/empty-hint'
 import { StateNotice } from '@localixai/kit/state-notice'
-import { OpponentMenu } from '@localixai/kit/opponent-menu'
 import { GameControlRow } from '@localixai/kit/game-status'
 import { useNow } from '@localixai/mini-app-sdk/ui/now'
 
 import { theirMove, viewerMayMove, viewOwesAgentMove, type Outcome } from '../shared/game'
-import { gameMessageContext } from './bindings'
-import { nextOpener, opponentName, opponentTitle, verdictLine } from './game/copy'
+import { nextOpener, verdictLine } from './game/copy'
 import { Hand } from './game/Hand'
 import { MovePicker } from './game/MovePicker'
 import { Scoreboard } from './game/Scoreboard'
@@ -21,14 +17,13 @@ import { useVerified } from './game/useVerified'
 import './game/table.css'
 
 /**
- * This chat's table, top to bottom: the control row every game shares (what the round waits for,
+ * This project's table, top to bottom: the control row every game shares (what the round waits for,
  * and who plays the other side), the score, the two hands facing each other, and the person's three
  * choices — or, once revealed, why the round went as it did. Nothing in the column changes height
  * with the state: what stopped the round floats over the hands ({@link TurnProblem}).
  *
  * The agent's hand shows only what the person may see — nothing, a sealed card with its digest,
- * or the revealed move with the browser's own digest check. The view publishes exactly the round
- * on screen as message context, and clears it when the surface goes inactive.
+ * or the revealed move with the browser's own digest check.
  */
 const TABLE_WIDTH = 'min(100%, 34rem)'
 
@@ -41,13 +36,7 @@ const SIDE_RESULT: Record<
   draw: { you: 'draw', agent: 'draw' },
 }
 
-export function Workspace({
-  active = true,
-  publishMessageContext,
-}: {
-  active?: boolean
-  publishMessageContext?: PublishMessageContext
-}) {
+export function Workspace({ active = true }: { active?: boolean }) {
   const [ref, visible] = useElementVisible<HTMLDivElement>()
   const state = useGame(active && visible)
   const view = state.snapshot
@@ -55,23 +44,14 @@ export function Workspace({
   const now = useNow(1000, active && visible && agentTurn)
   const verified = useVerified(view?.round.theirs ?? null)
 
-  useEffect(() => {
-    if (!active || !view) {
-      publishMessageContext?.(null)
-      return
-    }
-    publishMessageContext?.(gameMessageContext(view))
-    return () => publishMessageContext?.(null)
-  }, [active, view, publishMessageContext])
-
   if (!view)
     return (
       <div ref={ref} className="flex h-full min-h-0 items-center justify-center p-6">
         {!state.hasTable ? (
           <StateNotice
-            icon={MessageSquareOff}
-            title="Open the table from a chat"
-            body="Each chat has its own table, played with the agent in that chat."
+            icon={FolderOpen}
+            title="Open the table in a project"
+            body="Each project has its own table, played with the agent working in it."
           />
         ) : state.loading ? (
           <LoadingHint>Setting up the table…</LoadingHint>
@@ -100,26 +80,15 @@ export function Workspace({
         className="mx-auto flex min-h-full flex-col items-center justify-center gap-6 px-4 py-8"
         style={{ maxWidth: TABLE_WIDTH }}
       >
-        <GameControlRow
-          status={<TurnStatus view={view} now={now} />}
-          controls={
-            <OpponentMenu
-              heading="Who plays against you"
-              value={view.opponent ?? 'agent'}
-              disabled={state.sending}
-              onChange={(opponent) => void state.setOpponent(opponent)}
-            />
-          }
-        />
-        <Scoreboard record={view.record} opponent={opponentTitle(view)} />
+        <GameControlRow status={<TurnStatus view={view} now={now} />} />
+        <Scoreboard record={view.record} />
         <div className="relative w-full">
           <div className="flex w-full items-start gap-2">
             <Hand
               title="You"
               side="left"
               move={round.mine}
-              sealedFromOpponent={round.mine !== null && round.outcome === null}
-              hiddenFrom={opponentName(view).toLowerCase()}
+              sealedFromAgent={round.mine !== null && round.outcome === null}
               {...(sides ? { result: sides.you } : {})}
             />
             <span
@@ -129,7 +98,7 @@ export function Workspace({
               VS
             </span>
             <Hand
-              title={opponentTitle(view)}
+              title="Agent"
               side="right"
               move={theirMove(round)}
               {...(round.theirs ? { digest: round.theirs.digest } : {})}
@@ -146,7 +115,6 @@ export function Workspace({
             sending={state.sending}
             onRetry={() => state.refresh()}
             onRemind={() => void state.remind()}
-            onOpponent={(opponent) => void state.setOpponent(opponent)}
           />
         </div>
         <div className="flex min-h-28 w-full flex-col items-center justify-center gap-3">

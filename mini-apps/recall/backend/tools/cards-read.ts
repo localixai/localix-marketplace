@@ -27,11 +27,10 @@ export function readCardTools(deps: ToolDeps) {
       ...read,
       name: 'recall_find_cards',
       label: 'Find cards',
-      activeVerb: 'Searching cards',
       description:
         'Find notes (each makes one or more cards) by words or meaning and filters: deck, tag, state, kind, status. Answers with ids, short text, deck, tags, state and next due, a page at a time with the total.',
       inputSchema: findInput,
-      async execute(_id, input, _signal, _update, context) {
+      async execute(_id, input) {
         return run(async () => {
           let deckIds: string[] | undefined
           if (input.deck) {
@@ -57,7 +56,7 @@ export function readCardTools(deps: ToolDeps) {
           let note = ''
           let ranked: string[] | undefined
           if (input.query && input.mode === 'meaning') {
-            ranked = (await rankNotes(judgeFor(deps, context?.session?.id), input.query)) ?? undefined
+            ranked = (await rankNotes(judgeFor(deps), input.query)) ?? undefined
             if (!ranked) note = 'Meaning search is not ready here; matched by words instead.\n'
           }
           return note + describePage(service.library(query, ranked), service.core.clock.now())
@@ -68,7 +67,6 @@ export function readCardTools(deps: ToolDeps) {
       ...read,
       name: 'recall_get_card',
       label: 'Read a card',
-      activeVerb: 'Reading the card',
       description:
         'Read one note by its id (or one of its card ids): its text, deck, tags, each card with its state, reviews, lapses and next due, and its latest answers.',
       inputSchema: z.object({ id: z.string().min(1).describe('A note id or card id from recall_find_cards.') }),

@@ -4,7 +4,7 @@ import { StateNotice } from '@localixai/kit/state-notice'
 import { EmptyHint, LoadingHint } from '@localixai/kit/empty-hint'
 import { toast } from '@localixai/mini-app-sdk/ui'
 import type { RepoFileChange, RepoStash } from '../../../backend/source-control/contracts'
-import { useSessionGit, useSourceControlStore } from '../model/store'
+import { useProjectGit, useSourceControlStore } from '../model/store'
 import { repoPresence } from '../model/repoPresence'
 import { useCommitsPane } from '../model/useCommitsPane'
 import { useRepoCollapse } from '../model/useRepoCollapse'
@@ -12,7 +12,6 @@ import { useSourceControlDiffs } from '../model/useSourceControlDiffs'
 import { useGitPanelOps } from '../model/useGitPanelOps'
 import { useChangeActions } from '../model/changeActions'
 import { useChangeGroups } from '../model/changeGroups'
-import { commitCompletionKey } from '../model/commitCompletionKey'
 import { guardGit } from '../model/gitFailure'
 import { useGitProblems } from '../model/useGitProblems'
 import { ProblemLine, ProblemState } from '@localixai/mini-app-sdk/ui/components'
@@ -38,8 +37,8 @@ import { useSourceControlConfirms } from './SourceControlDialogs'
  * their own module. Handlers that reach the memoized trees are stable, so an unchanged poll
  * re-renders none of their rows.
  */
-export function SourceControlTab({ sessionId }: { sessionId: string | null }) {
-  const { status, stashes, repos, activeRepo, loading, error } = useSessionGit(sessionId)
+export function SourceControlTab({ projectId }: { projectId: string | null }) {
+  const { status, stashes, repos, activeRepo, loading, error } = useProjectGit(projectId)
   // Multi-root: more than one git repo under the container dir → group the Changes by repo.
   const multiRoot = repos.length > 1
   // Scope every repo-backed op even when discovery found exactly one nested repository: layout
@@ -47,18 +46,18 @@ export function SourceControlTab({ sessionId }: { sessionId: string | null }) {
   const scopedRepoRoot = activeRepo ?? undefined
   // Actions only — event handlers, never render; zustand action identities are stable.
   const store = useSourceControlStore.getState()
-  const diffs = useSourceControlDiffs(sessionId, status?.root ?? undefined)
-  const ops = useGitPanelOps(sessionId, scopedRepoRoot)
-  const confirms = useSourceControlConfirms(sessionId, ops.nuke)
-  const actionsFor = useChangeActions(sessionId, {
+  const diffs = useSourceControlDiffs(projectId, status?.root ?? undefined)
+  const ops = useGitPanelOps(projectId, scopedRepoRoot)
+  const confirms = useSourceControlConfirms(projectId, ops.nuke)
+  const actionsFor = useChangeActions(projectId, {
     openFile: diffs.openFile,
     requestDiscard: confirms.requestDiscard,
   })
   const pane = useCommitsPane()
-  const pullRequests = usePullRequests(sessionId, scopedRepoRoot, status?.branch ?? null)
-  const gitProblems = useGitProblems({ sessionId, status, error })
+  const pullRequests = usePullRequests(projectId, scopedRepoRoot, status?.branch ?? null)
+  const gitProblems = useGitProblems({ projectId, status, error })
   const collapse = useRepoCollapse(repos)
-  const groupHandlers = useRepoGroupHandlers(sessionId, {
+  const groupHandlers = useRepoGroupHandlers(projectId, {
     toggle: collapse.toggle,
     openDiff: diffs.openDiff,
     openWorkingDiff: diffs.openWorkingDiff,
@@ -66,10 +65,6 @@ export function SourceControlTab({ sessionId }: { sessionId: string | null }) {
 
   const files = useMemo(() => status?.files ?? [], [status])
   const groups = useChangeGroups(files)
-  const contextKey = useMemo(
-    () => commitCompletionKey(scopedRepoRoot, status),
-    [scopedRepoRoot, status],
-  )
   const dirtyRepoCount = useMemo(
     () => repos.filter((r) => r.status.files.length > 0).length,
     [repos],
@@ -79,17 +74,17 @@ export function SourceControlTab({ sessionId }: { sessionId: string | null }) {
     void diffs.openDiff(file, staged)
   })
   const onStageAll = useStableHandler((paths: string[]) => {
-    if (sessionId) void guardGit('Could not stage', () => store.stage(sessionId, paths))
+    if (projectId) void guardGit('Could not stage', () => store.stage(projectId, paths))
   })
   const onUnstageAll = useStableHandler((paths: string[]) => {
-    if (sessionId) void guardGit('Could not unstage', () => store.unstage(sessionId, paths))
+    if (projectId) void guardGit('Could not unstage', () => store.unstage(projectId, paths))
   })
 
   const createPr = async () => {
-    if (!sessionId) return
+    if (!projectId) return
     // No success row: the browser opening IS the result.
     const opened = await guardGit('Could not open the pull-request page', () =>
-      sourceControlApi.createPullRequest(sessionId, scopedRepoRoot),
+      sourceControlApi.createPullRequest(projectId, scopedRepoRoot),
     )
     // The new PR may exist now — refresh shortly after the browser round-trip.
     if (opened) setTimeout(() => pullRequests.reload(), 1500)
@@ -101,7 +96,7 @@ export function SourceControlTab({ sessionId }: { sessionId: string | null }) {
   // precondition the person can fix right here, not a failure — a transient answer, never a
   // journal row. HEAD's message re-reads itself off the log bump.
   const writeHead = async (kind: 'commit' | 'amend', message: string): Promise<boolean> => {
-    if (!sessionId) return false
+    if (!projectId) return false
     if (groups.conflicts.length > 0) {
       toast.info(
         `Resolve every merge conflict before ${kind === 'commit' ? 'committing' : 'amending'}`,
@@ -112,34 +107,34 @@ export function SourceControlTab({ sessionId }: { sessionId: string | null }) {
     if (groups.staged.length === 0 && files.length > 0) {
       const paths = files.map((f) => f.path)
       const staged = await guardGit('Could not stage the changes', () =>
-        store.stage(sessionId, paths, targetRepo),
+        store.stage(projectId, paths, targetRepo),
       )
       if (!staged) return false
     }
     return kind === 'commit'
-      ? guardGit('Could not commit', () => store.commit(sessionId, message, targetRepo))
+      ? guardGit('Could not commit', () => store.commit(projectId, message, targetRepo))
       : guardGit('Could not amend the last commit', () =>
-          store.amend(sessionId, message, targetRepo),
+          store.amend(projectId, message, targetRepo),
         )
   }
 
   // No success rows: the stash's changes appear in the Changes list (and a pop removes its row).
   const stashActions = {
     onPop: (index: number) =>
-      sessionId &&
-      void guardGit('Could not pop the stash', () => store.applyStash(sessionId, index, true)),
+      projectId &&
+      void guardGit('Could not pop the stash', () => store.applyStash(projectId, index, true)),
     onApply: (index: number) =>
-      sessionId &&
-      void guardGit('Could not apply the stash', () => store.applyStash(sessionId, index, false)),
+      projectId &&
+      void guardGit('Could not apply the stash', () => store.applyStash(projectId, index, false)),
     onDrop: (stash: RepoStash) => confirms.requestStashDrop(stash),
     onView: (stash: RepoStash) => void diffs.openStashDiff(stash),
   }
 
   const singleActions = actionsFor()
-  if (!sessionId || !singleActions) {
-    return <EmptyHint>Open a chat session to view source control.</EmptyHint>
+  if (!projectId || !singleActions) {
+    return <EmptyHint>Open a project to view source control.</EmptyHint>
   }
-  // Not "not a repo" while the host has not resolved the session's directory yet.
+  // Not "not a repo" while the host has not resolved the project's directory yet.
   if (status?.unresolved) return <LoadingHint>Reading the working directory…</LoadingHint>
   // No git on this machine is not "not a repository" — say which, and offer to install it.
   if (gitProblems.missing) return <ProblemState {...gitProblems.missing} />
@@ -148,7 +143,7 @@ export function SourceControlTab({ sessionId }: { sessionId: string | null }) {
       <StateNotice
         icon={FileQuestion}
         title="Not a git repository"
-        body="This session's working directory isn't version-controlled."
+        body="This project's working directory isn't version-controlled."
       />
     )
   }
@@ -168,44 +163,44 @@ export function SourceControlTab({ sessionId }: { sessionId: string | null }) {
         rebaseBusy={ops.rebaseBusy}
         onRebaseContinue={() =>
           void ops.rebaseStep(
-            () => store.rebaseContinue(sessionId),
+            () => store.rebaseContinue(projectId),
             'Could not continue the rebase',
           )
         }
         onRebaseAbort={() =>
-          void ops.rebaseStep(() => store.rebaseAbort(sessionId), 'Could not abort the rebase')
+          void ops.rebaseStep(() => store.rebaseAbort(projectId), 'Could not abort the rebase')
         }
         onRebaseSkip={() =>
-          void ops.rebaseStep(() => store.rebaseSkip(sessionId), 'Could not skip this patch')
+          void ops.rebaseStep(() => store.rebaseSkip(projectId), 'Could not skip this patch')
         }
         bisectBusy={ops.bisectBusy}
         onBisectGood={() =>
           void ops.bisectStep(
-            () => store.bisectMark(sessionId, 'good'),
+            () => store.bisectMark(projectId, 'good'),
             'Could not mark this commit good',
           )
         }
         onBisectBad={() =>
           void ops.bisectStep(
-            () => store.bisectMark(sessionId, 'bad'),
+            () => store.bisectMark(projectId, 'bad'),
             'Could not mark this commit bad',
           )
         }
         onBisectSkip={() =>
           void ops.bisectStep(
-            () => store.bisectMark(sessionId, 'skip'),
+            () => store.bisectMark(projectId, 'skip'),
             'Could not skip this commit in the bisect',
           )
         }
         onBisectReset={() =>
-          void ops.bisectStep(() => store.bisectReset(sessionId), 'Could not end the bisect')
+          void ops.bisectStep(() => store.bisectReset(projectId), 'Could not end the bisect')
         }
         onPush={() => void ops.push()}
         onPull={() => void ops.pull()}
         onFetch={() => void ops.fetch()}
         onStash={() => void ops.stashAll()}
         onNuke={confirms.requestNuke}
-        onRefresh={() => void store.refresh(sessionId)}
+        onRefresh={() => void store.refresh(projectId)}
       />
 
       {gitProblems.read && <ProblemLine {...gitProblems.read} className="shrink-0 px-3 py-1.5" />}
@@ -258,13 +253,13 @@ export function SourceControlTab({ sessionId }: { sessionId: string | null }) {
           onCreatePr={() => void createPr()}
           onOpenDiff={(pr) => diffs.openPrDiff(pr, scopedRepoRoot)}
         />
-        <BranchesSection sessionId={sessionId} />
+        <BranchesSection projectId={projectId} />
         <StashesSection stashes={stashes} actions={stashActions} />
       </ChangesScrollArea>
 
       {/* Commit-log pane — its own scroll; a draggable divider sets its height. */}
       <CommitsPane
-        sessionId={sessionId}
+        projectId={projectId}
         repoRoot={scopedRepoRoot}
         commitsOpen={pane.commitsOpen}
         setCommitsOpen={pane.setCommitsOpen}
@@ -277,14 +272,10 @@ export function SourceControlTab({ sessionId }: { sessionId: string | null }) {
           tree and the commit log scroll above it, right where the eye lands after the diff. */}
       {files.length > 0 && (
         <CommitBox
-          key={`${sessionId}\u0000${scopedRepoRoot ?? ''}`}
-          sessionId={sessionId}
-          repoRoot={scopedRepoRoot}
-          contextKey={contextKey}
+          key={`${projectId}\u0000${scopedRepoRoot ?? ''}`}
           stagedCount={groups.staged.length}
           headMessage={ops.headMessage}
           recentMessages={ops.recentMessages}
-          refreshContext={() => store.refreshFresh(sessionId)}
           onCommit={(message) => writeHead('commit', message)}
           onAmend={(message) => writeHead('amend', message)}
         />

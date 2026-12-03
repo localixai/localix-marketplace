@@ -7,7 +7,7 @@ query run, or hand you a connection to work with._
 
 Everything goes through one tool, `database_client`, and its `action`: `connections`, `schema`,
 `browse`, `query`, `connect`, `test`, `reconnect`, `disconnect`, `remove`. Saved connections belong
-to the person, not to a chat or a project; every chat sees the same list. A saved connection is not
+to the person, not to a project; every project sees the same list. A saved connection is not
 the same as an open one: a restart drops every open connection, and nothing reopens it for you.
 
 ## Find your footing
@@ -41,8 +41,7 @@ the same as an open one: a restart drops every open connection, and nothing reop
 ## Writes and read-only connections
 
 `query` runs on the person's real database. Anything not proven to be a plain read is treated as an
-irreversible write, and may be held for the person's approval; a plan session that must not write
-refuses it. If a write is declined, do not try to reach the same effect another way.
+irreversible write, and your own permission settings may hold it for the person's approval. If a write is declined, do not try to reach the same effect another way.
 
 - Check the connection first. A read-only connection refuses every write with "Connection is
   read-only"; do not work around it. Read-only is a guard against accidents, not a security
@@ -66,16 +65,12 @@ refuses it. If a write is declined, do not try to reach the same effect another 
 - `disconnect` closes it and keeps it saved. `remove` forgets the saved connection and its stored
   credential for good: only when the person asks for exactly that.
 
-## What the person attaches
+## What the person has open
 
-- A connection, schema, table or column the person links in a message (`@resource:` picker) reaches
-  you as text: engine and query language, schemas, a table's columns and keys with an approximate row
-  count, and a few recent successful query shapes with literal values removed. It holds no
-  credentials and no row data.
-- A query console, `.sql` file or table tab that is open can hand you what is on screen: the unsent
-  draft, the open result with the query behind it (200 rows at most), the last 12 output entries
-  with errors, or the visible page of a table. Answer from that before querying again; call the tool
-  when it is missing or stale.
+You do not see the person's workbench: a console's draft, a result on screen or an open table reach
+you only when they paste them. Read what you need with the tool instead. `schema` with a
+`connection_id` also lists a few recent successful query shapes on that connection, literal values
+removed, which tell you how the person has been querying it.
 
 ## After you act
 

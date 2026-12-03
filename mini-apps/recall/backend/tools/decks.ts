@@ -18,7 +18,6 @@ export function deckTools(deps: ToolDeps) {
       ...read,
       name: 'recall_overview',
       label: 'Recall overview',
-      activeVerb: 'Reading Recall',
       description:
         'Where the collection stands: what is due now and how long it takes, decks with their due counts, drafts, the Inbox, the daily goal, the streak and retention. Call it first.',
       inputSchema: z.object({}),
@@ -34,7 +33,6 @@ export function deckTools(deps: ToolDeps) {
       ...read,
       name: 'recall_list_decks',
       label: 'List decks',
-      activeVerb: 'Reading decks',
       description: 'Every deck with its id, note count and what is to study today, and the Inbox.',
       inputSchema: z.object({}),
       async execute() {
@@ -45,7 +43,6 @@ export function deckTools(deps: ToolDeps) {
       ...write,
       name: 'recall_save_deck',
       label: 'Save a deck',
-      activeVerb: 'Saving the deck',
       description: 'Create a deck, or change one found by id (or by its name when no id is given): name, description, colour 1–6.',
       inputSchema: deckInputSchema.extend({
         id: z.string().optional().describe('The deck to change; leave out to create or to find it by name.'),
@@ -64,7 +61,6 @@ export function deckTools(deps: ToolDeps) {
       ...remove,
       name: 'recall_remove_deck',
       label: 'Remove a deck',
-      activeVerb: 'Removing the deck',
       description:
         'Remove a deck. Its cards move to the Inbox ("inbox") or are deleted with their history ("delete"): ask the person which.',
       inputSchema: z.object({
@@ -85,7 +81,6 @@ export function deckTools(deps: ToolDeps) {
       ...read,
       name: 'recall_stats',
       label: 'Study stats',
-      activeVerb: 'Reading stats',
       description:
         'Numbers for the whole collection, one deck, or one card: states, due forecast for N days, reviews and time, retention against the target, hardest cards.',
       inputSchema: z.object({
@@ -121,9 +116,8 @@ export function deckTools(deps: ToolDeps) {
       ...write,
       name: 'recall_settings',
       label: 'Recall settings',
-      activeVerb: 'Reading settings',
       description:
-        'Read the settings, or change the ones given: retention 0.8/0.9/0.95, newPerDay, buttons two|four, dayStartsAt (hour), dailyGoal, typedAnswerCheck, suggestPlacement, autoplaySounds. Change only what the person asked for.',
+        'Read the settings, or change the ones given: retention 0.8/0.9/0.95, newPerDay, buttons two|four, dayStartsAt (hour), dailyGoal, suggestPlacement, autoplaySounds. Change only what the person asked for.',
       inputSchema: settingsPatchSchema.extend({
         retention: settingsPatchSchema.shape.retention.describe('How much to remember: 0.8, 0.9 (default) or 0.95. Higher means more reviews.'),
         newPerDay: settingsPatchSchema.shape.newPerDay.describe('New cards a day (default 20).'),
