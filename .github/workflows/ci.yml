@@ -29,10 +29,14 @@ jobs:
           BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         run: bun scripts/plugin-versions.ts "$BASE" "$GITHUB_SHA"
       - run: bun install --frozen-lockfile
-      # `claude plugin validate` checks the plugins (each --strict) and the marketplace.
+      # `claude plugin validate` checks the plugins (each --strict) and the marketplace. Pinned: a
+      # new release can add a check, which a tag's run would meet before main's (2.1.336 began
+      # warning on a plugin's bin/ folder, which claude.ai refuses); raise it on purpose.
       - name: Claude Code
+        env:
+          CLAUDE_CODE_VERSION: 2.1.335
         run: |
-          curl -fsSL https://claude.ai/install.sh | bash
+          curl -fsSL https://claude.ai/install.sh | bash -s "$CLAUDE_CODE_VERSION"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Plugins and mini apps
         run: bun run check
