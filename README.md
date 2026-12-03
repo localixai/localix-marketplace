@@ -7,6 +7,9 @@
 
 <h1 align="center">Localix Marketplace</h1>
 
+> [!IMPORTANT]
+> **This marketplace is archived.** Its mini apps ran in [Localix Studio](https://github.com/localixai/localix-studio), which is archived too; that work goes on in [Localix Code](https://github.com/localixai/localix-code) ([code.localix.ai](https://code.localix.ai)). The repository and its last catalog, v0.4.0, stay here read-only.
+
 <p align="center">
   <strong>Localix's own mini apps and plugins</strong>
 </p>
